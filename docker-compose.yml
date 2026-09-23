@@ -1,0 +1,81 @@
+# Afrique Pharma ERP sur une seule machine.
+#
+# Trois conteneurs : la base, l'API, et nginx qui sert le client et transmet
+# /api à l'API. C'est la forme qu'un distributeur utilisera : un serveur dans
+# un local, pas une grappe.
+#
+# Avant le premier démarrage :
+#   cp .env.example .env    puis le compléter (secrets, mots de passe, URL)
+#   docker compose run --rm api sh -c "cd apps/api && npx prisma migrate deploy && npx tsx prisma/seed.ts"
+#
+# L'API refuse de démarrer si le contrôle préalable échoue ; lire ce qu'il dit.
+
+name: afrique-pharma
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-medpharma}
+      POSTGRES_USER: ${POSTGRES_USER:-medpharma_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}
+      LANG: C.UTF-8
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/init-extensions.sql:/docker-entrypoint-initdb.d/10-extensions.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-medpharma_app} -d ${POSTGRES_DB:-medpharma}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4100
+      DATABASE_URL: postgresql://${POSTGRES_USER:-medpharma_app}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-medpharma}?schema=public
+      JWT_SECRET: ${JWT_SECRET:?générer avec : openssl rand -base64 48}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?générer avec : openssl rand -base64 48}
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?générer avec : openssl rand -base64 32}
+      FRONTEND_URL: ${FRONTEND_URL:?adresse que le personnel ouvrira}
+      SEED_DEMO_USERS: "false"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+    volumes:
+      - uploads:/data/uploads
+      - backups:/data/backups
+    command: >
+      sh -c "npx prisma migrate deploy --schema apps/api/prisma/schema.prisma
+      && node apps/api/scripts/preflight.mjs
+      && node apps/api/dist/main.js"
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_API_URL: /api/v1
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+
+volumes:
+  db-data:
+  uploads:
+  backups:

@@ -1,0 +1,99 @@
+{
+  "errors": {
+    "accountInactiveCode": "الحساب {{code}} غير مفعّل.",
+    "accountMissing": "الحساب {{code}} غير موجود في دليل الحسابات: هيّئه أو أنشئه.",
+    "accountSelfParent": "لا يمكن أن يكون الحساب أصلًا لنفسه.",
+    "entryUnbalanced": "قيد غير متوازن: {{debit}} مدينًا مقابل {{credit}} دائنًا.",
+    "headerAccountNotPostable": "الحساب {{code}} حساب تجميعي: لا تُسجّل عليه الحركات.",
+    "invalidEntryStatus": "إجراء غير ممكن: حالة القيد {{status}}.",
+    "journalMissing": "اليومية {{code}} غير موجودة: هيّئ دليل الحسابات.",
+    "systemAccountImmutable": "حساب الدليل المُسلّم لا يغيّر رمزه ولا نوعه."
+  },
+  "rules": {
+    "journal_entries_posted_balanced": "يجب أن يكون القيد المرحّل متوازنًا وغير صفري.",
+    "journal_entries_posted_immutable": "القيد المرحّل لا يُعدّل: اعكسه بقيد عكسي.",
+    "journal_entries_posted_signed": "يحمل القيد المرحّل توقيع من رحّله.",
+    "journal_entry_lines_one_side": "يحمل السطر مدينًا أو دائنًا، لا الاثنين ولا لا شيء.",
+    "accounts_type_check": "نوع حساب غير معروف.",
+    "journals_type_check": "نوع يومية غير معروف."
+  },
+  "accounting": {
+    "title": "المحاسبة",
+    "subtitle": "دليل الحسابات، القيود المزدوجة، دفتر الأستاذ، ميزان المراجعة والنتيجة.",
+    "tabs": {
+      "entries": "القيود",
+      "accounts": "دليل الحسابات",
+      "ledger": "دفتر الأستاذ",
+      "balance": "ميزان المراجعة",
+      "income": "النتيجة"
+    },
+    "accountTypes": {
+      "ASSET": "أصول",
+      "LIABILITY": "خصوم",
+      "EQUITY": "حقوق الملكية",
+      "REVENUE": "إيرادات",
+      "EXPENSE": "أعباء"
+    },
+    "referenceTypes": {
+      "INVOICE": "فاتورة عميل",
+      "CREDIT_NOTE": "إشعار دائن",
+      "PAYMENT": "دفعة",
+      "SUPPLIER_INVOICE": "فاتورة مورد",
+      "EXPENSE": "مصروف",
+      "GOODS_RECEIPT": "استلام",
+      "STOCK_ADJUSTMENT": "تسوية مخزون",
+      "MANUAL": "إدخال يدوي"
+    },
+    "chart": {
+      "account": "الحساب",
+      "code": "الرمز",
+      "type": "النوع",
+      "nature": "الطبيعة",
+      "header": "تجميعي",
+      "postable": "قابل للحركة",
+      "system": "مُسلّم",
+      "initialise": "تهيئة دليل الحسابات",
+      "initialised": "أُنشئ {{accounts}} حسابًا و{{journals}} يومية",
+      "empty": "دليل الحسابات فارغ",
+      "emptyHint": "هيّئ دليل سيسكوهادا المبسّط لبدء الترحيل."
+    },
+    "entries": {
+      "one": "قيد",
+      "new": "قيد جديد",
+      "newHint": "القيد اليدوي يولد كمسودة؛ ولا يدخل المحاسبة إلا عند الترحيل.",
+      "created": "سُجّل القيد كمسودة",
+      "journal": "اليومية",
+      "reference": "المستند",
+      "source": "المستند المصدر",
+      "addLine": "إضافة سطر",
+      "draftHint": "يمكن حفظ قيد غير متوازن كمسودة، لكن لا يمكن ترحيله.",
+      "post": "ترحيل",
+      "reverse": "عكس",
+      "postedAt": "رُحّل في",
+      "reversedAt": "عُكس في",
+      "searchPlaceholder": "رقم، بيان أو مستند…",
+      "empty": "لا توجد قيود",
+      "emptyHint": "الفواتير والمدفوعات وحركات المخزون تكتب قيودها تلقائيًا.",
+      "done": {
+        "comptabiliser": "رُحّل القيد {{number}}",
+        "extourner": "رُحّل القيد العكسي {{number}}"
+      }
+    },
+    "ledger": {
+      "account": "الحساب",
+      "chooseAccount": "اختر حسابًا",
+      "chooseHint": "يعرض دفتر الأستاذ تفصيل حساب، سطرًا بسطر، مع رصيده التدريجي.",
+      "opening": "الرصيد الافتتاحي",
+      "closing": "رصيد الإقفال"
+    },
+    "balance": {
+      "balanced": "متوازن",
+      "unbalanced": "غير متوازن"
+    },
+    "income": {
+      "revenue": "الإيرادات",
+      "expenses": "الأعباء",
+      "result": "النتيجة"
+    }
+  }
+}

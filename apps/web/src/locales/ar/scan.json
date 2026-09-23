@@ -1,0 +1,42 @@
+{
+  "scan": {
+    "title": "الماسح",
+    "subtitle": "امسح رمز منتج شريطيًا أو رمز QR لتسليم.",
+    "scanner": "القارئ",
+    "startCamera": "فتح الكاميرا",
+    "stopCamera": "إغلاق الكاميرا",
+    "manualEntry": "إدخال يدوي",
+    "cameraLabel": "معاينة الكاميرا",
+    "notSupported": "لا يستطيع هذا المتصفّح قراءة الرموز الشريطية. أدخِل الرمز يدويًا.",
+    "codeLabel": "الرمز",
+    "codePlaceholder": "رمز شريطي أو SKU أو رمز منتج",
+    "lookup": "بحث",
+    "scanButton": "مسح رمز شريطي",
+    "pickerTitle": "مسح منتج",
+    "pickerHint": "وجّه الكاميرا نحو الرمز الشريطي، أو أدخِله يدويًا إن تعذّر ذلك.",
+    "acceptedHint": "الصيغ المدعومة: EAN-13 وEAN-8 وCode 128 وCode 39 وUPC وQR.",
+    "product": "المنتج",
+    "openProduct": "فتح البطاقة",
+    "label": "ملصق",
+    "barcode": "الرمز الشريطي",
+    "sku": "SKU",
+    "salePrice": "سعر البيع",
+    "stock": "المخزون",
+    "onHand": "المتوفّر",
+    "reserved": "المحجوز",
+    "available": "القابل للبيع",
+    "warehouse": "المستودع",
+    "batches": "الدفعات",
+    "batchNumber": "رقم الدفعة",
+    "expiresAt": "الانتهاء",
+    "notFound": "لا يوجد منتج بالرمز {{code}}.",
+    "scanAgain": "مسح رمز آخر",
+    "deliveryHint": "رمز QR لسند التسليم يفتح صفحة التحقّق منه مباشرةً.",
+    "deliveries": "التسليمات",
+    "errors": {
+      "cameraDenied": "رُفض الوصول إلى الكاميرا. اسمح به في المتصفّح، أو أدخِل الرمز يدويًا.",
+      "unreadable": "تعذّر تفسير هذا الرمز.",
+      "noProductAccess": "ليست لديك صلاحية الاطّلاع على المنتجات."
+    }
+  }
+}

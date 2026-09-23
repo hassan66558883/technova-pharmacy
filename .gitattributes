@@ -1,0 +1,9 @@
+# Normalise line endings in the repository; check out native on each platform.
+* text=auto
+
+# PowerShell scripts keep CRLF and their UTF-8 BOM: Windows PowerShell 5.1
+# decodes a BOM-less file as CP1252, which corrupts non-ASCII characters.
+*.ps1 text eol=crlf working-tree-encoding=UTF-8
+
+# Shell scripts must keep LF or they will not run on Linux.
+*.sh text eol=lf

@@ -1,0 +1,36 @@
+# dependencies
+node_modules/
+.npm/
+
+# build output
+dist/
+build/
+*.tsbuildinfo
+apps/api/src/generated/
+
+# environment — never commit real secrets (see .env.example)
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# local development database cluster (npm run db:dev)
+.pgdata/
+
+# logs
+logs/
+*.log
+npm-debug.log*
+
+# runtime artefacts
+coverage/
+uploads/
+backups/
+tmp/
+
+# editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db

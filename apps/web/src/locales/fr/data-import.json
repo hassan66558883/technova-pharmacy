@@ -1,0 +1,88 @@
+{
+  "dataImport": {
+    "title": "Importation de données",
+    "subtitle": "Reprenez vos produits, clients, fournisseurs, prix et stock initial depuis un fichier. Rien n'est écrit avant votre confirmation.",
+    "type": "Type de données",
+    "restart": "Recommencer",
+    "downloadTemplate": "Télécharger le modèle",
+    "dropHere": "Déposez le fichier ici",
+    "dropHint": "CSV (point-virgule ou virgule) ou XLSX, 5 Mo et 5 000 lignes au maximum.",
+    "chooseFile": "Choisir un fichier",
+    "errorsOnly": "Erreurs seulement",
+    "skipInvalid": "Ignorer les lignes invalides",
+    "skipInvalidHint": "Sans cette case, une seule ligne en erreur bloque toute l'importation.",
+    "blocked": "{{count}} ligne(s) invalide(s) : corrigez le fichier, ou cochez « Ignorer les lignes invalides » pour importer le reste.",
+    "confirm": "Confirmer l'importation",
+    "types": {
+      "products": "Produits",
+      "customers": "Clients",
+      "suppliers": "Fournisseurs",
+      "prices": "Prix",
+      "opening-stock": "Stock initial"
+    },
+    "hints": {
+      "products": "Le code produit est généré : ne le mettez pas dans le fichier. Les catégories, marques, fabricants, unités et taxes sont désignés par leur code.",
+      "customers": "Le code client est généré à la création ; renseignez-le pour mettre à jour une fiche existante.",
+      "suppliers": "Le code fournisseur est généré à la création ; renseignez-le pour mettre à jour une fiche existante.",
+      "prices": "Met à jour le prix de vente et le prix d'achat d'un produit, ou crée un palier dans une liste de prix.",
+      "opening-stock": "Crée un lot libéré et son mouvement d'entrée par ligne. Réservé à la mise en route du système."
+    },
+    "step1": {
+      "title": "1 · Le modèle",
+      "subtitle": "Choisissez le type de données et partez du modèle : ses en-têtes sont celles que l'analyse reconnaît."
+    },
+    "step2": {
+      "title": "2 · Le fichier",
+      "subtitle": "Déposez le fichier rempli. Il est lu et vérifié, mais rien n'est enregistré à cette étape."
+    },
+    "step3": {
+      "title": "3 · La prévisualisation",
+      "subtitle": "Voici exactement ce qui sera écrit, ligne par ligne. Vérifiez avant de confirmer."
+    },
+    "counters": {
+      "total": "Lignes lues",
+      "valid": "À créer",
+      "invalid": "En erreur",
+      "duplicates": "Doublons"
+    },
+    "rowStatus": {
+      "ok": "À créer",
+      "error": "Erreur",
+      "duplicate": "Doublon",
+      "update": "Existe déjà"
+    },
+    "preview": {
+      "line": "Ligne",
+      "empty": "Aucune ligne à afficher avec ce filtre.",
+      "truncated": "{{shown}} lignes affichées sur {{total}}. La confirmation porte sur l'ensemble du fichier."
+    },
+    "mode": {
+      "label": "Mode d'écriture",
+      "createOnly": "Créer seulement",
+      "upsert": "Créer et mettre à jour",
+      "create-onlyHint": "Les lignes qui retombent sur une fiche existante sont ignorées.",
+      "upsertHint": "Les lignes qui retombent sur une fiche existante la mettent à jour. Le statut n'est jamais modifié par une importation."
+    },
+    "result": {
+      "title": "Résultat",
+      "created": "Créés",
+      "updated": "Mis à jour",
+      "skipped": "Ignorés",
+      "rejected": "Lignes refusées",
+      "atLine": "Ligne {{line}}",
+      "done": "{{created}} enregistrement(s) créé(s), {{updated}} mis à jour."
+    },
+    "history": {
+      "title": "Historique",
+      "subtitle": "Chaque importation laisse une trace dans le journal d'audit.",
+      "when": "Quand",
+      "summary": "Résumé",
+      "who": "Par",
+      "empty": "Aucune importation pour l'instant.",
+      "emptyHint": "Les importations confirmées apparaîtront ici."
+    },
+    "errors": {
+      "invalidRows": "{{count}} ligne(s) invalide(s) : corrigez le fichier ou acceptez de les ignorer."
+    }
+  }
+}

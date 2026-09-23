@@ -1,0 +1,99 @@
+{
+  "errors": {
+    "accountInactiveCode": "Le compte {{code}} est inactif.",
+    "accountMissing": "Le compte {{code}} est absent du plan comptable : initialisez-le ou créez-le.",
+    "accountSelfParent": "Un compte ne peut pas être son propre parent.",
+    "entryUnbalanced": "Écriture déséquilibrée : {{debit}} au débit contre {{credit}} au crédit.",
+    "headerAccountNotPostable": "Le compte {{code}} est un compte de regroupement : il ne se mouvemente pas.",
+    "invalidEntryStatus": "Action impossible : l'écriture est {{status}}.",
+    "journalMissing": "Le journal {{code}} est absent : initialisez le plan comptable.",
+    "systemAccountImmutable": "Un compte du plan livré ne change ni de code ni de type."
+  },
+  "rules": {
+    "journal_entries_posted_balanced": "Une écriture comptabilisée doit être équilibrée et non nulle.",
+    "journal_entries_posted_immutable": "Une écriture comptabilisée ne se modifie plus : extournez-la.",
+    "journal_entries_posted_signed": "Une écriture comptabilisée porte la signature de qui l'a comptabilisée.",
+    "journal_entry_lines_one_side": "Une ligne porte un débit ou un crédit, jamais les deux ni aucun.",
+    "accounts_type_check": "Type de compte inconnu.",
+    "journals_type_check": "Type de journal inconnu."
+  },
+  "accounting": {
+    "title": "Comptabilité",
+    "subtitle": "Plan comptable, écritures en partie double, grand livre, balance et résultat.",
+    "tabs": {
+      "entries": "Écritures",
+      "accounts": "Plan comptable",
+      "ledger": "Grand livre",
+      "balance": "Balance",
+      "income": "Résultat"
+    },
+    "accountTypes": {
+      "ASSET": "Actif",
+      "LIABILITY": "Passif",
+      "EQUITY": "Capitaux propres",
+      "REVENUE": "Produits",
+      "EXPENSE": "Charges"
+    },
+    "referenceTypes": {
+      "INVOICE": "Facture client",
+      "CREDIT_NOTE": "Avoir",
+      "PAYMENT": "Paiement",
+      "SUPPLIER_INVOICE": "Facture fournisseur",
+      "EXPENSE": "Dépense",
+      "GOODS_RECEIPT": "Réception",
+      "STOCK_ADJUSTMENT": "Ajustement de stock",
+      "MANUAL": "Saisie manuelle"
+    },
+    "chart": {
+      "account": "Compte",
+      "code": "Code",
+      "type": "Type",
+      "nature": "Nature",
+      "header": "Regroupement",
+      "postable": "Mouvementable",
+      "system": "Livré",
+      "initialise": "Initialiser le plan comptable",
+      "initialised": "{{accounts}} compte(s) et {{journals}} journal(aux) créés",
+      "empty": "Plan comptable vide",
+      "emptyHint": "Initialisez le plan SYSCOHADA simplifié pour commencer à comptabiliser."
+    },
+    "entries": {
+      "one": "Écriture",
+      "new": "Nouvelle écriture",
+      "newHint": "Une écriture manuelle naît en brouillon ; elle n'entre en comptabilité qu'à la comptabilisation.",
+      "created": "Écriture enregistrée en brouillon",
+      "journal": "Journal",
+      "reference": "Pièce",
+      "source": "Document source",
+      "addLine": "Ajouter une ligne",
+      "draftHint": "Une écriture déséquilibrée peut être enregistrée en brouillon, jamais comptabilisée.",
+      "post": "Comptabiliser",
+      "reverse": "Extourner",
+      "postedAt": "Comptabilisée le",
+      "reversedAt": "Extournée le",
+      "searchPlaceholder": "Numéro, libellé ou pièce…",
+      "empty": "Aucune écriture",
+      "emptyHint": "Les factures, paiements et mouvements de stock écrivent leurs écritures automatiquement.",
+      "done": {
+        "comptabiliser": "Écriture {{number}} comptabilisée",
+        "extourner": "Extourne {{number}} comptabilisée"
+      }
+    },
+    "ledger": {
+      "account": "Compte",
+      "chooseAccount": "Choisir un compte",
+      "chooseHint": "Le grand livre montre le détail d'un compte, ligne à ligne, avec son solde progressif.",
+      "opening": "Solde d'ouverture",
+      "closing": "Solde de clôture"
+    },
+    "balance": {
+      "balanced": "Équilibrée",
+      "unbalanced": "Déséquilibrée"
+    },
+    "income": {
+      "revenue": "Produits",
+      "expenses": "Charges",
+      "result": "Résultat"
+    }
+  }
+}
