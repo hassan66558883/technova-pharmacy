@@ -65,11 +65,10 @@ const m = (value: Prisma.Decimal | string | null | undefined) => (value === null
  * n'y entre pas, un encaissement est déjà le montant imputé à la vente.
  */
 export async function sessionTotals(db: DbClient, sessionId: string, openingFloat: string) {
-  const [sales, cancelled, byMethod] = await Promise.all([
-    db.sale.aggregate({ where: { sessionId, status: "COMPLETED" }, _count: true, _sum: { total: true, balance: true } }),
-    db.sale.count({ where: { sessionId, status: "CANCELLED" } }),
-    db.salePayment.groupBy({ by: ["paymentMethodId"], where: { sale: { sessionId, status: "COMPLETED" } }, _sum: { amount: true }, _count: true }),
-  ]);
+  // Séquentiel : `db` peut être une transaction, dont la connexion est unique.
+  const sales = await db.sale.aggregate({ where: { sessionId, status: "COMPLETED" }, _count: true, _sum: { total: true, balance: true } });
+  const cancelled = await db.sale.count({ where: { sessionId, status: "CANCELLED" } });
+  const byMethod = await db.salePayment.groupBy({ by: ["paymentMethodId"], where: { sale: { sessionId, status: "COMPLETED" } }, _sum: { amount: true }, _count: true });
   const methods = byMethod.length
     ? await db.paymentMethod.findMany({ where: { id: { in: byMethod.map((b) => b.paymentMethodId) } }, select: { id: true, code: true, name: true, kind: true } })
     : [];

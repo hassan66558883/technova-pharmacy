@@ -2,6 +2,7 @@ import { FEATURE_CATALOGUE, PERMISSION_CATALOGUE, PLAN_SEEDS, WILDCARD_PERMISSIO
 import { asSystem, disconnectDb, prisma, transaction } from "../src/core/db.js";
 import { hashPassword } from "../src/core/password.js";
 import { startSubscription } from "../src/modules/platform/billing.js";
+import { seedDemoActivity } from "./demo-activity.js";
 import { provisionTenant, seedTenantRoles } from "../src/modules/platform/provisioning.js";
 
 /**
@@ -166,7 +167,12 @@ async function main(): Promise<void> {
   await asSystem(async () => {
     await seedPlatform();
     await resyncTenantRoles();
-    if (SEED_DEMO) for (const demo of DEMO_TENANTS) await seedDemoTenant(demo);
+    if (SEED_DEMO) {
+      for (const demo of DEMO_TENANTS) await seedDemoTenant(demo);
+      // Une pharmacie de démonstration vivante : catalogue, stock, clients, une journée de caisse.
+      const paix = await prisma.tenant.findUnique({ where: { slug: DEMO_TENANTS[0]!.slug }, select: { id: true } });
+      if (paix && (await seedDemoActivity(paix.id, DEMO_TENANTS[0]!.admin.email))) console.log("  démonstration : activité de la Pharmacie de la Paix (12 produits, stock, 5 ventes, session close)");
+    }
   });
   console.log("Amorçage terminé.");
 }

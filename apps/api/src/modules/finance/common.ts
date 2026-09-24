@@ -135,11 +135,10 @@ export async function treasuryBalance(db: DbClient, kind: TreasuryAccountKind, a
     movementType: { not: "OPENING" },
     ...(until ? { movementDate: { lte: until } } : {}),
   };
-  const [inSum, outSum, count] = await Promise.all([
-    db.treasuryMovement.aggregate({ where: { ...where, direction: "IN" }, _sum: { amount: true } }),
-    db.treasuryMovement.aggregate({ where: { ...where, direction: "OUT" }, _sum: { amount: true } }),
-    db.treasuryMovement.count({ where }),
-  ]);
+  // Séquentiel : `db` peut être une transaction (contrôle de solde avant un décaissement).
+  const inSum = await db.treasuryMovement.aggregate({ where: { ...where, direction: "IN" }, _sum: { amount: true } });
+  const outSum = await db.treasuryMovement.aggregate({ where: { ...where, direction: "OUT" }, _sum: { amount: true } });
+  const count = await db.treasuryMovement.count({ where });
   const totalIn = m(inSum._sum.amount);
   const totalOut = m(outSum._sum.amount);
   return {

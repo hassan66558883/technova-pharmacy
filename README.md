@@ -54,6 +54,13 @@ Créés par `npm run db:seed` quand `SEED_DEMO_TENANTS` n'est pas `false`
 | `admin@lac.demo.local` | Pharmacie du Lac (plan Basic) | Administrateur de la pharmacie |
 | `caisse@lac.demo.local` | Lac | Caissier |
 
+La Pharmacie de la Paix est livrée avec une activité de démonstration, créée
+par les vrais services : 12 produits et leur stock (dont des lots proches de
+l'expiration), un fournisseur, un client institutionnel à crédit, une
+patiente avec une ordonnance ouverte, une journée de caisse close (5 ventes,
+dont une à crédit) et les alertes de la passe de nuit. La Pharmacie du Lac
+reste vide.
+
 Les deux pharmacies servent aussi à vérifier l'isolation : rien de l'une n'est
 visible depuis l'autre.
 

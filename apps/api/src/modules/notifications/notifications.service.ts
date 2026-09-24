@@ -68,10 +68,8 @@ export class NotificationsService {
     if (wanted && wanted.length === 0) return [];
     const { features } = await loadEntitlements(tenantId);
     if (!features.includes("EXTERNAL_ALERTS")) return [];
-    const [email, sms] = await Promise.all([
-      this.settings.getBoolean(db, tenantId, "notifications.emailEnabled"),
-      this.settings.getBoolean(db, tenantId, "notifications.smsEnabled"),
-    ]);
+    const email = await this.settings.getBoolean(db, tenantId, "notifications.emailEnabled");
+    const sms = await this.settings.getBoolean(db, tenantId, "notifications.smsEnabled");
     const enabled: ExternalChannel[] = [...(email ? (["EMAIL"] as const) : []), ...(sms ? (["SMS"] as const) : [])];
     return wanted ? wanted.filter((c) => enabled.includes(c)) : enabled;
   }

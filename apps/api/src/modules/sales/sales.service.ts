@@ -320,16 +320,15 @@ export class SalesService {
       const register = await this.registerOf(tx, actor, input.registerId);
       if (register.status !== "ACTIVE") throw new BusinessRuleError(`La caisse ${register.code} est inactive`, "BUSINESS_RULE", { messageKey: "errors.registerInactive", messageParams: { register: register.code } });
 
-      const [requireSession, taxEnabled, defaultTaxRate, pricesIncludeTax, maxDiscount, allowCreditSales, receiptPrefix, invoicePrefix] = await Promise.all([
-        this.settings.getBoolean(tx, tenantId, "pos.requireSession"),
-        this.settings.getBoolean(tx, tenantId, "pos.taxEnabled"),
-        this.settings.getMoney(tx, tenantId, "pos.defaultTaxRate"),
-        this.settings.getBoolean(tx, tenantId, "pos.pricesIncludeTax"),
-        this.settings.getNumber(tx, tenantId, "pos.maxDiscountPercent"),
-        this.settings.getBoolean(tx, tenantId, "pos.allowCreditSales"),
-        this.settings.get<string>(tx, tenantId, "pos.receiptNumberPrefix"),
-        this.settings.get<string>(tx, tenantId, "pos.invoiceNumberPrefix"),
-      ]);
+      // Dans une transaction, une requête à la fois : la connexion est unique.
+      const requireSession = await this.settings.getBoolean(tx, tenantId, "pos.requireSession");
+      const taxEnabled = await this.settings.getBoolean(tx, tenantId, "pos.taxEnabled");
+      const defaultTaxRate = await this.settings.getMoney(tx, tenantId, "pos.defaultTaxRate");
+      const pricesIncludeTax = await this.settings.getBoolean(tx, tenantId, "pos.pricesIncludeTax");
+      const maxDiscount = await this.settings.getNumber(tx, tenantId, "pos.maxDiscountPercent");
+      const allowCreditSales = await this.settings.getBoolean(tx, tenantId, "pos.allowCreditSales");
+      const receiptPrefix = await this.settings.get<string>(tx, tenantId, "pos.receiptNumberPrefix");
+      const invoicePrefix = await this.settings.get<string>(tx, tenantId, "pos.invoiceNumberPrefix");
 
       // La session : verrou partagé, pour qu'une clôture ne passe pas au milieu de la vente.
       const openSession = await tx.posSession.findFirst({ where: { registerId: register.id, status: "OPEN" }, select: { id: true } });

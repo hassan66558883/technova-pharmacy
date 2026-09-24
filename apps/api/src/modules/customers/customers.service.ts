@@ -76,10 +76,9 @@ export async function computeCustomerBalance(db: DbClient, tenantId: string, cus
   const customer = await db.customer.findFirst({ where: { id: customerId, tenantId }, select: { creditLimit: true, allowCredit: true } });
   if (!customer) throw new NotFoundError("Client");
   const today = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()));
-  const [open, overdue] = await Promise.all([
-    db.sale.aggregate({ where: { tenantId, customerId, status: "COMPLETED", balance: { gt: 0 } }, _sum: { balance: true }, _count: true }),
-    db.sale.aggregate({ where: { tenantId, customerId, status: "COMPLETED", balance: { gt: 0 }, dueDate: { lt: today } }, _sum: { balance: true } }),
-  ]);
+  // Séquentiel : appelé aussi dans la transaction d'une vente.
+  const open = await db.sale.aggregate({ where: { tenantId, customerId, status: "COMPLETED", balance: { gt: 0 } }, _sum: { balance: true }, _count: true });
+  const overdue = await db.sale.aggregate({ where: { tenantId, customerId, status: "COMPLETED", balance: { gt: 0 }, dueDate: { lt: today } }, _sum: { balance: true } });
   const creditLimit = money.normalize(customer.creditLimit.toString());
   const balance = money.normalize(String(open._sum.balance ?? "0"));
   return {
