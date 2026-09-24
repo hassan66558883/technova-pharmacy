@@ -1,6 +1,6 @@
 import { money, quantity } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Banknote, ClipboardPlus, Lock, Minus, Plus, Printer, Search, ShoppingBag, Trash2, Unlock, X } from "lucide-react";
+import { Banknote, ClipboardPlus, Lock, Minus, Plus, Printer, ScanLine, ShoppingBag, Trash2, Unlock, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -330,22 +330,35 @@ function Counter({ registerId, session, currency, customersEnabled, prescription
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
       <div className="flex min-w-0 flex-col gap-4">
-        <div className="card flex flex-wrap items-center justify-between gap-3 p-3">
-          <div className="flex items-center gap-2 text-sm">
-            <Badge tone="success" dot>{t("sales.sessions.openBadge")}</Badge>
-            <span className="text-ink-900 font-semibold">{session.number}</span>
-            <span className="text-ink-500">{t("sales.sessions.openedBy", { name: session.openedBy.fullName, date: formatDateTime(session.openedAt) })}</span>
+        <div className="from-navy-950 via-navy-900 to-brand-700 relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-2xl bg-gradient-to-r px-5 py-4 text-white shadow-[var(--shadow-lift)]">
+          <span className="bg-accent-500/25 pointer-events-none absolute -end-16 -top-20 size-56 rounded-full blur-3xl" aria-hidden />
+          <div className="relative flex items-center gap-3">
+            <span className="grid size-11 place-items-center rounded-xl bg-white/10 ring-1 ring-white/15">
+              <ShoppingBag className="size-5" aria-hidden />
+            </span>
+            <div className="leading-tight">
+              <p className="flex items-center gap-2 text-sm font-bold">
+                <span className="size-2 rounded-full bg-emerald-400 shadow-[0_0_0_4px_rgb(52_211_153_/_0.25)]" aria-hidden />
+                {t("sales.sessions.openBadge")} · {session.number}
+              </p>
+              <p className="mt-0.5 text-xs text-white/65">{t("sales.sessions.openedBy", { name: session.openedBy.fullName, date: formatDateTime(session.openedAt) })}</p>
+            </div>
           </div>
-          <div className="text-ink-600 flex items-center gap-4 text-sm">
-            <span>{t("sales.sessions.salesCount", { count: session.totals.salesCount })}</span>
-            <span className="tabular">{formatMoney(session.totals.salesTotal, currency)}</span>
-            {can("pos.close") ? <Button size="sm" variant="secondary" icon={<Lock className="size-4" aria-hidden />} onClick={() => setClosing(true)}>{t("sales.sessions.close")}</Button> : null}
+          <div className="relative flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold ring-1 ring-white/15">{t("sales.sessions.salesCount", { count: session.totals.salesCount })}</span>
+            <span className="tabular rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold ring-1 ring-white/15">{formatMoney(session.totals.salesTotal, currency)}</span>
+            {can("pos.close") ? (
+              <button type="button" onClick={() => setClosing(true)} className="text-navy-900 inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-bold transition-colors hover:bg-white/90">
+                <Lock className="size-3.5" aria-hidden />
+                {t("sales.sessions.close")}
+              </button>
+            ) : null}
           </div>
         </div>
 
-        <div className="card p-3">
+        <div className="card p-4">
           <div className="relative">
-            <Search className="text-ink-400 pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2" aria-hidden />
+            <ScanLine className="text-brand-600 pointer-events-none absolute start-4 top-1/2 size-5 -translate-y-1/2" aria-hidden />
             <input
               ref={searchRef}
               autoFocus
@@ -354,31 +367,34 @@ function Counter({ registerId, session, currency, customersEnabled, prescription
               onKeyDown={onSearchKey}
               placeholder={t("sales.pos.searchPlaceholder")}
               aria-label={t("sales.pos.searchPlaceholder")}
-              className="border-ink-200 focus:border-brand-500 focus:ring-brand-500/20 w-full rounded-xl border bg-white py-3 ps-10 pe-3 text-base outline-none focus:ring-4 dark:bg-transparent"
+              className="border-ink-200 bg-ink-50 focus:border-brand-500 focus:ring-brand-500/15 focus:bg-surface h-14 w-full rounded-2xl border ps-12 pe-4 text-base font-medium outline-none transition-all focus:ring-4"
             />
           </div>
           {debounced ? (
-            <div className="mt-2 max-h-72 overflow-y-auto">
+            <div className="mt-3 max-h-80 overflow-y-auto">
               {results.isLoading ? (
                 <div className="flex justify-center p-4"><Spinner /></div>
               ) : (results.data ?? []).length === 0 ? (
                 <p className="text-ink-500 p-3 text-sm">{t("sales.pos.noResult")}</p>
               ) : (
-                <ul className="divide-ink-100 divide-y">
+                <ul className="grid gap-2 sm:grid-cols-2">
                   {(results.data ?? []).map((p) => (
                     <li key={p.id}>
-                      <button type="button" onClick={() => addProduct(p)} className="hover:bg-ink-50 dark:hover:bg-ink-800/50 flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start">
-                        <span className="min-w-0">
+                      <button type="button" onClick={() => addProduct(p)} className="border-ink-200/70 hover:border-brand-300 hover:bg-brand-50/60 flex h-full w-full items-center gap-3 rounded-xl border p-3 text-start transition-colors">
+                        <span className={`grid size-10 shrink-0 place-items-center rounded-xl text-sm font-extrabold ${p.requiresPrescription ? "bg-orange-100 text-orange-700" : "bg-brand-50 text-brand-700"}`}>{p.name.slice(0, 2).toUpperCase()}</span>
+                        <span className="min-w-0 flex-1">
                           <span className="text-ink-900 block truncate font-medium">{p.name}</span>
                           <span className="text-ink-500 block truncate text-xs">
                             {[p.code, p.genericName, p.dosage, p.form].filter(Boolean).join(" · ")}
                             {p.nearestExpiry ? ` · ${t("sales.pos.expires", { date: formatDate(p.nearestExpiry) })}` : ""}
                           </span>
                         </span>
-                        <span className="flex shrink-0 items-center gap-2">
-                          {p.requiresPrescription ? <Badge tone="warning">{t("sales.pos.rx")}</Badge> : null}
-                          <Badge tone={Number(p.available) > 0 ? "neutral" : "danger"}>{t("sales.pos.available", { qty: formatQuantity(p.available) })}</Badge>
-                          <span className="tabular text-ink-900 font-semibold">{formatMoney(p.salePrice, currency)}</span>
+                        <span className="flex shrink-0 flex-col items-end gap-1">
+                          <span className="tabular text-brand-700 text-sm font-extrabold">{formatMoney(p.salePrice, currency)}</span>
+                          <span className="flex items-center gap-1">
+                            {p.requiresPrescription ? <Badge tone="warning">{t("sales.pos.rx")}</Badge> : null}
+                            <Badge tone={Number(p.available) > 0 ? "success" : "danger"}>{t("sales.pos.available", { qty: formatQuantity(p.available) })}</Badge>
+                          </span>
                         </span>
                       </button>
                     </li>
@@ -390,6 +406,13 @@ function Counter({ registerId, session, currency, customersEnabled, prescription
         </div>
 
         <div className="card overflow-hidden">
+          <div className="border-ink-100 flex items-center justify-between border-b px-4 py-3">
+            <p className="text-ink-900 flex items-center gap-2 text-sm font-bold">
+              <ShoppingBag className="text-brand-600 size-4" aria-hidden />
+              {t("sales.pos.cart")}
+            </p>
+            {cart.length ? <span className="bg-brand-600 rounded-full px-2.5 py-0.5 text-xs font-bold text-white">{t("sales.pos.cartCount", { count: cart.length })}</span> : null}
+          </div>
           {cart.length === 0 ? (
             <EmptyState icon={<ShoppingBag className="size-8" aria-hidden />} title={t("sales.pos.emptyCart")} description={t("sales.pos.emptyCartHint")} />
           ) : (
@@ -468,13 +491,15 @@ function Counter({ registerId, session, currency, customersEnabled, prescription
           ) : null}
         </div>
 
-        <div className="card flex flex-col gap-2 p-4">
-          <Row label={t("sales.common.discount")} value={formatMoney(discountTotal, currency)} />
-          <Row label={t("sales.common.tax")} value={formatMoney(taxTotal, currency)} />
-          <div className="border-ink-200 mt-1 flex items-baseline justify-between border-t pt-2">
-            <span className="text-ink-700 font-semibold">{t("sales.common.total")}</span>
-            <span className="tabular text-ink-900 text-3xl font-black">{formatMoney(total, currency)}</span>
+        <div className="from-navy-950 to-navy-800 relative overflow-hidden rounded-2xl bg-gradient-to-br p-5 text-white shadow-[var(--shadow-lift)]">
+          <span className="bg-brand-500/30 pointer-events-none absolute -end-10 -bottom-16 size-44 rounded-full blur-2xl" aria-hidden />
+          <div className="relative flex flex-col gap-1.5 text-sm text-white/70">
+            <div className="flex justify-between"><span>{t("sales.common.discount")}</span><span className="tabular">{formatMoney(discountTotal, currency)}</span></div>
+            <div className="flex justify-between"><span>{t("sales.common.tax")}</span><span className="tabular">{formatMoney(taxTotal, currency)}</span></div>
           </div>
+          <p className="relative mt-4 text-xs font-bold tracking-[0.14em] text-white/60 uppercase">{t("sales.pos.toPay")}</p>
+          <p className="tabular relative text-4xl leading-tight font-black">{formatMoney(total, currency)}</p>
+          {money.isPositive(change) ? <p className="tabular relative mt-1 text-sm font-semibold text-emerald-300">{t("sales.pos.changeDue", { amount: formatMoney(change, currency) })}</p> : null}
         </div>
 
         <div className="card flex flex-col gap-3 p-4">
@@ -484,6 +509,24 @@ function Counter({ registerId, session, currency, customersEnabled, prescription
               {t("sales.pos.addPayment")}
             </Button>
           </div>
+          {payments.length <= 1 && (methods.data ?? []).length ? (
+            <div className="grid grid-cols-2 gap-2">
+              {(methods.data ?? []).slice(0, 6).map((m) => {
+                const active = payments[0]?.methodId === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    disabled={!money.isPositive(total)}
+                    onClick={() => setPayments([{ key: paymentKey++, methodId: m.id, amount: total, reference: "" }])}
+                    className={`h-11 rounded-xl border px-3 text-sm font-semibold transition-all disabled:opacity-50 ${active ? "border-brand-600 bg-brand-600 text-white shadow-[0_6px_16px_rgb(29_87_209_/_0.35)]" : "border-ink-200 text-ink-700 hover:border-brand-300 hover:bg-brand-50"}`}
+                  >
+                    {m.name}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
           {payments.map((p) => {
             const method = methods.data?.find((m) => m.id === p.methodId);
             return (
@@ -518,7 +561,7 @@ function Counter({ registerId, session, currency, customersEnabled, prescription
           {error ? <p className="text-bad-700 text-sm" role="alert">{error}</p> : null}
           <div className="flex gap-2">
             <Button variant="secondary" onClick={reset} disabled={submit.isPending || cart.length === 0}>{t("sales.pos.clear")}</Button>
-            <Button className="h-12 flex-1 text-base" icon={<Banknote className="size-5" aria-hidden />} loading={submit.isPending} disabled={!canSubmit} onClick={() => { setError(null); submit.mutate(); }}>
+            <Button className="bg-accent-500 hover:bg-accent-700 disabled:bg-accent-300 h-12 flex-1 rounded-xl text-base shadow-[0_8px_20px_rgb(243_112_33_/_0.35)]" icon={<Banknote className="size-5" aria-hidden />} loading={submit.isPending} disabled={!canSubmit} onClick={() => { setError(null); submit.mutate(); }}>
               {t("sales.pos.checkout")}
             </Button>
           </div>
@@ -554,14 +597,6 @@ function Counter({ registerId, session, currency, customersEnabled, prescription
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="text-ink-600 flex justify-between text-sm">
-      <span>{label}</span>
-      <span className="tabular">{value}</span>
-    </div>
-  );
-}
 
 export function CloseSessionModal({ session, currency, onClose }: { session: PosSessionRow; currency: string; onClose: () => void }) {
   const { t } = useTranslation();

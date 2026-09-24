@@ -112,7 +112,11 @@
       "rxUnlink": "Detach the prescription",
       "rxRemaining": "{{qty}} left on the prescription",
       "rxUnmatched": "Some lines are not linked to the catalogue or have no stock: add them by hand.",
-      "allergies": "Allergies: {{allergies}}"
+      "allergies": "Allergies: {{allergies}}",
+      "cart": "Cart",
+      "cartCount_one": "{{count}} item",
+      "cartCount_other": "{{count}} items",
+      "toPay": "Amount due"
     },
     "sessions": {
       "closedTitle": "No open session",

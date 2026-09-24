@@ -1,4 +1,4 @@
-import { money } from "@technova/shared";
+import { money, quantity } from "@technova/shared";
 import { prisma } from "../../core/db.js";
 import { Prisma } from "../../generated/prisma/client.js";
 
@@ -23,8 +23,12 @@ export interface SalesOverview {
   year: PeriodSales;
   /** Σ des soldes des ventes à crédit ouvertes. */
   customerCredit: string;
-  /** Les 7 derniers jours, pour la courbe. */
+  /** Les 30 derniers jours, pour l'histogramme des ventes. */
   daily: Array<{ date: string; revenue: string; count: number }>;
+  /** Les produits les plus vendus sur 30 jours (quantités nettes des retours). */
+  topProducts: Array<{ productId: string; name: string; quantity: string; revenue: string }>;
+  /** Clients actifs (fiche active) et ceux servis sur 90 jours. */
+  customers: { active: number; servedLast90Days: number };
 }
 
 function startOfDay(date: Date): Date {
@@ -71,9 +75,10 @@ export async function salesOverview(tenantId: string, branchIds: string[] | null
   const weekStart = new Date(today.getTime() - ((today.getUTCDay() + 6) % 7) * 86_400_000);
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const yearStart = new Date(Date.UTC(now.getUTCFullYear(), 0, 1));
-  const since7 = new Date(today.getTime() - 6 * 86_400_000);
+  const since30 = new Date(today.getTime() - 29 * 86_400_000);
+  const since90 = new Date(today.getTime() - 89 * 86_400_000);
 
-  const [day, week, month, year, credit, daily] = await Promise.all([
+  const [day, week, month, year, credit, daily, top, activeCustomers, served] = await Promise.all([
     periodSales(tenantId, today, null, branchIds),
     periodSales(tenantId, weekStart, null, branchIds),
     periodSales(tenantId, monthStart, null, branchIds),
@@ -85,19 +90,46 @@ export async function salesOverview(tenantId: string, branchIds: string[] | null
     prisma.$queryRaw<Array<{ day: Date; revenue: string; count: number }>>`
       SELECT date_trunc('day', s.sold_at) AS day, SUM(s.total - s.returned_amount)::text AS revenue, COUNT(*)::int AS count
       FROM sales s
-      WHERE s.tenant_id = ${tenantId}::uuid AND s.status = 'COMPLETED' AND s.sold_at >= ${since7} ${branchSql("s", branchIds)}
+      WHERE s.tenant_id = ${tenantId}::uuid AND s.status = 'COMPLETED' AND s.sold_at >= ${since30} ${branchSql("s", branchIds)}
       GROUP BY 1 ORDER BY 1
+    `,
+    prisma.$queryRaw<Array<{ product_id: string; name: string; quantity: string; revenue: string }>>`
+      SELECT p.id AS product_id, p.name,
+             SUM(si.quantity - si.returned_quantity)::text AS quantity,
+             SUM(si.line_total)::text AS revenue
+      FROM sale_items si
+      JOIN sales s ON s.id = si.sale_id
+      JOIN products p ON p.id = si.product_id
+      WHERE s.tenant_id = ${tenantId}::uuid AND s.status = 'COMPLETED' AND s.sold_at >= ${since30} ${branchSql("s", branchIds)}
+      GROUP BY p.id, p.name
+      HAVING SUM(si.quantity - si.returned_quantity) > 0
+      ORDER BY SUM(si.quantity - si.returned_quantity) DESC, p.name
+      LIMIT 5
+    `,
+    prisma.customer.count({ where: { tenantId, status: "ACTIVE", deletedAt: null } }),
+    prisma.$queryRaw<Array<{ count: number }>>`
+      SELECT COUNT(DISTINCT s.customer_id)::int AS count FROM sales s
+      WHERE s.tenant_id = ${tenantId}::uuid AND s.status = 'COMPLETED' AND s.customer_id IS NOT NULL AND s.sold_at >= ${since90} ${branchSql("s", branchIds)}
     `,
   ]);
 
   const byDay = new Map(daily.map((d) => [d.day.toISOString().slice(0, 10), d]));
   const series: SalesOverview["daily"] = [];
-  for (let i = 0; i < 7; i += 1) {
-    const date = new Date(since7.getTime() + i * 86_400_000).toISOString().slice(0, 10);
+  for (let i = 0; i < 30; i += 1) {
+    const date = new Date(since30.getTime() + i * 86_400_000).toISOString().slice(0, 10);
     const found = byDay.get(date);
     series.push({ date, revenue: money.normalize(found?.revenue ?? "0"), count: found?.count ?? 0 });
   }
-  return { today: day, week, month, year, customerCredit: money.normalize(credit[0]?.credit ?? "0"), daily: series };
+  return {
+    today: day,
+    week,
+    month,
+    year,
+    customerCredit: money.normalize(credit[0]?.credit ?? "0"),
+    daily: series,
+    topProducts: top.map((t) => ({ productId: t.product_id, name: t.name, quantity: quantity.normalize(t.quantity), revenue: money.normalize(t.revenue) })),
+    customers: { active: activeCustomers, servedLast90Days: served[0]?.count ?? 0 },
+  };
 }
 
 /** Les dernières ventes, pour le bloc « opérations ». */

@@ -33,13 +33,10 @@ export function Layout() {
   const items = NAV.filter((item) => !item.permission || can(item.permission));
   return (
     <div className="flex min-h-dvh">
-      <aside className="bg-brand-900 hidden w-64 shrink-0 flex-col text-white lg:flex">
-        <div className="flex items-center gap-3 px-5 py-5">
-          <img src="/favicon.svg" alt="" className="size-10" />
-          <div className="leading-tight">
-            <p className="text-sm font-extrabold tracking-wide">TECHNOVA</p>
-            <p className="text-[11px] text-white/70">{t("app.console")}</p>
-          </div>
+      <aside className="from-navy-950 to-navy-900 hidden w-64 shrink-0 flex-col bg-gradient-to-b text-white lg:flex">
+        <div className="flex flex-col gap-2 px-5 py-5">
+          <img src="/brand/logo-white.svg" alt="TECHNOVA PHARMACY — TECHNOTCHAD" className="h-11 w-auto self-start" />
+          <p className="bg-accent-500/15 text-accent-300 self-start rounded-full px-2.5 py-0.5 text-[11px] font-bold">{t("app.console")}</p>
         </div>
         <nav className="flex flex-1 flex-col gap-0.5 px-3" aria-label={t("app.navigation")}>
           {items.map((item) => (
@@ -91,7 +88,7 @@ function NavItemLink({ item, children }: { item: NavItem; children: ReactNode })
     <NavLink
       to={item.to}
       end={item.to === "/"}
-      className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${isActive ? "bg-white/15 text-white" : "text-white/75 hover:bg-white/10 hover:text-white"}`}
+      className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${isActive ? "bg-brand-600 text-white shadow-[0_6px_16px_rgb(29_87_209_/_0.45)]" : "text-white/70 hover:bg-white/[0.07] hover:text-white"}`}
     >
       <item.icon className="size-4.5 shrink-0" aria-hidden />
       {children}

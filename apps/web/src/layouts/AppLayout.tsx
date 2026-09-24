@@ -1,5 +1,5 @@
-import { Activity, ArrowLeftRight, Award, Banknote, Boxes, Building2, CalendarClock, ChartColumn, ChevronDown, ClipboardCheck, ClipboardPlus, Coins, CreditCard, Factory, FileUp, Handshake, KeyRound, Landmark, Layers, LayoutDashboard, LifeBuoy, LogOut, Menu, Package, PackageOpen, Receipt, RotateCcw, ScanLine, ScrollText, ShieldCheck, ShoppingBag, ShoppingCart, SlidersHorizontal, Sparkles, Store, Tags, Truck, Undo2, Users, Wallet, Warehouse, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ArrowLeftRight, Award, Banknote, Boxes, Building2, CalendarClock, ChartColumn, ChevronDown, ClipboardCheck, ClipboardPlus, Coins, CreditCard, Factory, FileUp, Handshake, KeyRound, Landmark, Layers, LayoutDashboard, LifeBuoy, LogOut, Menu, Package, PackageOpen, Receipt, RotateCcw, ScanLine, ScrollText, Search, ShieldCheck, ShoppingBag, ShoppingCart, SlidersHorizontal, Sparkles, Store, Tags, Truck, Undo2, Users, Wallet, Warehouse, X } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { OfflineBadge } from "@/components/pwa/OfflineBadge";
@@ -11,8 +11,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { SUPPORTED_LANGUAGES, type LanguageCode } from "@/i18n";
 
 /**
- * L'enveloppe de l'application. Bandeau TECHNOVA PHARMACY en haut, barre
- * latérale claire. La barre ne liste que ce que l'utilisateur peut ouvrir et
+ * L'enveloppe de l'application aux couleurs de TECHNOTCHAD : barre latérale
+ * bleu nuit, en-tête blanc avec la recherche produit. La barre ne liste que ce que l'utilisateur peut ouvrir et
  * que le plan de sa pharmacie inclut : un lien qui apparaît fonctionne.
  */
 
@@ -129,6 +129,7 @@ export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  const [search, setSearch] = useState("");
   const userMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -169,26 +170,23 @@ export function AppLayout() {
   };
 
   const sidebar = (wide: boolean) => (
-    <nav className="flex h-full flex-col gap-5 overflow-x-hidden overflow-y-auto px-3 py-4">
-      <div className={`flex items-center ${wide ? "px-1.5" : "justify-center"}`}>
-        {user?.tenantLogoUrl ? (
-          <img src={user.tenantLogoUrl} alt={user.tenantName ?? "TECHNOVA PHARMACY"} className={wide ? "h-11 w-full object-contain object-left rtl:object-right" : "size-9 object-contain"} />
-        ) : (
-          <span className="flex items-center gap-2.5">
-            <img src="/brand/mark.svg" alt={wide ? "" : "TECHNOVA PHARMACY"} className="size-10 shrink-0" />
-            {wide ? (
-              <span className="flex flex-col leading-tight">
-                <span className="text-brand-600 text-[17px] font-extrabold tracking-wide">TECHNOVA PHARMACY</span>
-                <span className="text-ink-500 text-[10.5px] font-semibold">{t("common.brandTagline")}</span>
-              </span>
-            ) : null}
-          </span>
-        )}
+    <nav className="flex h-full flex-col gap-5 overflow-x-hidden overflow-y-auto px-3 pt-5 pb-4">
+      <div className={`flex flex-col gap-3 ${wide ? "px-1.5" : "items-center"}`}>
+        {wide ? <img src="/brand/logo-white.svg" alt="TECHNOVA PHARMACY — TECHNOTCHAD" className="h-12 w-auto self-start" /> : <img src="/brand/mark.svg" alt="TECHNOVA PHARMACY" className="size-10" />}
+        {wide && user?.tenantName ? (
+          <div className="flex items-center gap-2.5 rounded-xl bg-white/[0.06] px-2.5 py-2 ring-1 ring-white/10">
+            {user.tenantLogoUrl ? <img src={user.tenantLogoUrl} alt="" className="size-8 shrink-0 rounded-lg bg-white object-contain p-0.5" /> : <Avatar name={user.tenantName} size="sm" />}
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate text-[13px] font-semibold text-white">{user.tenantName}</span>
+              {user.branchName ? <span className="block truncate text-[11px] text-white/55">{user.branchName}</span> : null}
+            </span>
+          </div>
+        ) : null}
       </div>
       {visibleSections.map((section, index) => (
         <div key={section.titleKey ?? index} className="flex flex-col gap-0.5">
-          {section.titleKey && wide ? <p className="text-ink-400 px-2.5 pb-1.5 text-[10px] font-bold tracking-[0.12em] uppercase">{t(section.titleKey)}</p> : null}
-          {section.titleKey && !wide ? <span className="bg-ink-200 mx-auto my-1.5 h-px w-6" /> : null}
+          {section.titleKey && wide ? <p className="px-2.5 pb-1.5 text-[10px] font-bold tracking-[0.14em] text-white/35 uppercase">{t(section.titleKey)}</p> : null}
+          {section.titleKey && !wide ? <span className="mx-auto my-1.5 h-px w-6 bg-white/15" /> : null}
           {section.items.map((item) => (
             <NavLink
               key={item.to}
@@ -197,116 +195,139 @@ export function AppLayout() {
               onClick={() => setMobileOpen(false)}
               title={wide ? undefined : t(item.labelKey)}
               className={({ isActive }) =>
-                `group relative flex items-center rounded-lg text-[13px] font-medium transition-colors ${wide ? "gap-2.5 px-2.5 py-2" : "justify-center px-2 py-2.5"} ${isActive ? "bg-brand-50 text-brand-700" : "text-ink-600 hover:bg-ink-100 hover:text-ink-900"}`
+                `group relative flex items-center rounded-xl text-[13px] font-medium transition-all duration-150 ${wide ? "gap-3 px-3 py-2.5" : "justify-center px-2 py-2.5"} ${
+                  isActive ? "bg-brand-600 text-white shadow-[0_6px_16px_rgb(29_87_209_/_0.45)]" : "text-white/70 hover:bg-white/[0.07] hover:text-white"
+                }`
               }
             >
               {({ isActive }) => (
                 <>
-                  <span className={`bg-brand-600 absolute inset-y-1.5 start-0 w-1 rounded-e-full transition-opacity ${isActive ? "opacity-100" : "opacity-0"}`} aria-hidden />
-                  <item.icon className={`size-[18px] shrink-0 ${isActive ? "text-brand-600" : ""}`} aria-hidden />
+                  <item.icon className={`size-[18px] shrink-0 ${isActive ? "text-white" : "text-white/60 group-hover:text-white"}`} aria-hidden />
                   {wide ? <span className="truncate">{t(item.labelKey)}</span> : null}
+                  {isActive && wide ? <span className="bg-accent-500 ms-auto size-1.5 rounded-full" aria-hidden /> : null}
                 </>
               )}
             </NavLink>
           ))}
         </div>
       ))}
+      {wide ? <p className="mt-auto px-2.5 pt-4 text-[10.5px] leading-snug text-white/35">{t("common.brandTagline")}</p> : null}
     </nav>
   );
 
+  const searchProducts = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const term = search.trim();
+    navigate(term ? `/produits?q=${encodeURIComponent(term)}` : "/produits");
+    setSearch("");
+  };
+
   return (
-    <div className="bg-ink-50 flex min-h-dvh flex-col print:block print:min-h-0 print:bg-white">
-      <header className="bg-brand-600 sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 px-3 text-white print:hidden">
-        <span className="flex items-center gap-2 ps-1 pe-1">
-          <Activity className="size-5 shrink-0" aria-hidden />
-          <span className="hidden text-[15px] font-bold whitespace-nowrap sm:block">{t("common.appName")}</span>
-        </span>
-        <button type="button" className="rounded-md p-1.5 transition-colors hover:bg-white/15" onClick={() => (window.innerWidth < 1024 ? setMobileOpen((o) => !o) : setCollapsed((v) => !v))} aria-label={t("common.menu")}>
-          {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
-        </button>
-        <span className="hidden min-w-0 truncate text-sm font-semibold md:block">{user?.tenantName}</span>
-        {user && user.branches.length > 1 ? (
-          <select
-            value={user.branchId ?? ""}
-            onChange={(event) => void switchBranch(event.target.value)}
-            className="h-9 max-w-44 rounded-lg border border-white/25 bg-white/10 px-2 text-[13px] font-medium text-white transition-colors hover:bg-white/20 [&>option]:text-ink-900"
-            aria-label={t("nav.branch")}
-          >
-            {user.branches.map((branch) => (
-              <option key={branch.id} value={branch.id}>
-                {branch.name}
-              </option>
-            ))}
-          </select>
-        ) : user?.branchName ? (
-          <span className="hidden truncate text-[13px] opacity-90 lg:block">· {user.branchName}</span>
-        ) : null}
+    <div className="bg-ink-50 flex min-h-dvh print:block print:min-h-0 print:bg-white">
+      <aside className={`from-navy-950 to-navy-900 hidden shrink-0 bg-gradient-to-b transition-[width] duration-200 ease-out lg:block print:hidden ${collapsed ? "w-[4.75rem]" : "w-[17rem]"}`}>
+        <div className="sticky top-0 h-dvh">{sidebar(!collapsed)}</div>
+      </aside>
 
-        <div className="ms-auto flex items-center gap-1.5">
-          <OfflineBadge />
-          <NotificationsBell />
-          <ThemeToggle />
-          <select
-            value={i18n.language}
-            onChange={(event) => void setLanguage(event.target.value as LanguageCode)}
-            className="h-9 rounded-lg border border-white/25 bg-white/10 px-2 text-[13px] font-medium text-white transition-colors hover:bg-white/20 [&>option]:text-ink-900"
-            aria-label={t("common.language")}
-          >
-            {SUPPORTED_LANGUAGES.map((language) => (
-              <option key={language.code} value={language.code}>
-                {language.label}
-              </option>
-            ))}
-          </select>
+      {mobileOpen ? (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <button type="button" className="bg-navy-950/50 absolute inset-0 backdrop-blur-sm" onClick={() => setMobileOpen(false)} aria-label={t("common.close")} />
+          <aside className="from-navy-950 to-navy-900 animate-fade-rise relative h-full w-72 bg-gradient-to-b shadow-2xl">{sidebar(true)}</aside>
+        </div>
+      ) : null}
 
-          <div className="relative" ref={userMenuRef}>
-            <button type="button" onClick={() => setUserMenuOpen((o) => !o)} aria-expanded={userMenuOpen} aria-haspopup="menu" className="flex items-center gap-2 rounded-lg py-1 ps-1 pe-2 transition-colors hover:bg-white/15">
-              <Avatar name={user?.fullName ?? "?"} size="sm" />
-              <span className="hidden max-w-32 truncate text-[13px] font-semibold sm:block">{user?.fullName}</span>
-              <ChevronDown className="size-4 opacity-80" aria-hidden />
-            </button>
-            {userMenuOpen ? (
-              <div role="menu" className="card animate-fade-rise absolute end-0 z-40 mt-2 w-60 overflow-hidden p-1.5 shadow-[var(--shadow-pop)]">
-                <div className="border-ink-100 mb-1.5 border-b px-2.5 pt-1.5 pb-2.5">
-                  <p className="text-ink-900 truncate text-sm font-semibold">{user?.fullName}</p>
-                  <p className="text-ink-500 truncate text-xs">{user?.email}</p>
-                  <p className="text-ink-500 mt-0.5 truncate text-xs">{user?.roles.map((r) => r.name).join(", ")}</p>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="border-ink-200/70 bg-surface/90 sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b px-3 backdrop-blur-md sm:px-5 print:hidden">
+          <button type="button" className="text-ink-600 hover:bg-ink-100 grid size-10 place-items-center rounded-full transition-colors" onClick={() => (window.innerWidth < 1024 ? setMobileOpen((o) => !o) : setCollapsed((v) => !v))} aria-label={t("common.menu")}>
+            {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+          </button>
+          {can("products.view") ? (
+            <form onSubmit={searchProducts} className="relative hidden max-w-md flex-1 md:block" role="search">
+              <Search className="text-ink-400 pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2" aria-hidden />
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t("layout.searchProducts")}
+                aria-label={t("layout.searchProducts")}
+                className="bg-ink-50 border-ink-200 focus:border-brand-500 focus:ring-brand-500/15 focus:bg-surface h-10 w-full rounded-full border ps-10 pe-4 text-sm outline-none transition-all focus:ring-4"
+              />
+            </form>
+          ) : (
+            <span className="flex-1" />
+          )}
+          {user && user.branches.length > 1 ? (
+            <select
+              value={user.branchId ?? ""}
+              onChange={(event) => void switchBranch(event.target.value)}
+              className="border-ink-200 bg-surface text-ink-700 hidden h-10 max-w-48 rounded-full border px-3 text-[13px] font-medium sm:block"
+              aria-label={t("nav.branch")}
+            >
+              {user.branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name}
+                </option>
+              ))}
+            </select>
+          ) : null}
+
+          <div className="ms-auto flex items-center gap-1.5">
+            <OfflineBadge />
+            <NotificationsBell />
+            <ThemeToggle />
+            <select
+              value={i18n.language}
+              onChange={(event) => void setLanguage(event.target.value as LanguageCode)}
+              className="border-ink-200 bg-surface text-ink-700 hidden h-10 rounded-full border px-3 text-[13px] font-medium sm:block"
+              aria-label={t("common.language")}
+            >
+              {SUPPORTED_LANGUAGES.map((language) => (
+                <option key={language.code} value={language.code}>
+                  {language.label}
+                </option>
+              ))}
+            </select>
+
+            <div className="relative" ref={userMenuRef}>
+              <button type="button" onClick={() => setUserMenuOpen((o) => !o)} aria-expanded={userMenuOpen} aria-haspopup="menu" className="hover:bg-ink-100 flex items-center gap-2.5 rounded-full py-1 ps-1 pe-2.5 transition-colors">
+                <Avatar name={user?.fullName ?? "?"} size="sm" />
+                <span className="hidden text-start leading-tight sm:block">
+                  <span className="text-ink-900 block max-w-36 truncate text-[13px] font-semibold">{user?.fullName}</span>
+                  <span className="text-ink-500 block max-w-36 truncate text-[11px]">{user?.roles[0]?.name ?? ""}</span>
+                </span>
+                <ChevronDown className="text-ink-400 size-4" aria-hidden />
+              </button>
+              {userMenuOpen ? (
+                <div role="menu" className="card animate-fade-rise absolute end-0 z-40 mt-2 w-60 overflow-hidden p-1.5 shadow-[var(--shadow-pop)]">
+                  <div className="border-ink-100 mb-1.5 border-b px-2.5 pt-1.5 pb-2.5">
+                    <p className="text-ink-900 truncate text-sm font-semibold">{user?.fullName}</p>
+                    <p className="text-ink-500 truncate text-xs">{user?.email}</p>
+                    <p className="text-ink-500 mt-0.5 truncate text-xs">{user?.roles.map((r) => r.name).join(", ")}</p>
+                  </div>
+                  <NavLink to="/profil" role="menuitem" onClick={() => setUserMenuOpen(false)} className="text-ink-700 hover:bg-ink-100 flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium">
+                    <ShieldCheck className="size-4" aria-hidden />
+                    {t("nav.profile")}
+                  </NavLink>
+                  <button type="button" role="menuitem" onClick={handleSignOut} className="text-bad-700 hover:bg-bad-50 flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium">
+                    <LogOut className="size-4" aria-hidden />
+                    {t("auth.signOut")}
+                  </button>
                 </div>
-                <NavLink to="/profil" role="menuitem" onClick={() => setUserMenuOpen(false)} className="text-ink-700 hover:bg-ink-100 flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium">
-                  <ShieldCheck className="size-4" aria-hidden />
-                  {t("nav.profile")}
-                </NavLink>
-                <button type="button" role="menuitem" onClick={handleSignOut} className="text-bad-700 hover:bg-bad-50 flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium">
-                  <LogOut className="size-4" aria-hidden />
-                  {t("auth.signOut")}
-                </button>
-              </div>
-            ) : null}
+              ) : null}
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <div className="flex min-h-0 flex-1">
-        <aside className={`border-ink-200/70 bg-surface hidden shrink-0 border-e transition-[width] duration-200 ease-out lg:block print:hidden ${collapsed ? "w-[4.5rem]" : "w-64"}`}>
-          <div className="sticky top-14 h-[calc(100dvh-3.5rem)]">{sidebar(!collapsed)}</div>
-        </aside>
-
-        {mobileOpen ? (
-          <div className="fixed inset-x-0 top-14 bottom-0 z-40 lg:hidden">
-            <button type="button" className="bg-ink-900/40 absolute inset-0 backdrop-blur-sm" onClick={() => setMobileOpen(false)} aria-label={t("common.close")} />
-            <aside className="bg-surface animate-fade-rise relative h-full w-72 shadow-2xl">{sidebar(true)}</aside>
-          </div>
-        ) : null}
-
-        <div className="flex min-w-0 flex-1 flex-col">
-          <main className="min-w-0 flex-1 p-4 sm:p-6 print:p-0">
-            <LicenseBanner />
-            <Outlet />
-          </main>
-          <footer className="border-ink-200/70 text-ink-400 border-t px-6 py-2.5 text-end text-[11px] print:hidden">
-            {t("common.appName")} · {t("common.footerProduct")} · <span className="tabular font-semibold">{t("common.version", { version: APP_VERSION })}</span>
-          </footer>
-        </div>
+        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8 print:p-0">
+          <LicenseBanner />
+          <Outlet />
+        </main>
+        <footer className="border-ink-200/70 text-ink-400 flex items-center justify-between gap-3 border-t px-6 py-3 text-[11px] print:hidden">
+          <span>
+            <span className="text-navy-900 font-bold dark:text-white">TECHN<span className="text-accent-500">O</span>TCHAD</span> · {t("common.brandTagline")}
+          </span>
+          <span>
+            {t("common.appName")} · <span className="tabular font-semibold">{t("common.version", { version: APP_VERSION })}</span>
+          </span>
+        </footer>
       </div>
     </div>
   );

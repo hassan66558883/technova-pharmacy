@@ -18,13 +18,13 @@ export function NotificationsBell() {
     <Link
       to="/notifications"
       onClick={() => void queryClient.invalidateQueries({ queryKey: ["notifications"] })}
-      className="relative grid size-9 place-items-center rounded-lg transition-colors hover:bg-white/15"
+      className="text-ink-600 hover:bg-ink-100 hover:text-ink-900 relative grid size-10 place-items-center rounded-full transition-colors"
       aria-label={t("nav.notifications")}
       title={t("nav.notifications")}
     >
       <Bell className="size-5" aria-hidden />
       {unread > 0 ? (
-        <span className="tabular absolute -top-0.5 -end-0.5 min-w-[1.125rem] rounded-full bg-bad-500 px-1 text-center text-[10px] font-bold leading-[1.125rem] text-white ring-2 ring-brand-600">
+        <span className="tabular absolute -top-0.5 -end-0.5 min-w-[1.125rem] rounded-full bg-bad-500 px-1 text-center text-[10px] font-bold leading-[1.125rem] text-white ring-2 ring-surface">
           {unread > 99 ? "99+" : unread}
         </span>
       ) : null}

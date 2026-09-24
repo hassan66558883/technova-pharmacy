@@ -17,7 +17,7 @@ export default defineConfig({
         description: "Gestion de pharmacie et point de vente — Smart Solutions. Real Transformation.",
         lang: "fr",
         dir: "ltr",
-        theme_color: "#007f31",
+        theme_color: "#0f1d4a",
         background_color: "#f4f7f5",
         display: "standalone",
         start_url: "/",

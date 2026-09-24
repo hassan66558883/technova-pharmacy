@@ -112,7 +112,11 @@
       "rxUnlink": "Détacher l'ordonnance",
       "rxRemaining": "reste {{qty}} sur l'ordonnance",
       "rxUnmatched": "Certaines lignes ne sont pas liées au catalogue ou n'ont pas de stock : ajoutez-les à la main.",
-      "allergies": "Allergies : {{allergies}}"
+      "allergies": "Allergies : {{allergies}}",
+      "cart": "Panier",
+      "cartCount_one": "{{count}} article",
+      "cartCount_other": "{{count}} articles",
+      "toPay": "Total à payer"
     },
     "sessions": {
       "closedTitle": "Aucune session ouverte",

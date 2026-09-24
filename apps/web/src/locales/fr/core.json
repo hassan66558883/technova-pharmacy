@@ -378,7 +378,19 @@
     "recentMovements": "Derniers mouvements de stock",
     "noSales": "Aucune vente pour l'instant.",
     "noMovements": "Aucun mouvement de stock.",
-    "walkIn": "Client de passage"
+    "walkIn": "Client de passage",
+    "openPos": "Ouvrir la caisse",
+    "productsInStock": "Produits en stock",
+    "stockValueCaption": "Valeur du stock : {{value}}",
+    "expiringProducts": "Produits à expirer",
+    "expiringCaption": "Sous 30 jours · {{expired}} expiré(s) · {{d90}} sous 90 jours",
+    "activeCustomers": "Clients actifs",
+    "servedCaption_one": "{{count}} servi sur 90 jours",
+    "servedCaption_other": "{{count}} servis sur 90 jours",
+    "last30Days": "Ventes (30 derniers jours)",
+    "monthTotal": "Ce mois-ci : {{value}} · {{count}} ticket(s)",
+    "popularProducts": "Produits populaires",
+    "popularHint": "Quantités vendues sur 30 jours"
   },
   "users": {
     "title": "Utilisateurs",
@@ -657,6 +669,41 @@
       "title": "Nouvelle version disponible",
       "body": "Rechargez pour l'appliquer. Votre saisie en cours sera perdue.",
       "action": "Recharger"
+    }
+  },
+  "layout": {
+    "searchProducts": "Rechercher un produit, un code, un code-barres…"
+  },
+  "authShowcase": {
+    "titleLine1": "Logiciel de gestion",
+    "titleLine2": "de pharmacie",
+    "subtitle": "Une gestion simple, sécurisée et plus performante, pensée pour les officines.",
+    "motto": "Ensemble pour une santé meilleure !",
+    "pillars": {
+      "stock": {
+        "title": "Gestion des stocks",
+        "text": "Vos produits suivis en temps réel"
+      },
+      "sales": {
+        "title": "Ventes & facturation",
+        "text": "Rapide, simple et fiable"
+      },
+      "customers": {
+        "title": "Gestion des clients",
+        "text": "Fidélisez vos patients"
+      },
+      "orders": {
+        "title": "Commandes fournisseurs",
+        "text": "Des réapprovisionnements maîtrisés"
+      },
+      "reports": {
+        "title": "Rapports & statistiques",
+        "text": "Des décisions éclairées"
+      },
+      "security": {
+        "title": "Sécurité & traçabilité",
+        "text": "Accès contrôlés, historique complet"
+      }
     }
   }
 }

@@ -1,18 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 96" role="img" aria-label="TECHNOVA PHARMACY — Smart Solutions. Real Transformation.">
-  <defs>
-    <linearGradient id="tn-logo-bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0a9b44"/>
-      <stop offset="1" stop-color="#006427"/>
-    </linearGradient>
-  </defs>
-  <g transform="translate(8 16)">
-    <rect width="64" height="64" rx="14" fill="url(#tn-logo-bg)"/>
-    <path d="M26 13h12v13h13v12H38v13H26V38H13V26h13z" fill="#fff"/>
-    <path d="M44 9l1.8 4.2L50 15l-4.2 1.8L44 21l-1.8-4.2L38 15l4.2-1.8z" fill="#b8f5cf"/>
-  </g>
-  <g font-family="'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif">
-    <text x="86" y="46" font-size="30" font-weight="800" letter-spacing="1.5" fill="#0f2a1b">TECHNOVA</text>
-    <text x="87" y="64" font-size="13" font-weight="700" letter-spacing="6" fill="#007f31">PHARMACY</text>
-    <text x="87" y="82" font-size="9.5" font-weight="500" fill="#5b6b62">Smart Solutions. Real Transformation.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 372 104" role="img" aria-label="TECHNOVA PHARMACY par TECHNOTCHAD">
+  <g><circle cx="34.00" cy="10.00" r="2.33" fill="#13235b"/><circle cx="29.35" cy="17.75" r="2.63" fill="#13235b"/><circle cx="38.65" cy="17.75" r="2.63" fill="#13235b"/><circle cx="24.70" cy="25.50" r="2.94" fill="#13235b"/><circle cx="34.00" cy="25.50" r="2.94" fill="#13235b"/><circle cx="43.30" cy="25.50" r="2.94" fill="#13235b"/><circle cx="24.70" cy="33.25" r="3.26" fill="#13235b"/><circle cx="34.00" cy="33.25" r="3.26" fill="#13235b"/><circle cx="43.30" cy="33.25" r="3.26" fill="#13235b"/><circle cx="29.35" cy="41.00" r="3.56" fill="#13235b"/><circle cx="38.65" cy="41.00" r="3.56" fill="#13235b"/></g>
+  <g><circle cx="34" cy="69" r="12" fill="none" stroke="#f37021" stroke-width="5"/><rect x="31.96" y="63.30" width="4.08" height="11.40" rx="0.82" fill="#13235b"/><rect x="28.30" y="66.96" width="11.40" height="4.08" rx="0.82" fill="#13235b"/></g>
+  <g font-family="'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif" font-weight="800">
+    <text x="68" y="50" font-size="34" letter-spacing="0.5" fill="#13235b">TECHN<tspan fill="#f37021">O</tspan>TCHAD</text>
+    <text x="70" y="72" font-size="13.5" letter-spacing="5.2" fill="#1d57d1">TECHNOVA PHARMACY</text>
+    <text x="70" y="90" font-size="10" font-weight="500" fill="#6b7790">Smart Solutions. Real Transformation.</text>
   </g>
 </svg>

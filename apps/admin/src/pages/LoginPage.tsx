@@ -40,11 +40,10 @@ export function LoginPage() {
   };
 
   return (
-    <div className="bg-brand-900 flex min-h-dvh items-center justify-center px-4 py-10">
+    <div className="from-navy-950 via-navy-900 to-brand-700 flex min-h-dvh items-center justify-center bg-gradient-to-br px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center gap-2 text-center text-white">
-          <img src="/favicon.svg" alt="" className="size-14" />
-          <p className="text-lg font-extrabold tracking-wide">TECHNOVA PHARMACY</p>
+          <img src="/brand/logo-white.svg" alt="TECHNOVA PHARMACY — TECHNOTCHAD" className="h-16 w-auto" />
           <p className="text-sm text-white/70">{t("login.subtitle")}</p>
         </div>
         <form onSubmit={(e) => void submit(e)} className="bg-surface flex flex-col gap-4 rounded-2xl p-6 shadow-lg">

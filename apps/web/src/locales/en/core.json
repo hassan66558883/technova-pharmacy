@@ -378,7 +378,19 @@
     "recentMovements": "Latest stock movements",
     "noSales": "No sales yet.",
     "noMovements": "No stock movements.",
-    "walkIn": "Walk-in customer"
+    "walkIn": "Walk-in customer",
+    "openPos": "Open the till",
+    "productsInStock": "Products in stock",
+    "stockValueCaption": "Stock value: {{value}}",
+    "expiringProducts": "Expiring products",
+    "expiringCaption": "Within 30 days · {{expired}} expired · {{d90}} within 90 days",
+    "activeCustomers": "Active customers",
+    "servedCaption_one": "{{count}} served in 90 days",
+    "servedCaption_other": "{{count}} served in 90 days",
+    "last30Days": "Sales (last 30 days)",
+    "monthTotal": "This month: {{value}} · {{count}} receipt(s)",
+    "popularProducts": "Popular products",
+    "popularHint": "Quantities sold over 30 days"
   },
   "users": {
     "title": "Users",
@@ -657,6 +669,41 @@
       "title": "New version available",
       "body": "Reload to apply it. Anything you are typing will be lost.",
       "action": "Reload"
+    }
+  },
+  "layout": {
+    "searchProducts": "Search for a product, a code, a barcode…"
+  },
+  "authShowcase": {
+    "titleLine1": "Pharmacy",
+    "titleLine2": "management software",
+    "subtitle": "Simple, secure and more efficient management, built for pharmacies.",
+    "motto": "Together for better health!",
+    "pillars": {
+      "stock": {
+        "title": "Stock management",
+        "text": "Your products tracked in real time"
+      },
+      "sales": {
+        "title": "Sales & invoicing",
+        "text": "Fast, simple and reliable"
+      },
+      "customers": {
+        "title": "Customer management",
+        "text": "Build patient loyalty"
+      },
+      "orders": {
+        "title": "Supplier orders",
+        "text": "Replenishment under control"
+      },
+      "reports": {
+        "title": "Reports & statistics",
+        "text": "Informed decisions"
+      },
+      "security": {
+        "title": "Security & traceability",
+        "text": "Controlled access, full history"
+      }
     }
   }
 }

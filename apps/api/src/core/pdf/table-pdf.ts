@@ -44,11 +44,11 @@ const MARK = path.resolve(here, "..", "..", "..", "assets", "brand-mark.png");
 const FONT_REGULAR = require.resolve("@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff");
 const FONT_BOLD = require.resolve("@fontsource/noto-sans/files/noto-sans-latin-700-normal.woff");
 
-const BRAND = "#007f31";
-const INK = "#11221a";
-const MUTED = "#4f6458";
-const LINE = "#dde6e0";
-const ZEBRA = "#f4f7f5";
+const BRAND = "#13235b";
+const INK = "#121a2c";
+const MUTED = "#4e5a73";
+const LINE = "#e1e6ef";
+const ZEBRA = "#f5f7fb";
 
 const PAGE_MARGIN = 30;
 const CELL_PAD_X = 4;

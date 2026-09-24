@@ -2,46 +2,43 @@
 @import "@fontsource-variable/plus-jakarta-sans";
 
 /*
- * Jetons de design TECHNOVA PHARMACY.
+ * Jetons de design TECHNOVA PHARMACY, aux couleurs de TECHNOTCHAD.
  *
- * LE VERT PRINCIPAL TECHNOVA PHARMACY : le logo porte brand-500 (#009c3c) ; brand-600
- * (#007f31), la même teinte assombrie pour qu'un texte blanc y reste lisible (AA),. Il porte l'action
- * (boutons, liens, rail actif, bandeau) et n'est jamais remplacé. Le bleu-cyan
- * accent est réservé aux séries secondaires des graphiques, pour qu'elles se
- * distinguent du vert. Dans l'interface, le rouge signifie une erreur.
- * Les statuts ont leurs propres teintes ; le vert « bon » est plus clair et plus
- * vif que le vert de marque.
+ * Le bleu TECHNOTCHAD porte l'action (brand-600 #1d57d1, lisible en blanc) ;
+ * le bleu nuit (navy-900 #0f1d4a) habille la barre latérale et les titres ;
+ * l'orange (accent-500 #f37021) souligne — le « O » du logo, une série
+ * secondaire, un appel. Vert, rouge, ambre restent réservés aux statuts.
  *
- * Les polices sont embarquées : un entrepôt ne dépend pas d'internet pour
+ * Les polices sont embarquées : une officine ne dépend pas d'internet pour
  * afficher son interface.
  */
 @theme {
-  --color-brand-50: #eafaf0;
-  --color-brand-100: #cdf2da;
-  --color-brand-200: #9fe4b8;
-  --color-brand-300: #5fd08c;
-  --color-brand-400: #22b85f;
-  --color-brand-500: #009c3c;
-  --color-brand-600: #007f31;
-  --color-brand-700: #006629;
-  --color-brand-800: #055223;
-  --color-brand-900: #07421e;
+  --color-brand-50: #eef4ff;
+  --color-brand-100: #dbe6fe;
+  --color-brand-200: #bdd2fd;
+  --color-brand-300: #8fb3fa;
+  --color-brand-400: #5a8cf4;
+  --color-brand-500: #2f6de8;
+  --color-brand-600: #1d57d1;
+  --color-brand-700: #1b46a8;
+  --color-brand-800: #1a3b85;
+  --color-brand-900: #13235b;
 
-  --color-ink-50: #f4f7f5;
-  --color-ink-100: #ecf1ee;
-  --color-ink-200: #dde6e0;
-  --color-ink-300: #c1cec6;
-  --color-ink-400: #91a399;
-  --color-ink-500: #687e72;
-  --color-ink-600: #4f6458;
-  --color-ink-700: #394d42;
-  --color-ink-800: #23352b;
-  --color-ink-900: #11221a;
+  --color-ink-50: #f5f7fb;
+  --color-ink-100: #eef1f7;
+  --color-ink-200: #e1e6ef;
+  --color-ink-300: #c8d0de;
+  --color-ink-400: #97a2b8;
+  --color-ink-500: #6b7790;
+  --color-ink-600: #4e5a73;
+  --color-ink-700: #39435a;
+  --color-ink-800: #242c40;
+  --color-ink-900: #121a2c;
 
-  --color-accent-100: #d6eef7;
-  --color-accent-300: #80c6e0;
-  --color-accent-500: #1590b8;
-  --color-accent-700: #0c6480;
+  --color-accent-100: #ffe8d9;
+  --color-accent-300: #ffb07a;
+  --color-accent-500: #f37021;
+  --color-accent-700: #b84d0c;
 
   --color-good-50: #ecfdf3;
   --color-good-100: #d2f5e0;
@@ -58,16 +55,21 @@
   --color-bad-500: #de3a30;
   --color-bad-700: #a72820;
 
+  --color-navy-700: #1f3478;
+  --color-navy-800: #172a66;
+  --color-navy-900: #0f1d4a;
+  --color-navy-950: #0a1538;
+
   --color-surface: #ffffff;
-  --color-surface-sunken: #f4f7f5;
+  --color-surface-sunken: #f5f7fb;
 
   --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
 
   --radius-card: 0.875rem;
 
-  --shadow-card: 0 1px 2px rgb(7 66 30 / 0.05), 0 4px 16px rgb(7 66 30 / 0.05);
-  --shadow-lift: 0 2px 4px rgb(7 66 30 / 0.06), 0 12px 28px rgb(7 66 30 / 0.09);
-  --shadow-pop: 0 8px 12px rgb(7 66 30 / 0.07), 0 24px 48px rgb(7 66 30 / 0.15);
+  --shadow-card: 0 1px 2px rgb(19 35 91 / 0.05), 0 4px 16px rgb(19 35 91 / 0.05);
+  --shadow-lift: 0 2px 4px rgb(19 35 91 / 0.06), 0 12px 28px rgb(19 35 91 / 0.09);
+  --shadow-pop: 0 8px 12px rgb(19 35 91 / 0.07), 0 24px 48px rgb(19 35 91 / 0.15);
 }
 
 @layer base {
@@ -130,14 +132,14 @@
     transform: translateY(-2px);
   }
 
-  /* Le bandeau du tableau de bord : vert TECHNOVA PHARMACY profond, halos discrets, tuiles en verre. */
+  /* Le bandeau du tableau de bord : bleu nuit TECHNOTCHAD, halo orange, tuiles en verre. */
   .hero {
     position: relative;
     overflow: hidden;
     padding: 1.5rem;
     color: #fff;
-    background: linear-gradient(135deg, #07421e 0%, #007f31 55%, #009c3c 100%);
-    box-shadow: 0 12px 32px rgb(7 66 30 / 0.28);
+    background: linear-gradient(135deg, #0f1d4a 0%, #1b46a8 60%, #2f6de8 100%);
+    box-shadow: 0 12px 32px rgb(19 35 91 / 0.28);
     @apply rounded-card;
   }
 
@@ -162,7 +164,7 @@
     bottom: -12rem;
     width: 22rem;
     height: 22rem;
-    background: radial-gradient(closest-side, rgb(21 144 184 / 0.28), transparent);
+    background: radial-gradient(closest-side, rgb(243 112 33 / 0.35), transparent);
   }
 
   .hero-tile {
@@ -223,32 +225,32 @@
  */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --color-ink-50: #0a140f;
-    --color-ink-100: #131f19;
-    --color-ink-200: #213128;
-    --color-ink-300: #32473b;
-    --color-ink-400: #688073;
-    --color-ink-500: #89a094;
-    --color-ink-600: #a5baae;
-    --color-ink-700: #c1d3c8;
-    --color-ink-800: #dde9e2;
-    --color-ink-900: #f1f8f4;
+    --color-ink-50: #0b1020;
+    --color-ink-100: #121a2e;
+    --color-ink-200: #1e2840;
+    --color-ink-300: #2d3a57;
+    --color-ink-400: #63718f;
+    --color-ink-500: #8894ad;
+    --color-ink-600: #a9b3c8;
+    --color-ink-700: #c6cddc;
+    --color-ink-800: #e0e5ee;
+    --color-ink-900: #f3f5fa;
 
-    --color-brand-50: #0b2f1a;
-    --color-brand-100: #0f4325;
-    --color-brand-200: #155f33;
-    --color-brand-300: #1c7a42;
-    --color-brand-400: #2a9d56;
-    --color-brand-500: #33b263;
-    --color-brand-600: #1b7f41;
-    --color-brand-700: #62d18e;
-    --color-brand-800: #94e2b1;
-    --color-brand-900: #c5f0d5;
+    --color-brand-50: #0e1b3d;
+    --color-brand-100: #13265a;
+    --color-brand-200: #1a3478;
+    --color-brand-300: #224596;
+    --color-brand-400: #3161c4;
+    --color-brand-500: #4f82ec;
+    --color-brand-600: #2f6de8;
+    --color-brand-700: #8fb3fa;
+    --color-brand-800: #bdd2fd;
+    --color-brand-900: #dbe6fe;
 
-    --color-accent-100: #0c3140;
-    --color-accent-300: #1d7894;
-    --color-accent-500: #3cb4d8;
-    --color-accent-700: #92d8ec;
+    --color-accent-100: #3b1f0b;
+    --color-accent-300: #a6531a;
+    --color-accent-500: #ff8a3d;
+    --color-accent-700: #ffc49a;
 
     --color-good-50: #10281c;
     --color-good-100: #17402a;
@@ -265,8 +267,8 @@
     --color-bad-500: #ea5a50;
     --color-bad-700: #f79b94;
 
-    --color-surface: #131f19;
-    --color-surface-sunken: #0a140f;
+    --color-surface: #121a2e;
+    --color-surface-sunken: #0b1020;
 
     --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 16px rgb(0 0 0 / 0.3);
     --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.45), 0 12px 28px rgb(0 0 0 / 0.4);
@@ -275,32 +277,32 @@
 }
 
 :root[data-theme="dark"] {
-  --color-ink-50: #0a140f;
-  --color-ink-100: #131f19;
-  --color-ink-200: #213128;
-  --color-ink-300: #32473b;
-  --color-ink-400: #688073;
-  --color-ink-500: #89a094;
-  --color-ink-600: #a5baae;
-  --color-ink-700: #c1d3c8;
-  --color-ink-800: #dde9e2;
-  --color-ink-900: #f1f8f4;
+  --color-ink-50: #0b1020;
+  --color-ink-100: #121a2e;
+  --color-ink-200: #1e2840;
+  --color-ink-300: #2d3a57;
+  --color-ink-400: #63718f;
+  --color-ink-500: #8894ad;
+  --color-ink-600: #a9b3c8;
+  --color-ink-700: #c6cddc;
+  --color-ink-800: #e0e5ee;
+  --color-ink-900: #f3f5fa;
 
-  --color-brand-50: #0b2f1a;
-  --color-brand-100: #0f4325;
-  --color-brand-200: #155f33;
-  --color-brand-300: #1c7a42;
-  --color-brand-400: #2a9d56;
-  --color-brand-500: #33b263;
-  --color-brand-600: #1b7f41;
-  --color-brand-700: #62d18e;
-  --color-brand-800: #94e2b1;
-  --color-brand-900: #c5f0d5;
+  --color-brand-50: #0e1b3d;
+  --color-brand-100: #13265a;
+  --color-brand-200: #1a3478;
+  --color-brand-300: #224596;
+  --color-brand-400: #3161c4;
+  --color-brand-500: #4f82ec;
+  --color-brand-600: #2f6de8;
+  --color-brand-700: #8fb3fa;
+  --color-brand-800: #bdd2fd;
+  --color-brand-900: #dbe6fe;
 
-  --color-accent-100: #0c3140;
-  --color-accent-300: #1d7894;
-  --color-accent-500: #3cb4d8;
-  --color-accent-700: #92d8ec;
+  --color-accent-100: #3b1f0b;
+  --color-accent-300: #a6531a;
+  --color-accent-500: #ff8a3d;
+  --color-accent-700: #ffc49a;
 
   --color-good-50: #10281c;
   --color-good-100: #17402a;
@@ -317,8 +319,8 @@
   --color-bad-500: #ea5a50;
   --color-bad-700: #f79b94;
 
-  --color-surface: #131f19;
-  --color-surface-sunken: #0a140f;
+  --color-surface: #121a2e;
+  --color-surface-sunken: #0b1020;
 
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 16px rgb(0 0 0 / 0.3);
   --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.45), 0 12px 28px rgb(0 0 0 / 0.4);
@@ -333,35 +335,35 @@
 @media print {
   :root,
   :root[data-theme="dark"] {
-    --color-ink-50: #f4f7f5;
-    --color-ink-100: #ecf1ee;
-    --color-ink-200: #dde6e0;
-    --color-ink-300: #c1cec6;
-    --color-ink-400: #91a399;
-    --color-ink-500: #687e72;
-    --color-ink-600: #4f6458;
-    --color-ink-700: #394d42;
-    --color-ink-800: #23352b;
-    --color-ink-900: #11221a;
-    --color-surface: #ffffff;
-    --color-surface-sunken: #ffffff;
+    --color-ink-50: #0b1020;
+    --color-ink-100: #121a2e;
+    --color-ink-200: #1e2840;
+    --color-ink-300: #2d3a57;
+    --color-ink-400: #63718f;
+    --color-ink-500: #8894ad;
+    --color-ink-600: #a9b3c8;
+    --color-ink-700: #c6cddc;
+    --color-ink-800: #e0e5ee;
+    --color-ink-900: #f3f5fa;
+    --color-surface: #121a2e;
+    --color-surface-sunken: #0b1020;
   }
 }
 
 .paper {
-  --color-ink-50: #f4f7f5;
-  --color-ink-100: #ecf1ee;
-  --color-ink-200: #dde6e0;
-  --color-ink-300: #c1cec6;
-  --color-ink-400: #91a399;
-  --color-ink-500: #687e72;
-  --color-ink-600: #4f6458;
-  --color-ink-700: #394d42;
-  --color-ink-800: #23352b;
-  --color-ink-900: #11221a;
-  --color-surface: #ffffff;
-  --color-brand-600: #007f31;
-  --color-brand-700: #006629;
+  --color-ink-50: #0b1020;
+  --color-ink-100: #121a2e;
+  --color-ink-200: #1e2840;
+  --color-ink-300: #2d3a57;
+  --color-ink-400: #63718f;
+  --color-ink-500: #8894ad;
+  --color-ink-600: #a9b3c8;
+  --color-ink-700: #c6cddc;
+  --color-ink-800: #e0e5ee;
+  --color-ink-900: #f3f5fa;
+  --color-surface: #121a2e;
+  --color-brand-600: #2f6de8;
+  --color-brand-700: #8fb3fa;
   --color-bad-500: #de3a30;
   --color-bad-700: #a72820;
   color-scheme: light;

@@ -41,7 +41,7 @@ export function ThemeToggle() {
   ];
 
   return (
-    <div role="radiogroup" aria-label={t("theme.label")} className="bg-white/10 hidden items-center gap-0.5 rounded-lg p-0.5 sm:inline-flex">
+    <div role="radiogroup" aria-label={t("theme.label")} className="bg-ink-100 hidden items-center gap-0.5 rounded-full p-0.5 sm:inline-flex">
       {options.map((option) => {
         const active = option.value === theme;
         return (
@@ -53,7 +53,7 @@ export function ThemeToggle() {
             title={t(option.labelKey)}
             aria-label={t(option.labelKey)}
             onClick={() => setTheme(option.value)}
-            className={`grid size-7 place-items-center rounded-md transition-all ${active ? "bg-white text-brand-700 shadow-xs" : "text-white/80 hover:text-white"}`}
+            className={`grid size-7 place-items-center rounded-full transition-all ${active ? "bg-surface text-brand-700 shadow-xs" : "text-ink-500 hover:text-ink-900"}`}
           >
             <option.icon className="size-3.5" aria-hidden />
           </button>
