@@ -23,6 +23,7 @@ import {
   signMfaChallenge,
   verifyMfaChallenge,
 } from "../../core/tokens.js";
+import { readSetting } from "../settings/settings.service.js";
 import { MailService } from "../notifications/mail.service.js";
 
 export interface LoginResponse {
@@ -99,6 +100,8 @@ export class AuthService {
       warehouseId: user.warehouseId,
       mustChangePassword: user.mustChangePassword,
       mfaEnabled: Boolean(user.mfaCredential?.verifiedAt),
+      mfaSetupRequired: security.isTenantAdmin && !user.mfaCredential?.verifiedAt && Boolean(await readSetting<boolean>(db, user.tenantId, "security.mfaRequiredForAdmins")),
+      idleTimeoutMinutes: Number(await readSetting<number>(db, user.tenantId, "security.sessionIdleMinutes")) || 30,
       roles: security.roles,
       permissions: security.permissions,
       isTenantAdmin: security.isTenantAdmin,

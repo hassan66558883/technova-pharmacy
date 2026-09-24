@@ -5,6 +5,7 @@ import { PageLoader } from "./components/ui/Spinner";
 import { useAuth } from "./contexts/AuthContext";
 import { AnnouncementsPage } from "./pages/AnnouncementsPage";
 import { AuditPage } from "./pages/AuditPage";
+import { BackupsPage } from "./pages/BackupsPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
 import { PlansPage } from "./pages/PlansPage";
@@ -56,6 +57,7 @@ export default function App() {
         <Route path="annonces" element={<Guard permission="announcements.manage"><AnnouncementsPage /></Guard>} />
         <Route path="comptes" element={<Guard permission="platform_users.manage"><UsersPage /></Guard>} />
         <Route path="parametres" element={<Guard permission="tenants.view"><SettingsPage /></Guard>} />
+        <Route path="sauvegardes" element={<Guard permission="backups.view"><BackupsPage /></Guard>} />
         <Route path="journal" element={<Guard permission="audit.view"><AuditPage /></Guard>} />
         <Route path="securite" element={<SecurityPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

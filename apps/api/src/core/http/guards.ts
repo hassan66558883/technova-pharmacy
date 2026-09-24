@@ -7,10 +7,12 @@ import { auditActorFrom, clientIp } from "../context.js";
 import { asSystem, currentScope, prisma } from "../db.js";
 import { AppError, ForbiddenError, UnauthenticatedError } from "../errors.js";
 import { loadEntitlements } from "../license.js";
+import { readSetting } from "../../modules/settings/settings.service.js";
 import { loadUserSecurity, type UserSecurity } from "../permissions.js";
 import { hashToken, verifyAccessToken, verifyPlatformAccessToken } from "../tokens.js";
 import {
   ALLOW_INACTIVE_LICENSE,
+  ALLOW_MFA_SETUP,
   ALLOW_PASSWORD_CHANGE,
   ALLOW_READ_ONLY_WRITE,
   ANY_PERMISSION,
@@ -73,6 +75,7 @@ export class AuthGuard implements CanActivate {
         id: true, email: true, fullName: true, status: true, tenantId: true, branchId: true, allBranches: true,
         warehouseId: true, language: true, mustChangePassword: true, lockedUntil: true,
         branchAccess: { select: { branchId: true } },
+        mfaCredential: { select: { verifiedAt: true } },
       },
     });
 
@@ -110,6 +113,11 @@ export class AuthGuard implements CanActivate {
     // Un utilisateur qui doit changer son mot de passe n'atteint que ce qui le lui permet.
     if (user.mustChangePassword && !this.meta<boolean>(ALLOW_PASSWORD_CHANGE, context)) {
       throw new ForbiddenError("Vous devez changer votre mot de passe avant de continuer");
+    }
+    // La pharmacie exige la 2FA de ses administrateurs : tant qu'elle n'est pas
+    // activée, l'administrateur n'atteint que ce qui permet de l'activer.
+    if (security.isTenantAdmin && !user.mfaCredential?.verifiedAt && !this.meta<boolean>(ALLOW_MFA_SETUP, context) && (await readSetting<boolean>(prisma, claims.tenantId, "security.mfaRequiredForAdmins"))) {
+      throw new AppError("MFA_REQUIRED", "Activez la vérification en deux étapes avant de continuer", 403, { messageKey: "errors.mfaSetupRequired" });
     }
     this.enforceLicense(req, context);
     return true;

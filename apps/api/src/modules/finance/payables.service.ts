@@ -330,7 +330,10 @@ export class PayablesService {
       if (due.length === 0) return { marked: 0, notified: 0 };
       await tx.supplierInvoice.updateMany({ where: { id: { in: due.map((d) => d.id) } }, data: { status: "OVERDUE" } });
       let notified = 0;
+      // Les factures passent échues quoi qu'il arrive ; seule l'alerte suit le paramètre.
+      const alert = await this.settings.getBoolean(tx, tenantId, "notifications.paymentPendingEnabled");
       for (const invoice of due) {
+        if (!alert) break;
         notified += await this.notifications.notify(tx, {
           tenantId, permission: "payables.view", type: "PAYMENT_PENDING", severity: "warning",
           title: `Facture fournisseur ${invoice.number} échue`,

@@ -15,6 +15,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (isLoading) return <PageLoader />;
   if (!isAuthenticated) return <Navigate to="/connexion" state={{ from: location }} replace />;
   if (user?.mustChangePassword && location.pathname !== "/changer-mot-de-passe") return <Navigate to="/changer-mot-de-passe" replace />;
+  // La pharmacie exige la 2FA de ses administrateurs : le profil, où on l'active, d'abord.
+  if (user?.mfaSetupRequired && location.pathname !== "/profil") return <Navigate to="/profil" replace />;
   return <>{children}</>;
 }
 

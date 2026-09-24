@@ -1,108 +1,117 @@
 # Déploiement
 
-Cible : un serveur Ubuntu 22.04/24.04 sur le réseau du distributeur (ou un
-serveur privé virtuel), Docker et Docker Compose, Nginx devant l'application,
-HTTPS.
+Cible : un serveur Linux (Ubuntu 22.04/24.04) avec Docker, derrière un proxy
+HTTPS. Deux adresses publiques : celle des pharmacies (ex.
+`https://app.technova.td`) et celle de la console TECHNOTCHAD (ex.
+`https://admin.technova.td`, à ne pas exposer librement).
 
-## 1. Préparer le serveur
-
-```bash
-sudo apt update && sudo apt install -y docker.io docker-compose-plugin git ufw
-sudo usermod -aG docker $USER && newgrp docker
-sudo ufw allow 22 && sudo ufw allow 80 && sudo ufw allow 443 && sudo ufw enable
-```
-
-## 2. Récupérer le code et configurer
+## 1. Préparer
 
 ```bash
-git clone <dépôt> /opt/medpharma && cd /opt/medpharma
+git clone <dépôt> technova-pharmacy && cd technova-pharmacy
 cp .env.example .env
 ```
 
-Dans `.env` :
+Compléter `.env` :
 
-| Clé | Valeur |
+| Variable | Valeur |
 |---|---|
-| `NODE_ENV` | `production` |
-| `POSTGRES_PASSWORD` | mot de passe fort du rôle applicatif |
-| `JWT_SECRET`, `JWT_REFRESH_SECRET` | `openssl rand -base64 48` (deux valeurs différentes) |
-| `APP_ENCRYPTION_KEY` | `openssl rand -base64 32` |
-| `FRONTEND_URL` | `https://medpharma.exemple.td` (l'adresse que le personnel ouvrira) |
-| `SEED_DEMO_USERS` | `false` |
-| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | premier compte (à changer à la première connexion) |
-| `SMTP_*`, `MAIL_FROM` | facultatif, pour les courriels |
-| `HTTP_PORT` | port publié par le conteneur web (8080 par défaut) |
+| `POSTGRES_PASSWORD` | mot de passe robuste du compte propriétaire de la base |
+| `JWT_SECRET`, `JWT_REFRESH_SECRET` | `openssl rand -base64 48`, deux valeurs différentes |
+| `APP_ENCRYPTION_KEY` | `openssl rand -base64 32` — **à conserver** : il chiffre les secrets 2FA |
+| `FRONTEND_URL` | adresse des pharmacies (`https://app.technova.td`) |
+| `ADMIN_URL` | adresse de la console (`https://admin.technova.td`) |
+| `SEED_PLATFORM_EMAIL`, `SEED_PLATFORM_PASSWORD` | le premier compte TECHNOTCHAD (mot de passe robuste, changé à la première connexion) |
+| `SMTP_*`, `MAIL_FROM` | facultatif : courriels (réinitialisation, alertes externes) |
+| `SMS_*` | facultatif : fournisseur SMS générique |
+| `HTTP_PORT`, `ADMIN_PORT`, `ADMIN_BIND` | ports publiés (8080, 8081, 127.0.0.1 par défaut) |
 
-## 3. Construire et initialiser
+## 2. Construire et initialiser
 
 ```bash
 docker compose build
 docker compose up -d db
-docker compose run --rm api sh -c "cd apps/api && npx prisma migrate deploy && npx tsx prisma/seed.ts"
-docker compose run --rm api node apps/api/scripts/preflight.mjs
+docker compose run --rm api sh -c "npx prisma migrate deploy --schema apps/api/prisma/schema.prisma && cd apps/api && npx tsx prisma/seed.ts"
 docker compose up -d
 ```
 
-Le conteneur `api` applique les migrations, exécute le contrôle préalable et
-refuse de démarrer si quelque chose manque (secret par défaut, extension
-absente, migration non appliquée, dossier de sauvegarde non inscriptible).
+La migration crée le rôle `technova_app` (`NOLOGIN NOSUPERUSER NOBYPASSRLS`)
+et le donne au compte de connexion. Au démarrage, l'API :
 
-## 4. HTTPS avec Nginx sur l'hôte
+1. applique les migrations en attente ;
+2. exécute le contrôle préalable (`scripts/preflight.mjs`) ;
+3. vérifie la base, les extensions `pg_trgm` et `btree_gist`, et que son rôle
+   effectif est **soumis à la RLS** — sinon elle refuse de démarrer.
 
-Le conteneur `web` écoute en HTTP sur `HTTP_PORT`. Sur l'hôte, un Nginx
-termine TLS (Let's Encrypt avec `certbot`, ou un certificat interne pour un LAN)
-et transmet vers `http://127.0.0.1:8080` :
+Vérifier : `curl -fsS http://127.0.0.1:8080/api/v1/ready`.
 
-```nginx
-server {
-  listen 443 ssl http2;
-  server_name medpharma.exemple.td;
-  ssl_certificate     /etc/letsencrypt/live/medpharma.exemple.td/fullchain.pem;
-  ssl_certificate_key /etc/letsencrypt/live/medpharma.exemple.td/privkey.pem;
-  client_max_body_size 25m;
-  location / {
-    proxy_pass http://127.0.0.1:8080;
-    proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto https;
-  }
+## 3. Publier en HTTPS
+
+Placer un proxy (Caddy, nginx, Traefik) devant les conteneurs `web` (8080) et
+`admin` (8081). Exemple Caddy :
+
+```
+app.technova.td {
+  reverse_proxy 127.0.0.1:8080
 }
-server { listen 80; server_name medpharma.exemple.td; return 301 https://$host$request_uri; }
+
+admin.technova.td {
+  @outside not remote_ip 203.0.113.0/24   # adresses de TECHNOTCHAD ou du VPN
+  respond @outside 403
+  reverse_proxy 127.0.0.1:8081
+}
 ```
 
-Le cookie de session est marqué `Secure` en production : sans HTTPS, personne
-ne peut se connecter — c'est voulu.
+Les cookies de session sont `secure` en production : servir en HTTPS
+uniquement.
 
-## 5. Exploitation
+## 4. Première connexion
 
-- **Journaux** : `docker compose logs -f api`.
-- **Santé** : `GET /api/v1/health` (processus + base) et `GET /api/v1/ready`
-  (migrations et extensions) ; le conteneur `api` a un `HEALTHCHECK` sur
-  `/ready`.
-- **Mise à jour** : `git pull && docker compose build && docker compose up -d`
-  (les migrations s'appliquent au démarrage de l'API).
-- **Sauvegardes** : automatiques chaque nuit dans le volume `backups` ; copier
-  ce volume hors du serveur (voir [BACKUP.md](BACKUP.md)).
-- **Fichiers** : volume `uploads` à sauvegarder avec la base.
+1. Ouvrir la console, se connecter avec `SEED_PLATFORM_EMAIL`, changer le mot
+   de passe, activer la 2FA (**Mon compte**).
+2. Vérifier les plans et leurs prix (**Plans et fonctionnalités**), les
+   coordonnées du support (**Paramètres**).
+3. Créer la première pharmacie (**Pharmacies → Nouvelle pharmacie**) : son
+   administrateur reçoit ses identifiants hors ligne et termine l'assistant de
+   mise en service à sa première connexion.
 
-## Sans Docker (service systemd)
+## Base de données hors Docker (serveur géré)
 
-1. Installer Node.js 22, PostgreSQL 16 (`CREATE EXTENSION pg_trgm; btree_gist;`
-   en superutilisateur sur la base), Nginx.
-2. `npm ci && npm run build`, puis `cd apps/api && npx prisma migrate deploy &&
-   npx tsx prisma/seed.ts`.
-3. Unité systemd exécutant `node apps/api/dist/main.js` avec
-   `EnvironmentFile=/opt/medpharma/.env`, `Restart=always`, utilisateur dédié.
-4. Nginx sert `apps/web/dist` et transmet `/api/` vers `127.0.0.1:4100` (voir
-   `apps/web/nginx.conf` pour les règles de cache et de repli SPA).
-5. `PG_DUMP_PATH` doit pointer sur le `pg_dump` du serveur.
+Avec un PostgreSQL existant, séparer les comptes :
 
-## Développement
+```sql
+-- Propriétaire du schéma : migrations et sauvegardes. BYPASSRLS est nécessaire
+-- à pg_dump, qui refuse de vider une table dont la RLS filtrerait des lignes.
+CREATE ROLE technova_owner LOGIN PASSWORD '…' BYPASSRLS;
+CREATE DATABASE technova_pharmacy OWNER technova_owner;
+\c technova_pharmacy
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+```
+
+`DATABASE_URL` pointe vers `technova_owner` et `DB_APP_ROLE=technova_app` :
+chaque connexion de l'API bascule sur le rôle soumis à la RLS. Variante plus
+stricte : un compte de connexion dédié `technova_api LOGIN NOBYPASSRLS`, membre
+de `technova_app`, pour l'API (avec `DB_APP_ROLE` vide ou `technova_app`), le
+propriétaire ne servant qu'aux migrations et aux sauvegardes.
+
+## Mettre à jour
 
 ```bash
-npm install
-cp .env.example .env
-npm run db:dev        # PostgreSQL embarqué sur 127.0.0.1:5449 (dossier .pgdata)
-npm run db:setup      # migrations + amorçage
-npm run dev           # API :4200, client :5184 (le client proxifie /api)
+git pull
+docker compose build
+docker compose up -d        # l'API applique les migrations au démarrage
+docker compose run --rm api sh -c "cd apps/api && npx tsx prisma/seed.ts"   # complète le catalogue, resynchronise les rôles livrés
 ```
+
+Faire une sauvegarde avant toute mise à jour (voir BACKUP.md).
+
+## Exploitation
+
+- Journaux : `docker compose logs -f api` (JSON, niveau `LOG_LEVEL`).
+- Santé : `/api/v1/health` (processus), `/api/v1/ready` (base et migrations).
+- Surveillance : la console (**Vue d'ensemble**) montre les licences qui
+  expirent, les tickets ouverts, les connexions refusées, la dernière
+  sauvegarde vérifiée, la taille de la base.
+- Volumes à sauvegarder : `db-data` (via les dumps), `uploads`, `backups`, et
+  le fichier `.env`.

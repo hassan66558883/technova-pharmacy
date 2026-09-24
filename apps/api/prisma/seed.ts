@@ -1,4 +1,4 @@
-import { FEATURE_CATALOGUE, PERMISSION_CATALOGUE, PLAN_SEEDS, WILDCARD_PERMISSION, seedFeaturesForPlan } from "@technova/shared";
+import { FEATURE_CATALOGUE, PERMISSION_CATALOGUE, PLAN_SEEDS, WILDCARD_PERMISSION, passwordSchema, seedFeaturesForPlan } from "@technova/shared";
 import { asSystem, disconnectDb, prisma, transaction } from "../src/core/db.js";
 import { hashPassword } from "../src/core/password.js";
 import { startSubscription } from "../src/modules/platform/billing.js";
@@ -17,10 +17,17 @@ import { provisionTenant, seedTenantRoles } from "../src/modules/platform/provis
  *     un compte par rôle — de quoi vérifier l'isolation entre elles.
  */
 
-const PLATFORM_EMAIL = (process.env.SEED_PLATFORM_EMAIL ?? "owner@technova.local").toLowerCase();
-const PLATFORM_PASSWORD = process.env.SEED_PLATFORM_PASSWORD ?? "Admin@12345";
-const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD ?? "Admin@12345";
-const SEED_DEMO = (process.env.SEED_DEMO_TENANTS ?? process.env.SEED_DEMO_USERS ?? "true") !== "false";
+const PRODUCTION = process.env.NODE_ENV === "production";
+const PLATFORM_EMAIL = (process.env.SEED_PLATFORM_EMAIL || "owner@technova.local").toLowerCase();
+// En production, jamais de mot de passe par défaut : il faut le fournir, et il sera changé à la première connexion.
+const PLATFORM_PASSWORD = process.env.SEED_PLATFORM_PASSWORD || (PRODUCTION ? "" : "Admin@12345");
+const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD || "Admin@12345";
+const SEED_DEMO = (process.env.SEED_DEMO_TENANTS ?? process.env.SEED_DEMO_USERS ?? (PRODUCTION ? "false" : "true")) !== "false";
+
+if (PRODUCTION && !passwordSchema.safeParse(PLATFORM_PASSWORD).success) {
+  console.error("SEED_PLATFORM_PASSWORD est requis en production : 10 caractères au moins, avec une majuscule, une minuscule et un chiffre.");
+  process.exit(1);
+}
 
 const SYSTEM = { id: null, label: "Amorçage", tenantId: null, branchId: null } as const;
 

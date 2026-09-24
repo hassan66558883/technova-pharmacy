@@ -41,15 +41,12 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
   { key: "pos.cancelWindowHours", category: "pos", type: "number", default: 24, min: 0, max: 720, description: "Délai (heures) pendant lequel une vente peut être annulée" },
   { key: "pos.receiptNumberPrefix", category: "pos", type: "string", default: "TCK", description: "Préfixe affiché des tickets (la séquence reste propre à la pharmacie)", sensitive: true },
   { key: "pos.invoiceNumberPrefix", category: "pos", type: "string", default: "FAC", description: "Préfixe affiché des factures", sensitive: true },
-  { key: "pos.roundingStep", category: "pos", type: "money", default: "0.00", description: "Arrondi du total à payer en espèces (0 = pas d'arrondi)" },
 
   // --- Stock -----------------------------------------------------------------
   { key: "stock.allowNegative", category: "stock", type: "boolean", default: false, description: "Autoriser un stock négatif (déconseillé)", sensitive: true },
   { key: "stock.expiryWarningDays", category: "stock", type: "number", default: 90, min: 1, max: 730, description: "Horizon d'alerte d'expiration (jours)" },
-  { key: "stock.expiryBands", category: "stock", type: "string", default: "30,60,90", description: "Tranches du tableau des expirations (jours, séparés par des virgules)" },
   { key: "stock.minSellableShelfLifeDays", category: "stock", type: "number", default: 0, min: 0, max: 730, description: "Durée de vie restante minimale (jours) pour qu'un lot soit vendable" },
   { key: "stock.lowStockThreshold", category: "stock", type: "number", default: 5, min: 0, max: 100000, description: "Seuil de stock faible par défaut pour un produit sans stock minimum" },
-  { key: "stock.returnsToQuarantine", category: "stock", type: "boolean", default: false, description: "Un retour client revendable passe d'abord en quarantaine", sensitive: true },
   { key: "stock.receiptsToQuarantine", category: "stock", type: "boolean", default: false, description: "Une réception entre en quarantaine jusqu'au contrôle", sensitive: true },
   { key: "stock.slowMovingDays", category: "stock", type: "number", default: 90, min: 7, max: 730, description: "Jours sans sortie pour qualifier un produit à rotation lente" },
   { key: "stock.adjustmentApprovalThreshold", category: "stock", type: "money", default: "50000.00", description: "Valeur au-delà de laquelle un ajustement exige une approbation" },
@@ -88,12 +85,3 @@ export function settingsByCategory(): Array<{ category: SettingCategory; setting
   })).filter((group) => group.settings.length > 0);
 }
 
-/** Les tranches d'expiration configurées (« 30,60,90 » → [30, 60, 90]), triées et valides. */
-export function parseExpiryBands(value: unknown): number[] {
-  const bands = String(value ?? "30,60,90")
-    .split(",")
-    .map((part) => Number(part.trim()))
-    .filter((n) => Number.isInteger(n) && n > 0 && n <= 730);
-  const unique = [...new Set(bands)].sort((a, b) => a - b);
-  return unique.length > 0 ? unique : [30, 60, 90];
-}

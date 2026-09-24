@@ -1,81 +1,123 @@
 # Sécurité
 
+TECHNOVA PHARMACY héberge plusieurs pharmacies dans une même base. La première
+exigence est qu'aucune ne puisse lire ni modifier les données d'une autre, même
+en cas d'erreur dans le code applicatif. La seconde est que chaque action
+sensible laisse une trace qu'on ne peut pas effacer.
+
+## Isolation entre pharmacies
+
+Trois couches, de la plus profonde à la plus visible :
+
+1. **RLS PostgreSQL forcée.** Chaque table métier porte `tenant_id` (valeur par
+   défaut `current_tenant_id()`) et une politique qui ne laisse voir et écrire
+   que les lignes de la pharmacie du contexte. `FORCE ROW LEVEL SECURITY`
+   s'applique aussi au propriétaire des tables.
+2. **Rôle applicatif sans contournement.** L'API se connecte avec le compte
+   propriétaire mais bascule chaque connexion sur `technova_app`
+   (`NOSUPERUSER NOBYPASSRLS`) via l'option `-c role=` du pool. Au démarrage,
+   `rlsEnforced()` vérifie le rôle effectif : **en production l'API refuse de
+   démarrer** si ce rôle contourne la RLS (superutilisateur, `BYPASSRLS`,
+   `DB_APP_ROLE` vide). Le périmètre (`app.tenant_id`) est posé par
+   transaction (`set_config(..., true)`), jamais par session.
+3. **Clés étrangères composites** `(tenant_id, id)` entre tables d'une
+   pharmacie : même hors RLS, une ligne ne peut pas référencer celle d'un
+   autre locataire.
+
+Sans périmètre, la base ne renvoie rien et refuse d'écrire : un oubli échoue
+fermé. Les travaux hors requête (planificateurs, amorçage) passent par
+`asSystem` / `asTenant` / `forEachTenant`. Les tests `isolation.test.ts`
+attaquent ces règles (pharmacie A contre B, en HTTP et en SQL brut).
+
+À l'intérieur d'une pharmacie, les données rattachées à une agence sont
+filtrées par les agences accessibles à l'utilisateur (`branchIds`, ou toutes
+si « accès à toutes les agences »).
+
 ## Authentification
 
-- **Mots de passe** hachés avec bcrypt (12 tours par défaut, `BCRYPT_ROUNDS`).
-  Politique : 10 caractères minimum, majuscule, minuscule, chiffre. Jamais
-  stockés, journalisés ni renvoyés en clair ; le journal d'audit masque tout
-  champ nommé mot de passe, jeton ou secret.
-- **Verrouillage** après `MAX_LOGIN_ATTEMPTS` échecs (5) pendant
-  `LOGIN_LOCKOUT_MINUTES` (15). La réponse est identique pour un courriel inconnu
-  et un mot de passe faux, et un courriel inconnu coûte le même temps de calcul.
-- **Jetons d'accès** JWT HS256 de 15 minutes, portés en mémoire par le client
-  (jamais dans `localStorage`).
-- **Jetons de rafraîchissement** : chaînes aléatoires de 48 octets, stockées
-  hachées (SHA-256), dans un cookie `httpOnly` `SameSite=Lax` `Secure` limité à
-  `/api/v1/auth`. Tournés à chaque usage ; un jeton rejoué hors de la fenêtre de
-  grâce révoque toute la famille (session) et audite `TOKEN_REUSE_DETECTED`.
-- **MFA/TOTP** (RFC 6238) : secret chiffré au repos en AES-256-GCM
-  (`APP_ENCRYPTION_KEY`), QR code d'enrôlement, dix codes de secours hachés à
-  usage unique, un code TOTP ne sert qu'une fois (pas de temps mémorisé). Un
-  défi signé de 5 minutes sépare le mot de passe accepté du code. Un
-  administrateur peut réinitialiser le second facteur d'un collaborateur
-  (audité).
-- **Sessions** : liste et révocation par l'utilisateur ; un changement de mot de
-  passe, une désactivation ou une réinitialisation révoquent toutes les sessions.
+- Mots de passe : bcrypt (`BCRYPT_ROUNDS`, 12 par défaut), 10 caractères au
+  moins avec majuscule, minuscule et chiffre. Verrouillage après
+  `MAX_LOGIN_ATTEMPTS` échecs pendant `LOGIN_LOCKOUT_MINUTES`.
+- Jeton d'accès JWT de 15 minutes, gardé **en mémoire** par les clients
+  (jamais dans `localStorage`). Jeton de rafraîchissement opaque, haché en
+  base, en cookie `httpOnly` (`technova_rt` pour les pharmacies, chemin
+  `/api/v1/auth` ; `technova_prt` pour la console, chemin `/api/v1/platform/auth`,
+  `sameSite=strict`), `secure` en production. Rotation à chaque usage ; la
+  réutilisation d'un jeton déjà tourné, passé un court délai de grâce
+  (`REFRESH_REUSE_GRACE_SECONDS`, pour deux onglets qui rafraîchissent en même
+  temps), révoque toute la famille de sessions (`TOKEN_REUSE_DETECTED`, audité).
+- Second facteur TOTP (pharmacies et console) : secret chiffré AES-256-GCM
+  avec `APP_ENCRYPTION_KEY`, codes de secours hachés, un pas de temps ne sert
+  qu'une fois.
+- Comptes TECHNOTCHAD et comptes des pharmacies sont deux royaumes distincts
+  (`realm` du jeton, audience, cookie, application) : un jeton de pharmacie
+  n'ouvre aucune route `/platform`, et inversement. Le courriel de connexion
+  d'une pharmacie est unique sur toute la plateforme.
+- Mot de passe temporaire (réinitialisation par TECHNOTCHAD, amorçage en
+  production) : le compte ne peut rien faire d'autre que le changer.
 
-## Autorisation (RBAC)
+## Autorisation
 
-- Permissions granulaires `module.action` (voir, créer, modifier, supprimer,
-  approuver, rejeter, annuler, exporter, imprimer, plus quelques actions métier
-  : ajuster, transférer, réceptionner, libérer, bloquer, comptabiliser).
-- Treize rôles livrés, modifiables ; `SUPER_ADMIN` détient le joker `*` et est
-  immuable ; les rôles système ne se suppriment pas.
-- Contrôle **côté API** (`@Permissions`, `PermissionsGuard`, refus audité) et
-  **côté client** (`can()`, gardes de routes) — le client cache, l'API refuse.
-- Les permissions sont relues en base à chaque requête : un changement de rôle
-  est effectif immédiatement.
+- Pharmacies : RBAC. Chaque route déclare sa permission (`@Permissions`) ; les
+  rôles livrés (administrateur, gérant, pharmacien, caissier, magasinier,
+  comptable) sont resynchronisés à chaque amorçage, les rôles personnalisés
+  relèvent de la fonctionnalité `ADVANCED_PERMISSIONS`.
+- Plan et licence : les routes réservées portent `@RequireFeature` (403
+  `FEATURE_NOT_IN_PLAN`) ; les limites (utilisateurs, agences, entrepôts,
+  produits) lèvent `PLAN_LIMIT_REACHED`. Une licence expirée passe en **lecture
+  seule** pendant son délai de grâce (écritures refusées, 402
+  `LICENSE_READ_ONLY`), puis **bloquée** (402 `LICENSE_INACTIVE`) ; une
+  pharmacie suspendue ou résiliée est bloquée.
+- Console : permissions par rôle TECHNOTCHAD (propriétaire, administrateur,
+  support, facturation).
 
-## Protection des entrées
+## Règles métier tenues par la base
 
-- Validation zod à la frontière de chaque route (corps, requête, paramètres) ;
-  les champs fautifs sont nommés.
-- Prisma paramètre toutes les requêtes ; les rares requêtes brutes utilisent des
-  paramètres liés (`$queryRaw` tagué), jamais de concaténation.
-- Fichiers téléversés : type détecté par signature d'octets (pas par l'extension
-  déclarée), SVG refusés s'ils contiennent un script, nom aléatoire sur disque,
-  taille bornée, servis sous un dossier dédié.
-- `helmet` pour les en-têtes, CORS restreint à `FRONTEND_URL` et
-  `CORS_EXTRA_ORIGINS`, limitation de débit (900 req/min générale, 40/15 min sur
-  connexion, MFA, réinitialisation).
-- Le client React échappe tout rendu ; aucune injection d'HTML.
+Les règles qui protègent l'argent et le stock sont écrites en SQL, pas
+seulement dans les services : stock jamais négatif (sauf entrepôt autorisé),
+vente validée immuable et jamais supprimée, lignes de vente figées, solde
+toujours égal à total − retours − payé, crédit réservé à un client enregistré,
+session de caisse close immuable, une seule session ouverte par caisse,
+quantité délivrée d'une ordonnance jamais supérieure à la prescrite, journal
+d'audit et mouvements de trésorerie en ajout seul.
 
-## Journalisation et audit
+## Journal d'audit
 
-- Journal applicatif structuré (pino) avec masquage des en-têtes
-  `authorization`/`cookie` et des champs sensibles.
-- Journal d'audit en ajout seul, chaîné par hachage, non modifiable par les
-  utilisateurs (aucune route d'écriture, déclencheur SQL) — voir
-  [ARCHITECTURE.md](ARCHITECTURE.md).
+Chaque écriture enregistre sa ligne d'audit dans la même transaction (une
+action sans audit n'existe pas). Les champs sensibles (mots de passe, jetons,
+secrets) sont masqués. Les lignes sont chaînées par empreinte SHA-256 et la
+table est en ajout seul (déclencheur) ; la console vérifie la chaîne et
+signale la première rupture. Refus de permission et de licence sont eux aussi
+journalisés.
+
+## Surface HTTP
+
+- `helmet`, CORS limité à `FRONTEND_URL` et `CORS_EXTRA_ORIGINS` (la console),
+  `trust proxy` pour l'adresse réelle derrière nginx.
+- Limitation de débit : 900 requêtes par minute et par adresse ; 40 tentatives
+  par 15 minutes sur la connexion, le second facteur, l'oubli et la
+  réinitialisation du mot de passe (pharmacies et console) et l'inscription
+  libre.
+- Entrées validées par zod à la frontière ; montants en décimaux exacts.
+- Téléversements : type détecté sur le contenu (pas sur l'extension), taille
+  plafonnée, nom de fichier aléatoire (UUID v4). Les fichiers (logos, images
+  produits, justificatifs de dépense, documents fournisseurs) sont servis sans
+  session à une adresse impossible à deviner : c'est un compromis assumé, une
+  balise `<img>` ou un lien ne pouvant pas porter le jeton en mémoire. Ne pas y
+  déposer de document plus sensible que ceux-là.
+- La console est une application et un port à part ; en production, la
+  publier derrière un VPN ou un filtrage d'adresses (voir DEPLOYMENT.md).
 
 ## Secrets et configuration
 
-- Aucun secret dans le client ; tout vient de `.env` côté serveur.
-- `JWT_SECRET`, `JWT_REFRESH_SECRET`, `APP_ENCRYPTION_KEY` : générés
-  aléatoirement, distincts, 32 caractères minimum ; l'API refuse de démarrer en
-  production avec les valeurs de développement (`env.ts` et `preflight.mjs`).
-- Base de données : un rôle applicatif propriétaire d'une seule base, pas de
-  superutilisateur à l'exécution.
+L'API refuse de démarrer en production si `JWT_SECRET`,
+`JWT_REFRESH_SECRET` ou `APP_ENCRYPTION_KEY` gardent le marqueur `dev-only`,
+ou si les deux secrets JWT sont identiques. L'amorçage refuse de créer le
+propriétaire de la plateforme sans `SEED_PLATFORM_PASSWORD` robuste, et ce
+compte doit changer son mot de passe à la première connexion. `.env` n'est
+jamais versionné.
 
-## Sauvegardes et reprise
+## Signaler une vulnérabilité
 
-Voir [BACKUP.md](BACKUP.md) : sauvegarde quotidienne vérifiée par relecture,
-rétention configurable, procédure de restauration documentée.
-
-## Liste de contrôle avant mise en production
-
-1. `.env` : secrets générés, `SEED_DEMO_USERS=false`, `FRONTEND_URL` en https.
-2. `npm run preflight` sur le serveur : zéro problème.
-3. Changer le mot de passe du super administrateur, activer sa MFA.
-4. Créer les comptes nommés ; ne jamais partager un compte.
-5. Vérifier qu'une première sauvegarde est VERIFIED dans Système.
+Écrire à TECHNOTCHAD (support@technotchad.com) sans publier les détails ;
+une réponse est donnée sous 72 heures ouvrées.

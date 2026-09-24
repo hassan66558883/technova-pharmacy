@@ -3,72 +3,64 @@
 ## Lancer
 
 ```bash
-npm run db:dev                       # cluster de développement (crée aussi medpharma_test)
-npm run test                         # tout : shared, api, web
-npm run test:api                     # API seule (unitaires + intégration)
-npm run test -w @technova/web       # parité fr/ar des traductions
-npm run test:coverage -w @technova/api
+npm run db:dev                              # PostgreSQL embarqué (terminal à part)
+node apps/api/scripts/deploy-test-db.mjs    # migrations sur la base de test
+npm run build -w @technova/shared
+npm run test:api                            # API : unitaires + intégration (205 tests)
+npm run test -w @technova/web               # client : traductions, utilitaires
+npm run test -w @technova/admin             # console : parité des traductions
+npm run typecheck                           # tous les espaces de travail
 ```
 
-Les tests d'intégration utilisent `TEST_DATABASE_URL` (base jetable) et sont
-ignorés avec un avertissement si elle n'est pas définie. Chaque fichier de
-test reconstruit la fixture (`seedTestCompany()` : une société, une agence,
-les treize rôles, un compte par rôle) après avoir vidé toutes les tables.
-
-Pour lancer plusieurs suites en parallèle sans qu'elles se vident la base
-l'une l'autre :
+Les tests d'intégration utilisent `TEST_DATABASE_URL` (base jetable, vidée par
+chaque suite) et tournent **en série** (`fileParallelism: false`). Pour lancer
+une suite en parallèle d'une autre, lui donner sa propre base :
 
 ```bash
-cd apps/api
-node scripts/create-test-db.mjs medpharma_test_stock
-TEST_DATABASE_URL=postgresql://medpharma_app:medpharma_dev_password@127.0.0.1:5449/medpharma_test_stock?schema=public npx vitest run tests/integration/stock.test.ts
+node apps/api/scripts/create-test-db.mjs technova_pharmacy_test_pos
+TEST_DATABASE_URL=<url imprimée> npx vitest run tests/integration/pos.test.ts   # depuis apps/api
 ```
 
-## Ce qui est testé
+Sans `TEST_DATABASE_URL`, les suites d'intégration sont ignorées (les tests
+unitaires tournent quand même).
 
-**Unitaires** (`packages/shared`, `apps/api/src/**/*.test.ts`) : arithmétique
-monétaire (arrondis, pourcentages, conversions, répartition sans perte de
-centime), quantités, numérotation des documents, FEFO (tri et allocation).
+## Fixtures
 
-**Intégration** (`apps/api/tests/integration/*.test.ts`) — contre une vraie
-base, à travers l'API HTTP :
+`apps/api/tests/fixtures/company.ts` :
 
-- `auth` : connexion, réponses indiscernables, verrouillage, rotation des
-  jetons, rejeu détecté, changement et réinitialisation de mot de passe,
-  langue du profil, MFA (enrôlement, défi, codes de secours à usage unique,
-  réinitialisation par un administrateur).
-- `security` : refus audité sans permission, super administrateur, rôles
-  système immuables, création de rôle, désactivation immédiate d'un compte,
-  validation nommant les champs, journal d'audit en lecture seule, **chaîne
-  d'audit** (modification directe refusée par le déclencheur, falsification
-  détectée après désactivation du déclencheur), paramètres, société, agences,
-  notifications, sondes.
-- Chaque module métier (catalogue, fournisseurs, clients, entrepôts, stock,
-  approvisionnement, ventes, livraisons, finance, réglementation…) a sa suite
-  qui attaque ses règles : en SQL brut quand une contrainte ou un déclencheur
-  existe (stock négatif, journal de stock append-only, ajustement final), par
-  l'API pour les règles de service (FEFO, crédit, quarantaine des retours).
+- `seedTestCompany({ plan })` vide la base puis provisionne une pharmacie par
+  le vrai service (agence, dépôt, caisse et tiroir, modes de paiement, rôles
+  livrés) et un utilisateur par rôle (`admin`, `manager`, `pharmacist`,
+  `cashier`, `storekeeper`, `accountant`…), mot de passe `TEST_PASSWORD`.
+- `testApp()`, `tokenFor(app, email)`, `platformTokenFor(...)`,
+  `seedPlatformUser(role)`.
+- `owner` : un client Prisma **sans RLS**, pour préparer des données et
+  vérifier en base ce que l'API a écrit.
 
-**Traductions** (`apps/web/src/i18n/locales.test.ts`) : exactement deux
-langues, mêmes clés fichier par fichier, aucune valeur vide, aucun mot anglais
-courant, aucune clé définie deux fois.
+`apps/api/tests/fixtures/stock.ts` : `seedStockFixture`, `seedBatchWithStock`
+(un lot déjà en stock, avec statut et coût), `dateIn(jours)`.
+
+## Ce que couvrent les suites
+
+| Suite | Règles attaquées |
+|---|---|
+| `isolation` | pharmacie A contre B en HTTP et en SQL brut ; sans contexte la base ne renvoie rien ; clés composites ; rôle applicatif soumis à la RLS |
+| `platform`, `onboarding` | provisionnement, plans, abonnements, licences et accès (complet, lecture seule, bloqué), assistant de mise en service, inscription libre |
+| `auth`, `security`, `account-policy` | verrouillage, rotation et réutilisation des jetons, MFA, 2FA exigée des administrateurs, permissions, refus audités |
+| `pos` | session obligatoire, FEFO, remises plafonnées, ordonnance, crédit et limite, annulation, clôture et écart, immuabilité en SQL |
+| `prescriptions`, `customer-returns` | délivrance partielle, verrou après délivrance, expiration ; retour borné, remboursement du seul surplus, perte des lots abîmés |
+| `stock`, `warehouses`, `catalogue`, `suppliers`, `procurement` | mouvements, lots, transferts, inventaires, réceptions et contrôle qualité |
+| `customers`, `finance`, `reports`, `pdf-exports`, `data-import` | crédit client, trésorerie, rapports par agence, exports |
+| `alerts` | passes de nuit sous RLS, alertes dédupliquées, canaux externes selon le plan |
+
+Les tests unitaires couvrent la numérotation, l'allocation FEFO, le calcul
+d'une ligne de vente (TTC/HT) et les libellés des PDF.
 
 ## Écrire un test
 
-```ts
-const describeDb = hasDatabase ? describe : describe.skip;
-describeDb("mon module", () => {
-  let app: INestApplication; let fixture: TestFixture;
-  beforeAll(async () => { app = await testApp(); fixture = await seedTestCompany(); });
-  afterAll(closeTestApp);
-  it("refuse …", async () => {
-    const token = await tokenFor(app, fixture.driver.email);
-    const res = await request(app.getHttpServer()).post("/api/v1/…").set("Authorization", `Bearer ${token}`).send({});
-    expect(res.status).toBe(403);
-  });
-});
-```
-
-Règles : un test par règle métier, le titre dit la règle, on vérifie aussi la
-ligne d'audit produite, et on attaque la base directement quand la règle est
-censée tenir sans le code.
+- Préparer via `owner` ce qui n'est pas l'objet du test ; passer par l'API pour
+  ce qui l'est.
+- Vérifier le code d'erreur (`body.error.code`) et la clé de traduction
+  (`body.error.messageKey`), pas le texte.
+- Pour chaque règle tenue en SQL, ajouter une attaque directe
+  (`owner.$executeRawUnsafe(...)` doit échouer).

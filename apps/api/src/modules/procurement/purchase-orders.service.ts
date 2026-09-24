@@ -266,7 +266,7 @@ export class PurchaseOrdersService {
         summary: autoApprove ? `Bon de commande ${row.number} soumis et approuvé (total ${m(row.totalBase)} ≤ seuil ${threshold})` : `Bon de commande ${row.number} en attente d'approbation (total ${m(row.totalBase)}, seuil ${threshold})`,
         before: { status: "DRAFT" }, after: { status: autoApprove ? "APPROVED" : "PENDING_APPROVAL", totalBase: m(row.totalBase), threshold },
       });
-      if (!autoApprove) {
+      if (!autoApprove && (await this.settings.getBoolean(tx, actor.tenantId, "notifications.purchasePendingEnabled"))) {
         await this.notifications.notify(tx, {
           tenantId: actor.tenantId, permission: "purchase_orders.approve", type: "PURCHASE_PENDING", severity: "warning",
           title: `Bon de commande ${row.number} à approuver`, body: `${row.supplier.name} — ${m(row.total)} ${row.currency} (${m(row.totalBase)} en devise société)${underThreshold ? "" : " — validation finance requise"}`,

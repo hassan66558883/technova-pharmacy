@@ -1,50 +1,56 @@
-# Afrique Pharma ERP — conventions du dépôt
+# TECHNOVA PHARMACY — conventions du dépôt
 
-Système autonome de gestion d'un distributeur médical et pharmaceutique.
-Cahier des charges : sans Odoo, PostgreSQL, NestJS, React, **français (défaut)
-et arabe (RTL) uniquement — aucun texte anglais visible**, MFA, RBAC, audit
-chaîné, lots/expiration/FEFO, multi-entrepôts, achats, ventes, livraisons,
-retours, finance, réglementation, rapports.
+Plateforme SaaS multi-pharmacies de TECHNOTCHAD (« Smart Solutions. Real
+Transformation. »). PostgreSQL, NestJS, React. Interface **français (défaut) et
+anglais** — aucune autre langue. Chaque pharmacie est un locataire isolé par la
+RLS ; TECHNOTCHAD administre le parc depuis `apps/admin`.
 
 ## Arborescence
 
-- `packages/shared` — constantes (permissions, rôles, statuts, paramètres), schémas zod, types API, arithmétique monétaire exacte. Importé par l'API et le client. **Reconstruire après modification : `npm run build -w @technova/shared`.**
-- `apps/api` — NestJS 12 (ESM, `module: NodeNext`, imports avec suffixe `.js`), Prisma 7 + `@prisma/adapter-pg`, zod à la frontière.
-- `apps/web` — React 19, Vite, Tailwind 4, TanStack Query, react-hook-form, i18next.
-- `scripts/dev-db.ts` — PostgreSQL embarqué de développement (`npm run db:dev`, port 5449).
-- **Copie de MedPharmat** (`C:\Users\DELL\medpharma`, à ne jamais modifier) : ports propres 5449 / 4200 / 5184 pour tourner à côté de l'original.
+- `packages/shared` — constantes (permissions, rôles, statuts, paramètres, fonctionnalités, plans), schémas zod, types API, arithmétique monétaire exacte. **Reconstruire après modification : `npm run build -w @technova/shared`.**
+- `apps/api` — NestJS (ESM, imports avec suffixe `.js`), Prisma 7 + `@prisma/adapter-pg`, zod à la frontière. Port 4300.
+- `apps/web` — client des pharmacies : React 19, Vite, Tailwind 4, TanStack Query, i18next, PWA. Port 5190.
+- `apps/admin` — console TECHNOTCHAD (routes `/platform/*`, session et cookie propres). Port 5191.
+- `scripts/dev-db.ts` — PostgreSQL embarqué (`npm run db:dev`, port 5450, bases `technova_pharmacy` et `technova_pharmacy_test`).
+
+## Isolation multi-pharmacie — à respecter partout
+
+- Chaque table métier porte `tenant_id DEFAULT current_tenant_id()` et une politique RLS **forcée**. L'API se connecte avec le compte propriétaire puis bascule chaque connexion sur `technova_app` (`NOBYPASSRLS`, option `-c role=` du pool).
+- Le périmètre vient du contexte : une requête HTTP authentifiée tourne dans le périmètre de sa pharmacie (`scopeMiddleware`). Hors requête (planificateur, amorçage, script), **toujours** passer par `asTenant(tenantId, fn)` ou `asSystem(fn)` de `src/core/db.ts` ; une passe par pharmacie se fait avec `forEachTenant(job, pass)` de `src/core/tenant-jobs.ts`. Sans périmètre, la RLS ne laisse rien voir — en silence.
+- Les clés étrangères entre tables d'une pharmacie sont composites `(tenant_id, id)` : une ligne ne peut pas pointer chez un autre locataire.
+- Agences : `branchWhere(actor, branchId)` / `assertBranchAccess(actor, branchId)` de `src/core/branches.ts` sur toute liste ou lecture rattachée à une agence.
+- Licence : l'accès est `FULL`, `READ_ONLY` (écritures refusées, 402) ou `BLOCKED`. Une route réservée à un plan porte `@RequireFeature("CODE")` ; une règle de plan dans un service lève `FEATURE_NOT_IN_PLAN`. Limites : `assertWithinLimit`.
 
 ## Règles de code — API
 
-- Un module = dossier `src/modules/<nom>/` avec `<nom>.module.ts`, `<nom>.controller.ts`, `<nom>.service.ts`. Enregistrer le module dans `src/app.module.ts`.
-- Validation : `@ZBody(schema)`, `@ZQuery(schema)`, `@ZParams(schema)` (décorateurs dans `src/core/http/decorators.ts`). Les schémas zod vivent dans `packages/shared/src/schemas/` et sont exportés depuis `packages/shared/src/index.ts`.
-- Autorisation : `@Permissions("module.action")` sur chaque route (ou `@AnyPermission`). Les clés doivent exister dans `PERMISSION_CATALOGUE` (`packages/shared/src/constants/permissions.ts`).
-- Acteur : `@Actor() actor: RequestActor` (identité, `companyId`, permissions), `@Auditor() auditor: AuditActor` pour l'audit.
-- Toute écriture passe par `transaction(async (tx) => { … ; await recordAudit(tx, auditor, {...}) })` (`src/core/db.ts`, `src/core/audit.ts`). Une action sans ligne d'audit est un bogue.
-- Réponses : renvoyer la donnée nue ; l'intercepteur emballe `{ success, data }`. Listes : `return paginated(rows, { page, pageSize, total })`. Message : `withMessage(data, "…")`. Les POST d'action (pas de création) portent `@HttpCode(200)`.
-- Erreurs : lever `NotFoundError`, `BusinessRuleError(message, code, { messageKey: "errors.xxx" })`, `ValidationError`, `ForbiddenError` (`src/core/errors.ts`). Chaque `messageKey` doit avoir sa traduction fr + ar dans `apps/web/src/locales/*/core.json` (section `errors`) ou dans le fichier du module.
-- Argent : chaînes décimales `"12500.00"` et `money.*` de `@technova/shared`. Jamais de flottant. Quantités : `quantity.*` (3 décimales). Colonnes Prisma `Decimal @db.Decimal(16, 2)` / `(16, 3)`, toujours converties en chaîne avant de sortir (`.toString()`).
-- Numérotation : `nextDocumentNumber(tx, companyId, "INVOICE")` → `MED-FAC-2026-000001` (préfixes dans `DOCUMENT_TYPES`).
-- Stock : **jamais de modification directe d'une quantité** ; tout passe par une transaction de stock (`inventory_transactions`) créée par le service de stock.
-- Schéma Prisma : statuts en `String` + contrainte CHECK ajoutée dans la migration SQL ; `uuid(7)` ; `snake_case` via `@map` ; `deleted_at` uniquement sur les référentiels. **Ne pas modifier `schema.prisma` dans un agent parallèle** — signaler le besoin. Une migration SQL pure (contraintes, déclencheurs, index) peut être ajoutée par un dossier `prisma/migrations/<horodatage>_<nom>/migration.sql` puis `npx prisma migrate deploy` (et `node scripts/deploy-test-db.mjs`).
-- Tests : `tests/integration/<module>.test.ts` avec `seedTestCompany()`, `testApp()`, `tokenFor()` de `tests/fixtures/company.ts`. Les tests attaquent les règles en SQL brut quand une contrainte existe. Pour lancer une suite isolée en parallèle : `node scripts/create-test-db.mjs medpharma_test_<module>` puis `TEST_DATABASE_URL=<url> npx vitest run tests/integration/<module>.test.ts`.
+- Un module = `src/modules/<nom>/` avec module, contrôleur(s), service(s) ; l'enregistrer dans `src/app.module.ts`.
+- Validation : `@ZBody(schema)`, `@ZQuery(schema)`, `@ZParams(schema)`. Les schémas vivent dans `packages/shared/src/schemas/` et sont exportés depuis `packages/shared/src/index.ts`.
+- Autorisation : `@Permissions("module.action")` (ou `@AnyPermission`) sur chaque route ; les clés existent dans `PERMISSION_CATALOGUE`. Côté console : `@PlatformRoute()` + `@PlatformPermissions(...)`.
+- Acteur : `@Actor() actor: RequestActor` (identité, `tenantId`, `branchId`, `branchIds`, `features`, permissions), `@Auditor() auditor: AuditActor`.
+- Toute écriture passe par `transaction(async (tx) => { … ; await recordAudit(tx, auditor, {...}) })`. Une action sans ligne d'audit est un bogue.
+- Réponses : renvoyer la donnée nue ; listes `paginated(rows, { page, pageSize, total })` ; message `withMessage(data, "…")` ; les POST d'action portent `@HttpCode(200)`.
+- Erreurs : `NotFoundError`, `BusinessRuleError(message, code, { messageKey: "errors.xxx", messageParams })`, `ValidationError`, `ForbiddenError`, `ConflictError`. Chaque `messageKey` a sa traduction **fr et en** (section `errors` d'un fichier de `apps/web/src/locales/`).
+- Argent : chaînes décimales `"12500.00"` et `money.*` ; quantités `quantity.*` (3 décimales). Jamais de flottant.
+- Numérotation : `nextDocumentNumber(tx, tenantId, "SALE")` → `TCK-2026-000001` (préfixes dans `DOCUMENT_TYPES`, séquence par pharmacie).
+- Stock : **jamais de quantité modifiée directement** ; tout passe par `StockService.applyMovement` (et `allocateFefo` pour choisir les lots).
+- Une vente décide elle-même prix, remise, taxe, lots et coût : le client n'envoie que produits, quantités et encaissements.
+- Schéma : statuts en `String` + CHECK SQL ; `uuid(7)` ; `snake_case` via `@map`. Les garde-fous (contraintes, déclencheurs d'immuabilité, RLS) vivent dans la migration SQL.
+- Tests : `tests/integration/<module>.test.ts` avec `seedTestCompany()`, `testApp()`, `tokenFor()` (`tests/fixtures/company.ts`) ; le client `owner` n'a pas de RLS et sert à préparer et à vérifier. Les règles sont aussi attaquées en SQL brut.
 
-## Règles de code — client web
+## Règles de code — clients
 
-- Pages dans `src/pages/`, routes dans `src/App.tsx` (chemins en français : `/produits`, `/ventes/commandes`…), entrée de navigation dans `src/layouts/AppLayout.tsx` (`NAV_SECTIONS`, passer `ready: true` quand la page existe), libellé de fil d'Ariane dans `src/components/ui/PageHeader.tsx` (`SEGMENT_LABELS`).
-- Composants : `Button`, `IconButton`, `Input`, `Select`, `Textarea`, `Checkbox`, `Toggle`, `Badge`, `StatusBadge`, `StatCard`, `SectionCard`, `ChartCard`, `FormSection`, `Detail`, `Modal`, `ConfirmDialog`, `TableShell/Th/Td/Tr`, `EmptyState`, `Pagination`, `Toolbar`, `PageHeader`, `PageTabs/TabPanel`, graphiques `LineChart/BarChart/DonutChart/Sparkline`. Ne pas créer un second système.
-- Données : `useQuery` + `api<T>()` / `apiList<T>()` de `src/services/api.ts` ; erreurs via `apiErrorMessage(error, t)` ; toasts via `useToast()`. État de liste (page, recherche, filtres) via `useListQuery()`.
-- Permissions côté client : `const { can } = useAuth()` pour cacher les contrôles ; la route est gardée par `RequirePermission` dans `App.tsx`.
-- **Traductions** : chaque module a `src/locales/fr/<module>.json` et `src/locales/ar/<module>.json` avec les mêmes clés, sous un espace de noms propre (`"products": { … }`). Les statuts se traduisent via `status.<CODE>` dans `core.json` ; ajouter les nouveaux codes dans `core.json` (fr et ar). Aucun texte en dur dans un composant, jamais d'anglais.
-- Formats : `formatMoney`, `formatDate`, `formatDateTime`, `formatQuantity`, `formatNumber` de `src/utils/format.ts`.
-- Marque : vert AFRIQUE PHARMA `brand-600` = `#007f31`, le vert du logo officiel (`docs/sources/afrique-pharma-logo.jpg`) porté par `brand-500` (#009c3c) et assombri en `brand-600` pour le contraste des boutons. Emblème `public/brand/mark.png`, logo complet `public/brand/logo-full.png`, favicon et icônes PWA en sont dérivés. Le vert « bon » des statuts reste distinct ; une série « ouverte » ou secondaire prend l'accent bleu-cyan, jamais le vert de marque à côté du vert « livré ».
-- Documents imprimables : un composant `.paper` avec `@media print`, en français ou en arabe selon la langue active.
+- Pages dans `src/pages/`, routes dans `src/App.tsx` (chemins en français : `/caisse`, `/ventes`, `/ordonnances`…), navigation dans `src/layouts/AppLayout.tsx` (`ready: true`, `feature`), gardes `guarded(perms, el, { feature })`.
+- Composants existants seulement (`Button`, `Input`, `Select`, `Modal`, `TableShell`, `StatusBadge`, `SectionCard`, `Detail`…) ; pas de second système.
+- Données : `useQuery` + `api<T>()` / `apiList<T>()` ; erreurs `apiErrorMessage(error, t)` ; toasts `useToast()`.
+- **Traductions** : `src/locales/fr/<module>.json` et `src/locales/en/<module>.json` avec les mêmes clés (un test le vérifie). Aucun texte en dur.
+- Couleurs : jetons `brand-*`, `ink-*`, `good-*`, `warn-*`, `bad-*` (nuances 50, 100, 500, 700). Marque : `public/brand/mark.svg`, `public/brand/logo-full.svg`.
 
 ## Vérifier avant de livrer
 
 ```bash
 npm run build -w @technova/shared
 npm run typecheck
-npm run test:api          # ou la suite du module sur sa base de test
+npm run test:api
 npm run test -w @technova/web
+npm run test -w @technova/admin
 ```

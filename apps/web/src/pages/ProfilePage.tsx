@@ -79,6 +79,7 @@ export function ProfilePage() {
   return (
     <>
       <PageHeader title={t("profile.title")} subtitle={user.email} />
+      {user.mfaSetupRequired ? <p className="bg-warn-50 text-warn-700 mb-4 rounded-lg px-3 py-2 text-sm font-medium" role="alert">{t("profile.mfaRequiredNotice")}</p> : null}
       <div className="grid gap-4 lg:grid-cols-2">
         <SectionCard title={t("profile.account")} bodyClassName="p-5">
           <dl className="grid gap-4 sm:grid-cols-2">

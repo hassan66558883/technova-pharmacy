@@ -104,6 +104,10 @@ export interface AuthenticatedUser {
   warehouseId: string | null;
   mustChangePassword: boolean;
   mfaEnabled: boolean;
+  /** Administrateur sans 2FA alors que la pharmacie l'exige : seule l'activation reste possible. */
+  mfaSetupRequired: boolean;
+  /** Déconnexion du poste après cette durée d'inactivité (paramètre de la pharmacie). */
+  idleTimeoutMinutes: number;
   roles: Array<{ id: string; code: string; name: string }>;
   permissions: string[];
   isTenantAdmin: boolean;

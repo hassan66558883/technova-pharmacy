@@ -1,4 +1,4 @@
-import { Building2, CreditCard, FileClock, Gauge, Layers, LifeBuoy, LogOut, Megaphone, Settings, ShieldCheck, Users } from "lucide-react";
+import { Building2, CreditCard, DatabaseBackup, FileClock, Gauge, Layers, LifeBuoy, LogOut, Megaphone, Settings, ShieldCheck, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet } from "react-router-dom";
@@ -21,6 +21,7 @@ const NAV: NavItem[] = [
   { to: "/annonces", labelKey: "nav.announcements", icon: Megaphone, permission: "announcements.manage" },
   { to: "/comptes", labelKey: "nav.users", icon: Users, permission: "platform_users.manage" },
   { to: "/parametres", labelKey: "nav.settings", icon: Settings, permission: "tenants.view" },
+  { to: "/sauvegardes", labelKey: "nav.backups", icon: DatabaseBackup, permission: "backups.view" },
   { to: "/journal", labelKey: "nav.audit", icon: FileClock, permission: "audit.view" },
   { to: "/securite", labelKey: "nav.security", icon: ShieldCheck },
 ];

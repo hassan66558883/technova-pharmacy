@@ -1,6 +1,6 @@
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
-import { assertDatabaseReachable, disconnectDb, missingExtensions } from "./core/db.js";
+import { assertDatabaseReachable, disconnectDb, missingExtensions, rlsEnforced } from "./core/db.js";
 import { logger } from "./core/logger.js";
 
 /**
@@ -15,6 +15,17 @@ async function main(): Promise<void> {
     if (missing.length > 0) {
       logger.fatal({ missing }, `extension(s) PostgreSQL manquante(s) : ${missing.join(", ")}. Exécuter une fois en superutilisateur : ${missing.map((n) => `CREATE EXTENSION IF NOT EXISTS ${n};`).join(" ")}`);
       process.exit(1);
+    }
+    // L'isolation entre pharmacies repose sur la RLS : un rôle qui la contourne
+    // (superutilisateur, BYPASSRLS, DB_APP_ROLE vide sur un compte propriétaire)
+    // verrait toutes les pharmacies. En production, on refuse de servir.
+    if (!(await rlsEnforced())) {
+      const message = "le rôle de connexion de l'API contourne la RLS : définir DB_APP_ROLE (technova_app) ou utiliser un compte sans BYPASSRLS";
+      if (env.isProduction) {
+        logger.fatal(message);
+        process.exit(1);
+      }
+      logger.warn(message);
     }
   } catch (error) {
     logger.fatal({ err: error }, "base de données injoignable — vérifier DATABASE_URL");

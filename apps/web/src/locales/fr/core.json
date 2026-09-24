@@ -140,7 +140,8 @@
     "mfaTitle": "Vérification en deux étapes",
     "mfaSubtitle": "Saisissez le code à 6 chiffres de votre application d'authentification, ou un code de secours.",
     "mfaCode": "Code de vérification",
-    "verify": "Vérifier"
+    "verify": "Vérifier",
+    "idleLoggedOut": "Votre session a été fermée après une période d'inactivité. Reconnectez-vous."
   },
   "errors": {
     "networkBody": "Impossible de joindre le serveur. Vérifiez la connexion et réessayez.",
@@ -176,7 +177,8 @@
       "warehouses": "Votre abonnement est limité à {{limit}} entrepôts.",
       "products": "Votre abonnement est limité à {{limit}} produits."
     },
-    "selfApproval": "Vous ne pouvez pas approuver votre propre demande : un autre responsable doit le faire."
+    "selfApproval": "Vous ne pouvez pas approuver votre propre demande : un autre responsable doit le faire.",
+    "mfaSetupRequired": "Activez la vérification en deux étapes avant de continuer."
   },
   "rules": {
     "unknown": "Une règle de la base de données a refusé cette modification.",
@@ -491,13 +493,10 @@
       "pos.cancelWindowHours": "Délai d'annulation d'une vente (heures)",
       "pos.receiptNumberPrefix": "Préfixe des tickets",
       "pos.invoiceNumberPrefix": "Préfixe des factures",
-      "pos.roundingStep": "Arrondi des espèces",
       "stock.allowNegative": "Autoriser le stock négatif",
       "stock.expiryWarningDays": "Alerte d'expiration (jours)",
-      "stock.expiryBands": "Tranches du tableau des expirations",
       "stock.minSellableShelfLifeDays": "Durée de vie restante minimale (jours)",
       "stock.lowStockThreshold": "Seuil de stock faible par défaut",
-      "stock.returnsToQuarantine": "Retours en quarantaine",
       "stock.receiptsToQuarantine": "Réceptions en quarantaine",
       "stock.slowMovingDays": "Rotation lente (jours sans sortie)",
       "stock.adjustmentApprovalThreshold": "Seuil d'approbation des ajustements",
@@ -526,13 +525,10 @@
       "pos.cancelWindowHours": "Délai (heures) pendant lequel une vente peut être annulée.",
       "pos.receiptNumberPrefix": "Préfixe affiché des tickets (la séquence reste propre à la pharmacie).",
       "pos.invoiceNumberPrefix": "Préfixe affiché des factures.",
-      "pos.roundingStep": "Arrondi du total à payer en espèces (0 = pas d'arrondi).",
       "stock.allowNegative": "Autoriser un stock négatif (déconseillé).",
       "stock.expiryWarningDays": "Horizon d'alerte d'expiration (jours).",
-      "stock.expiryBands": "Tranches du tableau des expirations (jours, séparés par des virgules).",
       "stock.minSellableShelfLifeDays": "Durée de vie restante minimale (jours) pour qu'un lot soit vendable.",
       "stock.lowStockThreshold": "Seuil de stock faible par défaut pour un produit sans stock minimum.",
-      "stock.returnsToQuarantine": "Un retour client revendable passe d'abord en quarantaine.",
       "stock.receiptsToQuarantine": "Une réception entre en quarantaine jusqu'au contrôle.",
       "stock.slowMovingDays": "Jours sans sortie pour qualifier un produit à rotation lente.",
       "stock.adjustmentApprovalThreshold": "Valeur au-delà de laquelle un ajustement exige une approbation.",
@@ -621,7 +617,8 @@
     "device": "Appareil",
     "expiresAt": "Expire le",
     "revoke": "Révoquer",
-    "sessionRevoked": "Session révoquée."
+    "sessionRevoked": "Session révoquée.",
+    "mfaRequiredNotice": "Votre pharmacie exige la vérification en deux étapes pour les administrateurs : activez-la ci-dessous pour continuer."
   },
   "notifications": {
     "title": "Notifications",

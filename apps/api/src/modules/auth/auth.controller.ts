@@ -24,7 +24,7 @@ import { env } from "../../config/env.js";
 import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor, RequestContext } from "../../core/context.js";
 import { asSystem, prisma } from "../../core/db.js";
-import { Actor, AllowInactiveLicense, AllowPasswordChange, AllowReadOnlyWrite, Auditor, Public, ReqContext, ZBody } from "../../core/http/decorators.js";
+import { Actor, AllowInactiveLicense, AllowMfaSetup, AllowPasswordChange, AllowReadOnlyWrite, Auditor, Public, ReqContext, ZBody } from "../../core/http/decorators.js";
 import { withMessage } from "../../core/http/transform.interceptor.js";
 import { AuthService } from "./auth.service.js";
 
@@ -102,6 +102,7 @@ export class AuthController {
 
   @AllowInactiveLicense()
   @AllowPasswordChange()
+  @AllowMfaSetup()
   @Get("me")
   me(@Actor() actor: RequestActor) {
     return this.auth.buildAuthenticatedUser(prisma, actor.id, actor.branchId);
@@ -110,6 +111,7 @@ export class AuthController {
   @AllowInactiveLicense()
   @AllowReadOnlyWrite()
   @AllowPasswordChange()
+  @AllowMfaSetup()
   @HttpCode(200)
   @Post("change-password")
   async changePassword(
@@ -126,6 +128,7 @@ export class AuthController {
   @AllowInactiveLicense()
   @AllowReadOnlyWrite()
   @AllowPasswordChange()
+  @AllowMfaSetup()
   @HttpCode(200)
   @Post("preferences")
   async preferences(@Actor() actor: RequestActor, @ZBody(updatePreferencesSchema) body: UpdatePreferencesInput, @Auditor() auditor: AuditActor) {
@@ -161,6 +164,7 @@ export class AuthController {
 
   @AllowInactiveLicense()
   @AllowReadOnlyWrite()
+  @AllowMfaSetup()
   @HttpCode(200)
   @Post("mfa/enrol")
   beginMfa(@Actor() actor: RequestActor) {
@@ -169,6 +173,7 @@ export class AuthController {
 
   @AllowInactiveLicense()
   @AllowReadOnlyWrite()
+  @AllowMfaSetup()
   @HttpCode(200)
   @Post("mfa/enable")
   enableMfa(@Actor() actor: RequestActor, @ZBody(mfaEnableSchema) body: MfaEnableInput, @Auditor() auditor: AuditActor) {
@@ -187,6 +192,7 @@ export class AuthController {
   // --- Sessions ----------------------------------------------------------------
 
   @AllowInactiveLicense()
+  @AllowMfaSetup()
   @Get("sessions")
   sessions(@Actor() actor: RequestActor) {
     return this.auth.listSessions(actor.id);

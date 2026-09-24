@@ -5,6 +5,14 @@ import type { RequestActor } from "../../core/context.js";
 import { prisma, transaction, type DbClient } from "../../core/db.js";
 import { ValidationError } from "../../core/errors.js";
 
+/** Valeur d'un paramètre (surcharge de la pharmacie, sinon valeur par défaut du registre). */
+export async function readSetting<T = unknown>(db: DbClient, tenantId: string, key: string): Promise<T> {
+  const def = findSetting(key);
+  if (!def) throw new Error(`Paramètre inconnu : ${key}`);
+  const row = await db.setting.findUnique({ where: { tenantId_key: { tenantId, key } }, select: { value: true } });
+  return (row ? row.value : def.default) as T;
+}
+
 /**
  * Paramètres système. Le registre partagé déclare ce qui existe et la valeur
  * par défaut ; la base garde les surcharges. `get` fusionne les deux.
@@ -19,11 +27,8 @@ export class SettingsService {
     return out;
   }
 
-  async get<T = unknown>(db: DbClient, tenantId: string, key: string): Promise<T> {
-    const def = findSetting(key);
-    if (!def) throw new Error(`Paramètre inconnu : ${key}`);
-    const row = await db.setting.findUnique({ where: { tenantId_key: { tenantId, key } }, select: { value: true } });
-    return (row ? row.value : def.default) as T;
+  get<T = unknown>(db: DbClient, tenantId: string, key: string): Promise<T> {
+    return readSetting<T>(db, tenantId, key);
   }
 
   async getMoney(db: DbClient, tenantId: string, key: string): Promise<string> {

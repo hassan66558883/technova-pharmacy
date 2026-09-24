@@ -23,6 +23,16 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [formError, setFormError] = useState<string | null>(null);
+  // Déconnecté pour inactivité : on le dit une fois, à l'écran de connexion.
+  const [idleNotice] = useState(() => {
+    try {
+      const flagged = sessionStorage.getItem("technova.idleLogout") === "1";
+      sessionStorage.removeItem("technova.idleLogout");
+      return flagged;
+    } catch {
+      return false;
+    }
+  });
   const [challenge, setChallenge] = useState<string | null>(null);
 
   const form = useForm<FormValues>({ resolver: zodResolver(schema) });
@@ -86,6 +96,7 @@ export function LoginPage() {
         <p className="mt-0.5 text-sm text-ink-500">{t("auth.signInSubtitle")}</p>
       </div>
       {formError ? <ErrorNotice message={formError} /> : null}
+      {idleNotice && !formError ? <p className="bg-warn-50 text-warn-700 rounded-lg px-3 py-2 text-sm" role="status">{t("auth.idleLoggedOut")}</p> : null}
       <Input label={t("auth.email")} type="email" autoComplete="username" autoFocus required error={form.formState.errors.email ? t("common.required") : undefined} {...form.register("email")} />
       <Input label={t("auth.password")} type="password" autoComplete="current-password" required error={form.formState.errors.password ? t("common.required") : undefined} {...form.register("password")} />
       <Button type="submit" loading={form.formState.isSubmitting} className="w-full">

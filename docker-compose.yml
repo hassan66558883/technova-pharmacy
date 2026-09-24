@@ -1,31 +1,34 @@
-# Afrique Pharma ERP sur une seule machine.
+# TECHNOVA PHARMACY sur un serveur.
 #
-# Trois conteneurs : la base, l'API, et nginx qui sert le client et transmet
-# /api à l'API. C'est la forme qu'un distributeur utilisera : un serveur dans
-# un local, pas une grappe.
+# Quatre conteneurs : la base, l'API, et deux nginx — le client des pharmacies
+# et la console d'administration TECHNOTCHAD — qui transmettent /api à l'API.
 #
 # Avant le premier démarrage :
 #   cp .env.example .env    puis le compléter (secrets, mots de passe, URL)
-#   docker compose run --rm api sh -c "cd apps/api && npx prisma migrate deploy && npx tsx prisma/seed.ts"
+#   docker compose up -d db
+#   docker compose run --rm api sh -c "npx prisma migrate deploy --schema apps/api/prisma/schema.prisma && cd apps/api && npx tsx prisma/seed.ts"
+# Le compte propriétaire (SEED_PLATFORM_EMAIL) devra changer son mot de passe
+# à sa première connexion à la console.
 #
 # L'API refuse de démarrer si le contrôle préalable échoue ; lire ce qu'il dit.
 
-name: afrique-pharma
+name: technova-pharmacy
 
 services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-medpharma}
-      POSTGRES_USER: ${POSTGRES_USER:-medpharma_app}
+      POSTGRES_DB: ${POSTGRES_DB:-technova_pharmacy}
+      # Ce compte possède le schéma ; l'API bascule sur le rôle technova_app (RLS).
+      POSTGRES_USER: ${POSTGRES_USER:-technova_owner}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}
       LANG: C.UTF-8
     volumes:
       - db-data:/var/lib/postgresql/data
       - ./docker/init-extensions.sql:/docker-entrypoint-initdb.d/10-extensions.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-medpharma_app} -d ${POSTGRES_DB:-medpharma}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-technova_owner} -d ${POSTGRES_DB:-technova_pharmacy}"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -42,18 +45,25 @@ services:
     environment:
       NODE_ENV: production
       PORT: 4100
-      DATABASE_URL: postgresql://${POSTGRES_USER:-medpharma_app}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-medpharma}?schema=public
+      DATABASE_URL: postgresql://${POSTGRES_USER:-technova_owner}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-technova_pharmacy}?schema=public
+      DB_APP_ROLE: technova_app
       JWT_SECRET: ${JWT_SECRET:?générer avec : openssl rand -base64 48}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?générer avec : openssl rand -base64 48}
       APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?générer avec : openssl rand -base64 32}
-      FRONTEND_URL: ${FRONTEND_URL:?adresse que le personnel ouvrira}
-      SEED_DEMO_USERS: "false"
+      FRONTEND_URL: ${FRONTEND_URL:?adresse du client des pharmacies, ex. https://app.technova.td}
+      CORS_EXTRA_ORIGINS: ${ADMIN_URL:?adresse de la console, ex. https://admin.technova.td}
+      SEED_DEMO_TENANTS: "false"
+      SEED_PLATFORM_EMAIL: ${SEED_PLATFORM_EMAIL:-owner@technova.local}
+      SEED_PLATFORM_PASSWORD: ${SEED_PLATFORM_PASSWORD:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      SMS_PROVIDER: ${SMS_PROVIDER:-}
+      SMS_API_URL: ${SMS_API_URL:-}
+      SMS_API_KEY: ${SMS_API_KEY:-}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
     volumes:
       - uploads:/data/uploads
@@ -74,6 +84,20 @@ services:
       - api
     ports:
       - "${HTTP_PORT:-8080}:80"
+
+  admin:
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+      args:
+        VITE_API_URL: /api/v1
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      # Lié à l'hôte local par défaut : exposer la console derrière un VPN ou un
+      # proxy filtrant, jamais directement sur Internet.
+      - "${ADMIN_BIND:-127.0.0.1}:${ADMIN_PORT:-8081}:80"
 
 volumes:
   db-data:

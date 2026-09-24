@@ -16,7 +16,8 @@
     "users": "TECHNOTCHAD accounts",
     "settings": "Settings",
     "audit": "Audit log",
-    "security": "My account"
+    "security": "My account",
+    "backups": "Backups"
   },
   "common": {
     "active": "Active",
@@ -417,5 +418,38 @@
     "mfaOn": "Two-step verification is active.",
     "disable": "Disable",
     "mfaDisabled": "Two-step verification disabled"
+  },
+  "backups": {
+    "title": "Backups",
+    "subtitle": "Verified dumps of the whole database, nightly at 02:00 and on demand.",
+    "run": "Back up now",
+    "done": "Backup verified: {{file}}",
+    "downloadFailed": "Download failed",
+    "lastVerified": "Last verified backup",
+    "hoursAgo_one": "{{count}} hour ago",
+    "hoursAgo_other": "{{count}} hours ago",
+    "stale": "Over 24 hours",
+    "fresh": "Up to date",
+    "none": "No verified backup",
+    "failures": "Failures",
+    "lastSevenDays": "over the last 7 days",
+    "storage": "Storage",
+    "retention_one": "Retention: {{count}} day",
+    "retention_other": "Retention: {{count}} days",
+    "empty": "No backups",
+    "started": "Started on",
+    "file": "File",
+    "trigger": "Trigger",
+    "size": "Size",
+    "download": "Download",
+    "triggers": {
+      "SCHEDULED": "Scheduled",
+      "MANUAL": "Manual"
+    },
+    "statuses": {
+      "RUNNING": "Running",
+      "VERIFIED": "Verified",
+      "FAILED": "Failed"
+    }
   }
 }

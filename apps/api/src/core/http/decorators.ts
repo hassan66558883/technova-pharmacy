@@ -19,6 +19,7 @@ export const ANY_PERMISSION = "technova:any-permission";
 export const REQUIRED_FEATURES = "technova:features";
 export const ALLOW_INACTIVE_LICENSE = "technova:allow-inactive-license";
 export const ALLOW_READ_ONLY_WRITE = "technova:allow-read-only-write";
+export const ALLOW_MFA_SETUP = "technova:allow-mfa-setup";
 export const PLATFORM_ROUTE = "technova:platform";
 export const PLATFORM_PERMISSIONS = "technova:platform-permissions";
 
@@ -42,6 +43,9 @@ export const AllowInactiveLicense = () => SetMetadata(ALLOW_INACTIVE_LICENSE, tr
 
 /** Écriture permise pendant la période de lecture seule (préférences, mot de passe, support). */
 export const AllowReadOnlyWrite = () => SetMetadata(ALLOW_READ_ONLY_WRITE, true);
+
+/** Route ouverte à un administrateur qui doit encore activer sa 2FA (identité, activation, préférences). */
+export const AllowMfaSetup = () => SetMetadata(ALLOW_MFA_SETUP, true);
 
 /** Route de l'administration TECHNOVA : authentifiée par un compte TECHNOTCHAD, jamais par une pharmacie. */
 export const PlatformRoute = () => SetMetadata(PLATFORM_ROUTE, true);

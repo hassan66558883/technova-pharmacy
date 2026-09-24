@@ -1,104 +1,102 @@
 # Architecture
 
-Afrique Pharma ERP est un système autonome : un client web, une API et une base
-PostgreSQL, sans progiciel tiers, sans Odoo, sans service externe obligatoire.
+TECHNOVA PHARMACY est une plateforme SaaS : une API, une base PostgreSQL, et
+deux clients web — celui des pharmacies et la console de TECHNOTCHAD.
 
 ```
-Navigateurs (LAN, smartphones, PWA)
-        │ HTTPS
-      Nginx              sert le client construit, transmet /api à l'API
-        │
-   API NestJS            contrôleurs → services (transactions + audit) → Prisma
-        │
-   PostgreSQL            une base, un rôle applicatif, les règles dans le schéma
+ Pharmacies (navigateur, PWA)        TECHNOTCHAD (navigateur)
+        │  :5190 / nginx web                │  :5191 / nginx admin
+        └──────────────┬────────────────────┘
+                       │  /api/v1
+                 ┌─────▼─────┐
+                 │ API NestJS│  planificateurs (expiration, échéances,
+                 │   :4300   │  abonnements, sauvegardes)
+                 └─────┬─────┘
+                       │  pool pg, SET ROLE technova_app
+                 ┌─────▼─────┐
+                 │PostgreSQL │  RLS forcée par pharmacie
+                 └───────────┘
 ```
 
-## Principes
+## Paquets
 
-1. **Les règles vivent dans la base.** Chaque statut est une contrainte CHECK,
-   chaque invariant financier ou de stock est une contrainte ou un déclencheur :
-   le stock ne devient pas négatif (sauf entrepôt configuré), un mouvement de
-   stock ne se modifie ni ne se supprime, un lot libéré porte une signature, un
-   ajustement approuvé est immuable, le journal d'audit est en ajout seul. Le
-   code applique les mêmes règles avec des messages traduits ; la base les
-   garantit même à un code qui les oublierait.
-2. **Rien ne bouge sans transaction.** Toute opération métier tourne dans
-   `transaction()` (PostgreSQL, `READ COMMITTED` par défaut, verrous de ligne
-   explicites sur le stock et les séquences). L'écriture d'audit est dans la
-   même transaction que l'action : une action sans trace est impossible, une
-   action annulée ne laisse pas de fantôme.
-3. **Le stock n'a qu'une porte.** `StockService.applyMovement` est le seul code
-   qui touche `stock_levels`, et il écrit toujours la ligne du journal
-   `inventory_transactions` (§17). Réceptions, ventes, retours, transferts,
-   ajustements, inventaires et destructions passent tous par là.
-4. **FEFO.** L'allocation des lots pour une vente (`allocateFefo`) exclut les
-   lots expirés, bloqués, rappelés, en quarantaine ou sous la durée de vie
-   minimale, puis prend les lots par date d'expiration croissante (§11).
-5. **Argent exact.** Les montants circulent en chaînes décimales et sont
-   calculés en entiers (`money` de `@technova/shared`), stockés en
-   `numeric(16,2)`. Les quantités ont trois décimales. Aucun flottant.
-6. **Deux langues, jamais l'anglais.** Le client ne contient que `fr` et `ar` ;
-   l'API renvoie des messages français et une clé stable (`messageKey`) que le
-   client traduit. Les documents imprimés suivent la langue active.
-7. **Sécurité par conception.** Voir [SECURITY.md](SECURITY.md).
+- **`packages/shared`** — ce que l'API et les clients doivent voir
+  identiquement : permissions et rôles livrés, statuts, paramètres,
+  fonctionnalités et plans, schémas zod des entrées, codes d'erreur,
+  arithmétique décimale exacte (`money`, `quantity`), règle d'accès des
+  licences (`licenseAccess`).
+- **`apps/api`** — NestJS. Un module par domaine : `auth`, `platform`
+  (pharmacies, plans, abonnements, licences, annonces, support, comptes
+  TECHNOTCHAD, surveillance), `onboarding`, `company` (agences),
+  `users`, `roles`, `settings`, `catalogue`, `suppliers`, `warehouses`,
+  `stock`, `procurement`, `customers`, `sales` (caisse, ventes, ordonnances,
+  retours clients), `finance`, `reports`, `dashboard`, `notifications`,
+  `data-import`, `audit`, `backups`, `system`.
+- **`apps/web`** — le client des pharmacies : React 19, TanStack Query,
+  i18next (fr/en), PWA installable avec page hors ligne.
+- **`apps/admin`** — la console TECHNOTCHAD, application distincte avec sa
+  propre session.
 
-## Dépôt
+## Cycle d'une requête
 
-```
-packages/shared     constantes, schémas zod, types, arithmétique monétaire (API + client)
-apps/api            NestJS : src/core (db, audit, erreurs, jetons, gardes), src/modules/<module>
-apps/web            React : src/pages, src/components/ui, src/layouts, src/locales/{fr,ar}
-scripts/dev-db.ts   PostgreSQL embarqué pour le développement
-docker/, docker-compose.yml, apps/*/Dockerfile, apps/web/nginx.conf
-docs/               cette documentation
-```
+1. `requestId`, `helmet`, CORS, limitation de débit.
+2. **Garde d'authentification** : jeton de pharmacie ou de plateforme selon la
+   route (`@PlatformRoute`) ; construit l'acteur (utilisateur, pharmacie,
+   agence de travail, agences accessibles, permissions).
+3. **Garde de licence** : charge les droits de la pharmacie (plan ± licence,
+   cache de 30 s invalidé à chaque changement) ; applique l'accès (`FULL`,
+   `READ_ONLY`, `BLOCKED`) et `@RequireFeature`.
+4. **Garde de permissions** : `@Permissions` / `@AnyPermission`.
+5. **Périmètre de base** : la requête s'exécute dans le contexte de sa
+   pharmacie ; chaque transaction pose `app.tenant_id`, la RLS fait le reste.
+6. Validation zod, service, audit dans la même transaction, enveloppe
+   `{ success, data }`.
 
-## Flux d'une requête
+## Modèle multi-locataire
 
-1. `requestId` attribue un identifiant repris dans les journaux et les erreurs.
-2. `helmet`, CORS, limitation de débit (générale et serrée sur l'authentification).
-3. `AuthGuard` vérifie le JWT, relit le compte et ses permissions en base (une
-   désactivation ou un changement de rôle prend effet à la requête suivante).
-4. `PermissionsGuard` compare `@Permissions()` aux droits de l'acteur ; un refus
-   est audité (`PERMISSION_DENIED`).
-5. `@ZBody/@ZQuery/@ZParams` valident avec zod ; rien d'invalide n'atteint un
-   service.
-6. Le service exécute la transaction, écrit l'audit, renvoie la donnée nue.
-7. `TransformInterceptor` emballe `{ success, data, meta? }` ;
-   `AllExceptionsFilter` traduit toute erreur (métier, Prisma, contrainte SQL par
-   son nom) en `{ success: false, error: { code, message, messageKey } }`.
+- **Pharmacie** (`tenants`) : le locataire. Statut `ONBOARDING` (assistant de
+  mise en service à terminer par son administrateur), `ACTIVE`, `SUSPENDED`,
+  `CANCELLED` — seul TECHNOTCHAD change le statut.
+- **Agences** (`branches`) et **entrepôts** : une pharmacie a une ou
+  plusieurs agences (fonctionnalité `MULTI_BRANCH`), chaque entrepôt et chaque
+  caisse appartient à une agence. Un utilisateur a une agence de travail,
+  changeable dans la session parmi celles qui lui sont accessibles.
+- **Abonnement** : plan, cycle (mensuel, trimestriel, annuel), période payée.
+  Un règlement enregistré prolonge la période.
+- **Licence** : ce que la pharmacie a le droit d'utiliser — plan, date
+  d'expiration, délai de grâce, limites propres, fonctionnalités ajoutées ou
+  retirées. L'accès en découle : complet, lecture seule pendant la grâce,
+  bloqué ensuite.
 
-## Modules
+## Le comptoir
 
-| Module | Rôle |
+Une **caisse** vend depuis un entrepôt de son agence et verse ses espèces dans
+un tiroir (compte de trésorerie). Une **session** s'ouvre avec un fond et se
+clôt par comptage ; l'écart est enregistré. Une **vente** est calculée par le
+serveur : prix du catalogue, remise plafonnée, taxe (prix TTC ou HT), lots
+choisis en FEFO parmi les lots libérés et non expirés, coût des lots ;
+les encaissements entrent en trésorerie et le stock sort par des mouvements
+journalisés. Une vente ne se modifie plus : elle s'annule (stock et argent
+rendus) ou fait l'objet d'un **retour** approuvé. Les **ordonnances** bornent
+la délivrance des médicaments sur ordonnance.
+
+## Planificateurs
+
+| Heure | Travail |
 |---|---|
-| auth | connexion, MFA/TOTP, rafraîchissement tournant, mots de passe, sessions, langue |
-| users, roles | comptes, rôles, permissions (catalogue `module.action`) |
-| company, settings | société, agences, registre de paramètres |
-| audit, backups, notifications | journal chaîné, sauvegardes vérifiées, alertes internes/courriel/SMS |
-| catalogue | produits, catégories, marques, fabricants, unités, taxes |
-| suppliers, customers | tiers, contacts, adresses, documents, crédit |
-| warehouses | entrepôts, zones typées, emplacements et étiquettes |
-| stock | lots, journal des mouvements, FEFO, transferts, ajustements, inventaires, expiration |
-| procurement (dont imports, purchase-returns) | demandes d'achat, devis, bons de commande, réceptions, contrôle qualité, coût rendu |
-| sales (dont returns), deliveries | devis, commandes, crédit, réservation FEFO, livraisons, preuves, retours |
-| finance, accounting | créances, dettes, paiements, caisse, banque, dépenses, écritures |
-| regulatory, reports, dashboard | conformité, rapports, tableau de bord de direction |
+| 01:15 | Tenue des abonnements (retard, expiration, alertes de fin de licence) |
+| 01:15 | Passe d'expiration des lots, alertes d'expiration et de rupture (par pharmacie) |
+| 01:35 | Échéances fournisseurs (par pharmacie) |
+| 02:00 | Sauvegarde vérifiée de la base |
 
-## Numérotation
+Les passes par pharmacie utilisent `forEachTenant` : liste en mode système,
+chaque passe dans le périmètre de sa pharmacie, l'échec de l'une n'arrête pas
+les autres.
 
-`MED-<PRÉFIXE>-<ANNÉE>-<SÉQUENCE>` : le préfixe vient de `DOCUMENT_TYPES`, le code
-société de la fiche société. L'allocation est un `INSERT … ON CONFLICT DO
-UPDATE` verrouillant la ligne de séquence dans la transaction de l'appelant :
-deux écritures concurrentes se sérialisent, une transaction annulée rend son
-numéro (§35).
+## Notifications
 
-## Journal d'audit
-
-Chaque entrée porte l'utilisateur, l'action, le module, l'enregistrement, les
-anciennes et nouvelles valeurs (champs modifiés seulement, secrets masqués),
-l'adresse IP, la session, la requête et l'horodatage (§30). Un déclencheur
-refuse toute modification ou suppression. Chaque entrée hache son contenu et le
-hachage de la précédente ; `GET /audit-logs/verify` recalcule la chaîne et
-désigne la première rupture (ligne modifiée, retirée ou insérée), même par
-quelqu'un qui aurait retiré le déclencheur.
+La notification interne est la source de vérité. Les copies par courriel et
+SMS n'existent qu'avec la fonctionnalité `EXTERNAL_ALERTS` et les canaux
+activés dans les paramètres de la pharmacie ; par défaut seules les alertes
+d'importance « avertissement » et « critique » sortent, une fois par jour et
+par objet.

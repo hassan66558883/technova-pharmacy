@@ -130,7 +130,7 @@ export function renderTablePdf(input: PdfTableInput): Promise<Buffer> {
   if (hasMark) doc.image(MARK, left, top, { width: 40, height: 40 });
   const brandX = hasMark ? left + 50 : left;
   doc.font("bold").fontSize(13).fillColor(BRAND).text(input.companyName || "TECHNOVA PHARMACY", brandX, top + 4, { width: usable / 2, lineBreak: false });
-  doc.font("body").fontSize(8).fillColor(MUTED).text("Distribution de produits pharmaceutiques", brandX, top + 22, { width: usable / 2, lineBreak: false });
+  doc.font("body").fontSize(8).fillColor(MUTED).text("Édité avec TECHNOVA PHARMACY", brandX, top + 22, { width: usable / 2, lineBreak: false });
   const stamp = plainSpaces(new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Ndjamena" }).format(new Date()));
   doc.font("body").fontSize(8).fillColor(MUTED).text(`Édité le ${stamp}`, left + usable / 2, top + 6, { width: usable / 2, align: "right" });
   if (input.generatedBy) doc.text(`Par ${input.generatedBy}`, left + usable / 2, top + 18, { width: usable / 2, align: "right" });

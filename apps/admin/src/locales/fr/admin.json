@@ -16,7 +16,8 @@
     "users": "Comptes TECHNOTCHAD",
     "settings": "Paramètres",
     "audit": "Journal d'audit",
-    "security": "Mon compte"
+    "security": "Mon compte",
+    "backups": "Sauvegardes"
   },
   "common": {
     "active": "Actif",
@@ -417,5 +418,38 @@
     "mfaOn": "La vérification en deux étapes est active.",
     "disable": "Désactiver",
     "mfaDisabled": "Vérification en deux étapes désactivée"
+  },
+  "backups": {
+    "title": "Sauvegardes",
+    "subtitle": "Dumps vérifiés de toute la base, chaque nuit à 02:00 et à la demande.",
+    "run": "Sauvegarder maintenant",
+    "done": "Sauvegarde vérifiée : {{file}}",
+    "downloadFailed": "Téléchargement impossible",
+    "lastVerified": "Dernière sauvegarde vérifiée",
+    "hoursAgo_one": "il y a {{count}} heure",
+    "hoursAgo_other": "il y a {{count}} heures",
+    "stale": "Plus de 24 heures",
+    "fresh": "À jour",
+    "none": "Aucune sauvegarde vérifiée",
+    "failures": "Échecs",
+    "lastSevenDays": "sur les 7 derniers jours",
+    "storage": "Stockage",
+    "retention_one": "Conservation : {{count}} jour",
+    "retention_other": "Conservation : {{count}} jours",
+    "empty": "Aucune sauvegarde",
+    "started": "Démarrée le",
+    "file": "Fichier",
+    "trigger": "Origine",
+    "size": "Taille",
+    "download": "Télécharger",
+    "triggers": {
+      "SCHEDULED": "Planifiée",
+      "MANUAL": "Manuelle"
+    },
+    "statuses": {
+      "RUNNING": "En cours",
+      "VERIFIED": "Vérifiée",
+      "FAILED": "Échouée"
+    }
   }
 }

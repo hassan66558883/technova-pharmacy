@@ -140,7 +140,8 @@
     "mfaTitle": "Two-step verification",
     "mfaSubtitle": "Enter the 6-digit code from your authenticator app, or a backup code.",
     "mfaCode": "Verification code",
-    "verify": "Verify"
+    "verify": "Verify",
+    "idleLoggedOut": "Your session was closed after a period of inactivity. Please sign in again."
   },
   "errors": {
     "networkBody": "The server cannot be reached. Check the connection and try again.",
@@ -176,7 +177,8 @@
       "warehouses": "Your subscription is limited to {{limit}} warehouses.",
       "products": "Your subscription is limited to {{limit}} products."
     },
-    "selfApproval": "You cannot approve your own request: another manager must do it."
+    "selfApproval": "You cannot approve your own request: another manager must do it.",
+    "mfaSetupRequired": "Enable two-step verification before continuing."
   },
   "rules": {
     "unknown": "A database rule refused this change.",
@@ -491,13 +493,10 @@
       "pos.cancelWindowHours": "Sale cancellation window (hours)",
       "pos.receiptNumberPrefix": "Receipt prefix",
       "pos.invoiceNumberPrefix": "Invoice prefix",
-      "pos.roundingStep": "Cash rounding",
       "stock.allowNegative": "Allow negative stock",
       "stock.expiryWarningDays": "Expiry alert (days)",
-      "stock.expiryBands": "Expiry dashboard bands",
       "stock.minSellableShelfLifeDays": "Minimum remaining shelf life (days)",
       "stock.lowStockThreshold": "Default low-stock threshold",
-      "stock.returnsToQuarantine": "Returns to quarantine",
       "stock.receiptsToQuarantine": "Receipts to quarantine",
       "stock.slowMovingDays": "Slow moving (days without sales)",
       "stock.adjustmentApprovalThreshold": "Adjustment approval threshold",
@@ -526,13 +525,10 @@
       "pos.cancelWindowHours": "Time (hours) during which a sale can be cancelled.",
       "pos.receiptNumberPrefix": "Prefix shown on receipts (the sequence stays specific to the pharmacy).",
       "pos.invoiceNumberPrefix": "Prefix shown on invoices.",
-      "pos.roundingStep": "Rounding of the cash total (0 = no rounding).",
       "stock.allowNegative": "Allow negative stock (not recommended).",
       "stock.expiryWarningDays": "Expiry alert horizon (days).",
-      "stock.expiryBands": "Expiry dashboard bands (days, comma-separated).",
       "stock.minSellableShelfLifeDays": "Minimum remaining shelf life (days) for a batch to be sellable.",
       "stock.lowStockThreshold": "Default low-stock threshold for a product without a minimum stock.",
-      "stock.returnsToQuarantine": "A resalable customer return goes to quarantine first.",
       "stock.receiptsToQuarantine": "A goods receipt stays in quarantine until inspected.",
       "stock.slowMovingDays": "Days without sales for a product to count as slow moving.",
       "stock.adjustmentApprovalThreshold": "Value above which an adjustment requires approval.",
@@ -621,7 +617,8 @@
     "device": "Device",
     "expiresAt": "Expires on",
     "revoke": "Revoke",
-    "sessionRevoked": "Session revoked."
+    "sessionRevoked": "Session revoked.",
+    "mfaRequiredNotice": "Your pharmacy requires two-step verification for administrators: enable it below to continue."
   },
   "notifications": {
     "title": "Notifications",

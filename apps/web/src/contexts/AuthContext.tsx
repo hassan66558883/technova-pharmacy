@@ -92,6 +92,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return result.user;
   }, []);
 
+  // Poste inactif : la session se ferme au bout du délai fixé par la pharmacie.
+  useEffect(() => {
+    if (!user) return;
+    const limit = Math.max(5, user.idleTimeoutMinutes || 30) * 60_000;
+    let timer = setTimeout(expire, limit);
+    function expire() {
+      void api("/auth/logout", { method: "POST", skipRefresh: true }).catch(() => undefined);
+      setAccessToken(null);
+      setUser(null);
+      try {
+        sessionStorage.setItem("technova.idleLogout", "1");
+      } catch {
+        /* l'écran de connexion n'affichera simplement pas le motif */
+      }
+    }
+    const reset = () => {
+      clearTimeout(timer);
+      timer = setTimeout(expire, limit);
+    };
+    const events = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
+    for (const name of events) window.addEventListener(name, reset, { passive: true });
+    return () => {
+      clearTimeout(timer);
+      for (const name of events) window.removeEventListener(name, reset);
+    };
+  }, [user]);
+
   const signOut = useCallback(async () => {
     try {
       await api("/auth/logout", { method: "POST", skipRefresh: true });

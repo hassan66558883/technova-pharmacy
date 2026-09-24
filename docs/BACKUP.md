@@ -2,71 +2,74 @@
 
 ## Ce qui est sauvegardé
 
-- **La base PostgreSQL** : `pg_dump` en format texte, compressé gzip, écrit dans
-  `BACKUP_DIR` (`/data/backups` dans le conteneur, `./backups` en développement).
-- **Les fichiers téléversés** (`UPLOAD_DIR` : logos, documents fournisseurs,
-  images produits, preuves de livraison) : à sauvegarder séparément (copie du
-  volume `uploads`), ils ne sont pas dans le dump.
+- **La base PostgreSQL entière** (toutes les pharmacies et la plateforme) :
+  `pg_dump` en texte, compressé gzip, écrit dans `BACKUP_DIR`
+  (`/data/backups` dans le conteneur, `./backups` en développement), sous le
+  nom `technova-pharmacy-<horodatage>.sql.gz`.
+- **Les fichiers téléversés** (`UPLOAD_DIR` : logos, images produits,
+  justificatifs de dépense, documents fournisseurs) ne sont pas dans le dump :
+  copier le volume `uploads` séparément.
+
+Le compte de `DATABASE_URL` doit pouvoir lire toutes les lignes malgré la RLS :
+superutilisateur (cas du conteneur `db`) ou rôle `BYPASSRLS` (voir
+DEPLOYMENT.md). Sans cela `pg_dump` s'arrête et la sauvegarde est marquée
+`FAILED` avec le message.
 
 ## Quand
 
-- Automatiquement chaque nuit à 02:00 (heure du serveur) par le planificateur
-  intégré (`BackupsScheduler`).
-- À la demande depuis **Système et sauvegardes → Sauvegarder maintenant**
-  (permission `backups.create`), ou par `POST /api/v1/backups`.
+- Chaque nuit à 02:00 (heure du serveur), par le planificateur intégré.
+- À la demande dans la console : **Sauvegardes → Sauvegarder maintenant**
+  (permission `backups.manage`), ou `POST /api/v1/platform/backups`.
 
 ## Ce que « vérifiée » veut dire
 
-Un enregistrement `backups` est créé `RUNNING` avant d'écrire quoi que ce soit.
-Il ne passe `VERIFIED` qu'après que le fichier a été **relu depuis le disque**,
-sa taille et son empreinte SHA-256 calculées et enregistrées. Une contrainte
-SQL refuse le statut `VERIFIED` sans empreinte ni taille, et un échec porte
-toujours son message (`FAILED` + `error`). Un enregistrement terminé ne se
-modifie plus. Le tableau de bord signale une sauvegarde vieille de plus de 24 h.
+Un enregistrement `RUNNING` est créé avant d'écrire quoi que ce soit. Il ne
+passe `VERIFIED` qu'après que le fichier a été **relu depuis le disque**, sa
+taille et son empreinte SHA-256 enregistrées ; un échec porte toujours son
+message. Un enregistrement terminé ne se modifie plus. La vue d'ensemble de la
+console affiche la dernière sauvegarde vérifiée.
 
 ## Rétention
 
 `BACKUP_RETENTION_DAYS` (30 par défaut) : les fichiers plus anciens sont
-supprimés après chaque sauvegarde réussie ; l'historique des enregistrements
-reste. Copiez les dumps hors du serveur (disque externe, autre machine,
-stockage distant) : une sauvegarde sur la machine qui tombe n'en est pas une.
+supprimés après chaque sauvegarde réussie ; l'historique reste. Copier les
+dumps hors du serveur (autre machine, stockage distant) : une sauvegarde sur la
+machine qui tombe n'en est pas une.
 
 ## Restauration
 
-La restauration écrase une base vivante ; elle se fait à la main, par
-quelqu'un qui regarde ce qu'il fait.
+La restauration écrase une base vivante ; elle se fait à la main.
 
 ```bash
-# 1. Arrêter l'API (docker compose stop api, ou le service systemd).
-# 2. Recréer une base vide (ou vider l'existante).
-docker compose exec db psql -U medpharma_app -d postgres -c "DROP DATABASE medpharma;"
-docker compose exec db psql -U medpharma_app -d postgres -c "CREATE DATABASE medpharma OWNER medpharma_app;"
-docker compose exec db psql -U medpharma_app -d medpharma -c "CREATE EXTENSION IF NOT EXISTS pg_trgm; CREATE EXTENSION IF NOT EXISTS btree_gist;"
+# 1. Arrêter l'API.
+docker compose stop api
+# 2. Recréer une base vide.
+docker compose exec db psql -U technova_owner -d postgres -c "DROP DATABASE technova_pharmacy;"
+docker compose exec db psql -U technova_owner -d postgres -c "CREATE DATABASE technova_pharmacy OWNER technova_owner;"
+docker compose exec db psql -U technova_owner -d technova_pharmacy -c "CREATE EXTENSION IF NOT EXISTS pg_trgm; CREATE EXTENSION IF NOT EXISTS btree_gist;"
 # 3. Restaurer le dump choisi.
-gunzip -c backups/medpharma-2026-09-16T02-00-00.sql.gz | docker compose exec -T db psql -U medpharma_app -d medpharma
-# 4. Appliquer les migrations plus récentes que le dump, s'il y en a.
-docker compose run --rm api sh -c "cd apps/api && npx prisma migrate deploy"
-# 5. Redémarrer l'API et vérifier /api/v1/ready, puis la chaîne d'audit dans Système.
+gunzip -c backups/technova-pharmacy-2026-09-24T02-00-00.sql.gz | docker compose exec -T db psql -U technova_owner -d technova_pharmacy
+# 4. Redémarrer : l'API applique les migrations plus récentes que le dump.
+docker compose up -d api
+# 5. Vérifier /api/v1/ready, puis la chaîne d'audit dans la console (Journal d'audit).
 ```
 
-Sans Docker : mêmes commandes avec `psql` local et `PG_DUMP_PATH`/`psql` du
-serveur PostgreSQL.
+Le rôle `technova_app` est global au serveur PostgreSQL : sur un serveur neuf,
+la migration le recrée ; s'il existe déjà, les droits du dump s'y rattachent.
 
 ## Test de reprise
 
-Une sauvegarde n'est valide que si elle a été restaurée au moins une fois.
-Chaque trimestre : restaurer le dernier dump dans une base `medpharma_essai`,
-démarrer une API dessus (`DATABASE_URL` pointant vers elle), se connecter,
-ouvrir le journal d'audit et vérifier que la chaîne est intacte, puis
-supprimer la base d'essai. Noter la date et la durée dans le registre
-d'exploitation.
+Une sauvegarde n'est valide que si elle a été restaurée. Chaque trimestre :
+restaurer le dernier dump dans une base `technova_essai`, démarrer une API
+dessus, se connecter à une pharmacie et à la console, vérifier la chaîne
+d'audit, puis supprimer la base d'essai. Noter la date et la durée.
 
 ## Reprise après sinistre
 
-1. Nouveau serveur Ubuntu avec Docker (voir [DEPLOYMENT.md](DEPLOYMENT.md)).
-2. Restaurer `.env` (secrets identiques : les secrets TOTP chiffrés et les
-   sessions en dépendent).
-3. Restaurer le dernier dump (ci-dessus) et le volume `uploads`.
-4. Démarrer, exécuter `npm run preflight`, vérifier `/api/v1/ready`.
-5. Informer les utilisateurs : les sessions ouvertes avant le sinistre sont
-   perdues, les mots de passe et la MFA sont intacts.
+1. Nouveau serveur avec Docker (voir DEPLOYMENT.md).
+2. Restaurer `.env` **à l'identique** : `APP_ENCRYPTION_KEY` déchiffre les
+   secrets 2FA, les secrets JWT signent les sessions.
+3. Restaurer le dernier dump et le volume `uploads`.
+4. Démarrer, vérifier `/api/v1/ready`.
+5. Prévenir les pharmacies : les sessions ouvertes sont perdues, mots de passe
+   et 2FA sont intacts.
