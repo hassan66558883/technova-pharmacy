@@ -2,17 +2,7 @@
   "catalogue": {
     "common": {
       "products": "Produits",
-      "nameAr": "Nom en arabe",
       "invalidCode": "Code invalide : lettres, chiffres, points et tirets uniquement"
-    },
-    "types": {
-      "MEDICINE": "Médicament",
-      "CONSUMABLE": "Consommable",
-      "DEVICE": "Dispositif médical",
-      "EQUIPMENT": "Équipement",
-      "REAGENT": "Réactif",
-      "COSMETIC": "Cosmétique",
-      "OTHER": "Autre"
     },
     "storageConditions": {
       "AMBIENT": "Température ambiante",
@@ -28,7 +18,7 @@
     },
     "products": {
       "title": "Produits",
-      "subtitle": "Le catalogue des articles distribués : médicaments, consommables, dispositifs, réactifs.",
+      "subtitle": "Le catalogue de l'officine : médicaments sur ordonnance et en vente libre, consommables médicaux, dermo-cosmétique.",
       "new": "Nouveau produit",
       "newHint": "Le code produit est attribué automatiquement à l'enregistrement.",
       "edit": "Modifier le produit",
@@ -58,8 +48,9 @@
         "classification": "Classification",
         "pricing": "Prix et taxes",
         "stock": "Stock",
-        "regulatory": "Réglementaire et conservation",
-        "description": "Description et image"
+        "regulatory": "Enregistrement et conservation",
+        "description": "Description et image",
+        "storage": "Enregistrement et conservation"
       },
       "tabs": {
         "sheet": "Fiche",
@@ -68,15 +59,12 @@
       },
       "code": "Code",
       "name": "Nom commercial",
-      "nameAr": "Nom en arabe",
       "genericName": "Nom générique (DCI)",
       "genericNameHint": "Dénomination commune internationale, utile à la recherche.",
       "barcode": "Code-barres (EAN/GTIN)",
       "alternateBarcodes": "Codes-barres secondaires",
       "alternateBarcodesHint": "Séparés par des virgules : anciens codes, autres conditionnements.",
-      "sku": "SKU",
-      "internalCode": "Code interne",
-      "countryOfOrigin": "Pays d'origine",
+      "internalCode": "Référence interne",
       "type": "Type de produit",
       "category": "Catégorie",
       "brand": "Marque",
@@ -92,10 +80,9 @@
       "packSizeHint": "Ex. 100 comprimés par boîte.",
       "purchasePrice": "Prix d'achat",
       "salePrice": "Prix de vente",
-      "priceHint": "Montants hors taxes en {{currency}}, avec au plus deux décimales.",
-      "discount": "Remise (%)",
+      "priceHint": "Montants en {{currency}}, avec au plus deux décimales.",
       "taxRate": "Taux de taxe",
-      "defaultTaxRate": "Taux par défaut de la société",
+      "defaultTaxRate": "Taux par défaut de la pharmacie",
       "threshold": "Seuil",
       "minStock": "Stock minimal",
       "maxStock": "Stock maximal",
@@ -103,12 +90,9 @@
       "reorderPointHint": "Une alerte est émise sous ce niveau.",
       "requiresBatch": "Suivi par lot",
       "requiresBatchHint": "Numéro de lot et date d'expiration obligatoires à la réception.",
-      "requiresSerial": "Suivi par numéro de série",
-      "requiresSerialHint": "Chaque unité porte un numéro de série (équipements).",
       "isControlled": "Produit contrôlé",
       "isControlledHint": "Substance soumise à une réglementation particulière.",
-      "registrationNumber": "N° d'enregistrement (AMM)",
-      "regulatoryStatus": "Statut réglementaire",
+      "registrationNumber": "N° d'AMM",
       "storageCondition": "Conservation",
       "storageTemp": "Plage de température",
       "storageTempMin": "Température min. (°C)",
@@ -144,7 +128,16 @@
         "who": "Par",
         "action": "Action",
         "summary": "Détail"
-      }
+      },
+      "activeIngredient": "Principe actif",
+      "subcategory": "Sous-catégorie",
+      "requiresPrescription": "Ordonnance obligatoire",
+      "requiresPrescriptionHint": "La caisse exige une ordonnance pour le délivrer.",
+      "rxAlwaysPrescription": "Un médicament sur ordonnance exige toujours l'ordonnance.",
+      "maxDiscount": "Remise maximale (%)",
+      "maxDiscountHint": "Plafond de la remise que la caisse peut accorder sur ce produit.",
+      "storageNotes": "Conservation particulière",
+      "storageNotesPlaceholder": "À l'abri de la lumière, ne pas congeler…"
     },
     "categories": {
       "title": "Catégories",
@@ -165,7 +158,7 @@
     },
     "brands": {
       "title": "Marques",
-      "subtitle": "Les marques commerciales sous lesquelles les produits sont distribués.",
+      "subtitle": "Les marques sous lesquelles les produits sont vendus.",
       "new": "Nouvelle marque",
       "edit": "Modifier la marque",
       "searchPlaceholder": "Nom ou code de marque…",
@@ -234,29 +227,13 @@
       "qrAlt": "Code QR du produit",
       "qrUnavailable": "QR indisponible"
     },
-    "registrationQr": {
-      "title": "QR d'enregistrement",
-      "hint": "Imprimé sur l'emballage ou la fiche, ce QR ouvre la page publique de vérification du produit : identité, fabricant, distributeur, statut d'enregistrement. Aucun prix, aucun stock.",
-      "link": "Lien de vérification",
-      "copy": "Copier le lien",
-      "copied": "Lien copié",
-      "open": "Ouvrir la page",
-      "download": "Télécharger le QR",
-      "unavailable": "QR indisponible",
-      "alt": "QR d'enregistrement du produit"
-    },
-    "verify": {
-      "registeredTitle": "Produit enregistré",
-      "pendingTitle": "Enregistrement à vérifier",
-      "notRequiredTitle": "Produit authentique",
-      "hint": "Ce produit est distribué par {{company}}.",
-      "invalidTitle": "Produit introuvable",
-      "invalidHint": "Ce code ne correspond à aucun produit connu. Rapprochez-vous de votre distributeur.",
-      "registrationDocument": "Document d'enregistrement",
-      "validUntil": "valable jusqu'au {{date}}",
-      "distributor": "Distributeur",
-      "licence": "Licence n° {{number}}",
-      "verifiedAt": "Vérifié le"
+    "types": {
+      "RX_MEDICINE": "Médicament sur ordonnance",
+      "OTC_MEDICINE": "Médicament en vente libre",
+      "MEDICAL_SUPPLY": "Consommable et dispositif médical",
+      "COSMETIC": "Dermo-cosmétique",
+      "BABY": "Bébé et maternité",
+      "OTHER": "Autre"
     }
   }
 }

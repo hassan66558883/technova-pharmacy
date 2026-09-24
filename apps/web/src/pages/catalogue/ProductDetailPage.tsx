@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, Copy, Download, ExternalLink, Pencil, Power, QrCode, Tag } from "lucide-react";
+import { Archive, Pencil, Power, Tag } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
@@ -11,7 +11,7 @@ import { PageHeader, PageTabs, TabPanel } from "@/components/ui/PageHeader";
 import { EmptyState, TableShell, Td, Th, Tr } from "@/components/ui/Table";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
-import { api, ApiError, apiList, getAccessToken } from "@/services/api";
+import { api, ApiError, apiList } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
 import { formatDate, formatDateTime, formatMoney, formatPercent, formatQuantity } from "@/utils/format";
 import { localName, type ProductRow } from "./shared";
@@ -46,7 +46,7 @@ export function ProductDetailPage() {
   const [tab, setTab] = useState<Tab>("sheet");
   const [statusOpen, setStatusOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
-  const currency = user?.companyCurrency ?? "XAF";
+  const currency = user?.tenantCurrency ?? "XAF";
 
   const product = useQuery({ queryKey: ["products", id], queryFn: () => api<ProductRow>(`/produits/${id}`) });
   const stock = useQuery({
@@ -158,33 +158,28 @@ export function ProductDetailPage() {
                 <Badge tone="info">{t(`catalogue.types.${p.productType}`)}</Badge>
                 <Badge tone="neutral">{t(`catalogue.storageConditions.${p.storageCondition}`)}</Badge>
                 {p.requiresBatch ? <Badge tone="progress">{t("catalogue.products.requiresBatch")}</Badge> : null}
-                {p.requiresSerial ? <Badge tone="progress">{t("catalogue.products.requiresSerial")}</Badge> : null}
+                {p.requiresPrescription ? <Badge tone="warning">{t("catalogue.products.requiresPrescription")}</Badge> : null}
                 {p.isControlled ? <Badge tone="danger">{t("catalogue.products.isControlled")}</Badge> : null}
               </div>
             </div>
-
-            <RegistrationQr productId={p.id} verificationUrl={p.verificationUrl} />
 
             <Section title={t("catalogue.products.sections.identification")}>
               <Detail label={t("common.code")}>
                 <span className="font-mono">{p.code}</span>
               </Detail>
               <Detail label={t("catalogue.products.name")}>{p.name}</Detail>
-              <Detail label={t("catalogue.products.nameAr")}>
-                <span dir="rtl">{p.nameAr ?? "—"}</span>
-              </Detail>
               <Detail label={t("catalogue.products.genericName")}>{p.genericName ?? "—"}</Detail>
+              <Detail label={t("catalogue.products.activeIngredient")}>{p.activeIngredient ?? "—"}</Detail>
               <Detail label={t("catalogue.products.barcode")}>
                 <span className="font-mono">{p.barcode ?? "—"}</span>
               </Detail>
               <Detail label={t("catalogue.products.alternateBarcodes")}>{p.alternateBarcodes.length ? <span className="font-mono">{p.alternateBarcodes.join(", ")}</span> : "—"}</Detail>
-              <Detail label={t("catalogue.products.sku")}>{p.sku ?? "—"}</Detail>
               <Detail label={t("catalogue.products.internalCode")}>{p.internalCode ?? "—"}</Detail>
-              <Detail label={t("catalogue.products.countryOfOrigin")}>{p.countryOfOrigin ?? "—"}</Detail>
             </Section>
 
             <Section title={t("catalogue.products.sections.classification")}>
               <Detail label={t("catalogue.products.category")}>{p.category ? localName(p.category, i18n.language) : "—"}</Detail>
+              <Detail label={t("catalogue.products.subcategory")}>{p.subcategory ? localName(p.subcategory, i18n.language) : "—"}</Detail>
               <Detail label={t("catalogue.products.brand")}>{p.brand ? localName(p.brand, i18n.language) : "—"}</Detail>
               <Detail label={t("catalogue.products.manufacturer")}>{p.manufacturer ? localName(p.manufacturer, i18n.language) : "—"}</Detail>
               <Detail label={t("catalogue.products.form")}>{p.form ?? "—"}</Detail>
@@ -201,7 +196,7 @@ export function ProductDetailPage() {
               <Detail label={t("catalogue.products.salePrice")}>
                 <span className="tabular font-semibold">{formatMoney(p.salePrice, currency)}</span>
               </Detail>
-              <Detail label={t("catalogue.products.discount")}>{formatPercent(p.discountPercent)}</Detail>
+              <Detail label={t("catalogue.products.maxDiscount")}>{formatPercent(p.maxDiscountPercent)}</Detail>
               <Detail label={t("catalogue.products.taxRate")}>{p.taxRate ? `${p.taxRate.name} (${formatPercent(p.taxRate.ratePercent)})` : t("catalogue.products.defaultTaxRate")}</Detail>
             </Section>
 
@@ -211,13 +206,11 @@ export function ProductDetailPage() {
               <Detail label={t("catalogue.products.reorderPoint")}>{formatQuantity(p.reorderPoint)}</Detail>
             </Section>
 
-            <Section title={t("catalogue.products.sections.regulatory")}>
+            <Section title={t("catalogue.products.sections.storage")}>
               <Detail label={t("catalogue.products.registrationNumber")}>{p.registrationNumber ?? "—"}</Detail>
-              <Detail label={t("catalogue.products.regulatoryStatus")}>
-                <StatusBadge status={p.regulatoryStatus} />
-              </Detail>
               <Detail label={t("catalogue.products.storageCondition")}>{t(`catalogue.storageConditions.${p.storageCondition}`)}</Detail>
               <Detail label={t("catalogue.products.storageTemp")}>{p.storageTempMin != null || p.storageTempMax != null ? `${p.storageTempMin ?? "…"} → ${p.storageTempMax ?? "…"} °C` : "—"}</Detail>
+              {p.storageNotes ? <Detail label={t("catalogue.products.storageNotes")}>{p.storageNotes}</Detail> : null}
             </Section>
 
             {p.description ? (
@@ -375,61 +368,6 @@ export function ProductDetailPage() {
  * Le QR d'enregistrement (§43) : servi en SVG par l'API, il encode l'adresse
  * publique de vérification du produit. Copier, ouvrir, télécharger.
  */
-function RegistrationQr({ productId, verificationUrl }: { productId: string; verificationUrl: string }) {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const qr = useQuery({
-    queryKey: ["codes", "product", productId, "registration-qr"],
-    queryFn: async () => {
-      const token = getAccessToken();
-      const response = await fetch(`/api/v1/codes/produits/${productId}/enregistrement-qr.svg`, { credentials: "include", headers: token ? { authorization: `Bearer ${token}` } : {} });
-      if (!response.ok) throw new Error("qr");
-      return response.text();
-    },
-    retry: false,
-    staleTime: Infinity,
-  });
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(verificationUrl);
-      toast.success(t("catalogue.registrationQr.copied"));
-    } catch {
-      window.prompt(t("catalogue.registrationQr.link"), verificationUrl);
-    }
-  };
-  const download = () => {
-    if (!qr.data) return;
-    const url = URL.createObjectURL(new Blob([qr.data], { type: "image/svg+xml" }));
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `qr-enregistrement-${productId}.svg`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-  return (
-    <section className="border-brand-100 bg-brand-50/50 flex flex-wrap items-center gap-5 rounded-xl border p-4">
-      <span className="grid size-28 shrink-0 place-items-center rounded-lg border border-ink-200 bg-white p-1.5 [&>svg]:size-full" aria-label={t("catalogue.registrationQr.alt")}>
-        {qr.data ? <span className="block size-full [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: qr.data }} /> : <span className="text-ink-400 text-[10px]">{qr.isLoading ? "…" : t("catalogue.registrationQr.unavailable")}</span>}
-      </span>
-      <div className="min-w-0 flex-1">
-        <h3 className="text-ink-900 flex items-center gap-2 text-sm font-bold">
-          <QrCode className="text-brand-600 size-4" aria-hidden />
-          {t("catalogue.registrationQr.title")}
-        </h3>
-        <p className="text-ink-600 mt-1 text-sm">{t("catalogue.registrationQr.hint")}</p>
-        <p className="text-ink-500 mt-2 truncate font-mono text-xs" dir="ltr" title={verificationUrl}>{verificationUrl}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button size="sm" variant="secondary" icon={<Copy className="size-4" aria-hidden />} onClick={copy}>{t("catalogue.registrationQr.copy")}</Button>
-          <Button size="sm" variant="secondary" icon={<ExternalLink className="size-4" aria-hidden />} onClick={() => window.open(verificationUrl, "_blank", "noopener")}>{t("catalogue.registrationQr.open")}</Button>
-          <Button size="sm" variant="secondary" icon={<Download className="size-4" aria-hidden />} onClick={download} disabled={!qr.data}>{t("catalogue.registrationQr.download")}</Button>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 function Section({ title, columns = 3, children }: { title: string; columns?: 1 | 3; children: React.ReactNode }) {
   return (
     <section>

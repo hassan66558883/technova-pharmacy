@@ -16,11 +16,11 @@ import { useListQuery } from "@/hooks/useListQuery";
 import { apiDownload, apiList } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
 import { formatMoney } from "@/utils/format";
-import { useSalesReps, type CustomerRow } from "./types";
+import type { CustomerRow } from "./types";
 
 export function CustomersListPage() {
   const { t } = useTranslation();
-  const { can } = useAuth();
+  const { can, user, hasFeature } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const list = useListQuery();
@@ -31,7 +31,6 @@ export function CustomersListPage() {
     queryKey: ["customers", list.page, list.pageSize, list.q, list.filters],
     queryFn: () => apiList<CustomerRow>("/clients", { query: { page: list.page, pageSize: list.pageSize, q: list.q, ...list.filters } }),
   });
-  const salesReps = useSalesReps();
   const rows = customers.data?.data ?? [];
 
   const exportList = async (format: "csv" | "xlsx" | "pdf") => {
@@ -112,14 +111,10 @@ export function CustomersListPage() {
           }}
           wrapperClassName="w-44"
         />
-        {salesReps.data ? (
-          <Select label={t("customers.salesRep")} value={list.filters.salesRepId ?? ""} onChange={(e) => list.setFilter("salesRepId", e.target.value)} wrapperClassName="w-56">
+        {hasFeature("CUSTOMER_CREDIT") ? (
+          <Select label={t("customers.credit")} value={list.filters.withBalance ?? ""} onChange={(e) => list.setFilter("withBalance", e.target.value)} wrapperClassName="w-48">
             <option value="">{t("common.all")}</option>
-            {salesReps.data.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.fullName}
-              </option>
-            ))}
+            <option value="true">{t("customers.withBalance")}</option>
           </Select>
         ) : null}
       </Toolbar>
@@ -131,7 +126,7 @@ export function CustomersListPage() {
           <EmptyState title={t("customers.empty")} description={t("customers.emptyHint")} />
         </div>
       ) : (
-        <TableShell minWidth="72rem">
+        <TableShell minWidth="64rem">
           <thead>
             <tr>
               <Th>{t("common.code")}</Th>
@@ -142,7 +137,6 @@ export function CustomersListPage() {
               <Th>{t("common.phone")}</Th>
               <Th align="end">{t("customers.creditLimit")}</Th>
               <Th>{t("customers.terms")}</Th>
-              <Th>{t("customers.salesRep")}</Th>
               <Th>{t("common.status")}</Th>
             </tr>
           </thead>
@@ -152,20 +146,19 @@ export function CustomersListPage() {
                 <Td className="font-mono text-xs">{row.code}</Td>
                 <Td>
                   <p className="text-ink-900 font-semibold">{row.name}</p>
-                  {row.legalName ? <p className="text-ink-500 text-xs">{row.legalName}</p> : null}
+                  {row.insuranceNumber ? <p className="text-ink-500 text-xs">{t("customers.insuranceShort", { number: row.insuranceNumber })}</p> : null}
                 </Td>
                 <Td>{t(`customers.types.${row.customerType}`, { defaultValue: row.customerType })}</Td>
                 <Td>{row.city ?? "—"}</Td>
                 <Td>{row.contactName ?? "—"}</Td>
                 <Td className="tabular">{row.phone ?? "—"}</Td>
                 <Td align="end" className="tabular">
-                  {formatMoney(row.creditLimit, row.currency)}
+                  {row.allowCredit ? formatMoney(row.creditLimit, user?.tenantCurrency) : "—"}
                 </Td>
                 <Td className="text-xs">
                   {row.allowCredit ? t("customers.termsDays", { count: row.paymentTermDays }) : t("customers.cashOnly")}
                   {Number(row.discountPercent) > 0 ? ` · ${t("customers.discountShort", { value: row.discountPercent })}` : ""}
                 </Td>
-                <Td>{row.salesRep?.fullName ?? "—"}</Td>
                 <Td>
                   <StatusBadge status={row.status} />
                 </Td>

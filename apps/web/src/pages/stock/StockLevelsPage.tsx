@@ -25,7 +25,7 @@ export function StockLevelsPage() {
   const { can, user } = useAuth();
   const list = useListQuery();
   const filter = (list.filters.filter as LevelFilter | undefined) ?? "all";
-  const currency = user?.companyCurrency ?? "XAF";
+  const currency = user?.tenantCurrency ?? "XAF";
 
   const levels = useQuery({
     queryKey: ["stock", "levels", list.page, list.pageSize, list.q, list.filters],

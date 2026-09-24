@@ -78,7 +78,7 @@ export function ProductLabelPage() {
   const { id = "" } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const currency = user?.companyCurrency ?? "XAF";
+  const currency = user?.tenantCurrency ?? "XAF";
   const [copies, setCopies] = useState(1);
 
   const product = useQuery({ queryKey: ["products", id], queryFn: () => api<ProductRow>(`/produits/${id}`) });
@@ -87,7 +87,7 @@ export function ProductLabelPage() {
   if (product.isError || !product.data) return <ErrorNotice message={apiErrorMessage(product.error, t)} />;
 
   const p = product.data;
-  const barcodeValue = p.barcode ?? p.sku ?? p.code;
+  const barcodeValue = p.barcode ?? p.internalCode ?? p.code;
 
   return (
     <div className="flex flex-col gap-4">

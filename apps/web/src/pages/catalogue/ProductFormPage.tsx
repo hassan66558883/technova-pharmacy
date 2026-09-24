@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { moneySchema, percentSchema, PRODUCT_REGULATORY_STATUSES, PRODUCT_TYPES, quantitySchema, STORAGE_CONDITIONS, temperatureSchema } from "@technova/shared";
+import { moneySchema, percentSchema, PRODUCT_TYPES, quantitySchema, STORAGE_CONDITIONS, temperatureSchema } from "@technova/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -19,9 +19,10 @@ import { apiErrorMessage } from "@/services/errors";
 import { FormAlert, localName, nullable, useCatalogueReferences, type ProductRow } from "./shared";
 
 /**
- * Le formulaire produit. Les nombres restent des chaînes de bout en bout ;
- * les champs vides deviennent `null` (facultatif) ou la valeur par défaut
- * (montants, seuils) au moment de l'envoi.
+ * Le formulaire produit d'une officine : DCI et principe actif, ordonnance
+ * obligatoire, catégorie et sous-catégorie, remise maximale au comptoir,
+ * conservation. Les nombres restent des chaînes de bout en bout ; les champs
+ * vides deviennent `null` (facultatif) ou la valeur par défaut à l'envoi.
  */
 
 const optional = z.string().trim().max(4000);
@@ -29,156 +30,78 @@ const money = moneySchema.or(z.literal(""));
 const quantity = quantitySchema.or(z.literal(""));
 const temperature = temperatureSchema.or(z.literal(""));
 
-const formSchema = z.object({
-  name: z.string().trim().min(2).max(200),
-  nameAr: optional,
-  genericName: optional,
-  sku: optional,
-  internalCode: optional,
-  barcode: optional,
-  alternateBarcodes: optional,
-  brandId: optional,
-  categoryId: optional,
-  manufacturerId: optional,
-  unitId: optional,
-  taxRateId: optional,
-  countryOfOrigin: optional,
-  productType: z.enum(PRODUCT_TYPES),
-  form: optional,
-  dosage: optional,
-  packaging: optional,
-  packSize: quantity,
-  purchasePrice: money,
-  salePrice: money,
-  discountPercent: percentSchema.or(z.literal("")),
-  minStock: quantity,
-  maxStock: quantity,
-  reorderPoint: quantity,
-  registrationNumber: optional,
-  regulatoryStatus: z.enum(PRODUCT_REGULATORY_STATUSES),
-  storageCondition: z.enum(STORAGE_CONDITIONS),
-  storageTempMin: temperature,
-  storageTempMax: temperature,
-  requiresBatch: z.boolean(),
-  requiresSerial: z.boolean(),
-  isControlled: z.boolean(),
-  description: optional,
-});
+const formSchema = z
+  .object({
+    name: z.string().trim().min(2).max(200),
+    genericName: optional,
+    activeIngredient: optional,
+    internalCode: optional,
+    barcode: optional,
+    alternateBarcodes: optional,
+    brandId: optional,
+    categoryId: optional,
+    subcategoryId: optional,
+    manufacturerId: optional,
+    unitId: optional,
+    taxRateId: optional,
+    productType: z.enum(PRODUCT_TYPES),
+    requiresPrescription: z.boolean(),
+    form: optional,
+    dosage: optional,
+    packaging: optional,
+    packSize: quantity,
+    purchasePrice: money,
+    salePrice: money,
+    maxDiscountPercent: percentSchema.or(z.literal("")),
+    minStock: quantity,
+    maxStock: quantity,
+    reorderPoint: quantity,
+    registrationNumber: optional,
+    storageCondition: z.enum(STORAGE_CONDITIONS),
+    storageTempMin: temperature,
+    storageTempMax: temperature,
+    storageNotes: optional,
+    requiresBatch: z.boolean(),
+    isControlled: z.boolean(),
+    description: optional,
+  })
+  .refine((v) => v.productType !== "RX_MEDICINE" || v.requiresPrescription, { message: "rx", path: ["requiresPrescription"] });
 type FormValues = z.infer<typeof formSchema>;
 
 const EMPTY: FormValues = {
-  name: "",
-  nameAr: "",
-  genericName: "",
-  sku: "",
-  internalCode: "",
-  barcode: "",
-  alternateBarcodes: "",
-  brandId: "",
-  categoryId: "",
-  manufacturerId: "",
-  unitId: "",
-  taxRateId: "",
-  countryOfOrigin: "",
-  productType: "MEDICINE",
-  form: "",
-  dosage: "",
-  packaging: "",
-  packSize: "1",
-  purchasePrice: "0",
-  salePrice: "0",
-  discountPercent: "0",
-  minStock: "0",
-  maxStock: "0",
-  reorderPoint: "0",
-  registrationNumber: "",
-  regulatoryStatus: "NOT_REQUIRED",
-  storageCondition: "AMBIENT",
-  storageTempMin: "",
-  storageTempMax: "",
-  requiresBatch: true,
-  requiresSerial: false,
-  isControlled: false,
-  description: "",
+  name: "", genericName: "", activeIngredient: "", internalCode: "", barcode: "", alternateBarcodes: "",
+  brandId: "", categoryId: "", subcategoryId: "", manufacturerId: "", unitId: "", taxRateId: "",
+  productType: "OTC_MEDICINE", requiresPrescription: false, form: "", dosage: "", packaging: "", packSize: "1",
+  purchasePrice: "0", salePrice: "0", maxDiscountPercent: "0", minStock: "0", maxStock: "0", reorderPoint: "0",
+  registrationNumber: "", storageCondition: "AMBIENT", storageTempMin: "", storageTempMax: "", storageNotes: "",
+  requiresBatch: true, isControlled: false, description: "",
 };
 
 function fromProduct(p: ProductRow): FormValues {
   return {
-    name: p.name,
-    nameAr: p.nameAr ?? "",
-    genericName: p.genericName ?? "",
-    sku: p.sku ?? "",
-    internalCode: p.internalCode ?? "",
-    barcode: p.barcode ?? "",
-    alternateBarcodes: p.alternateBarcodes.join(", "),
-    brandId: p.brandId ?? "",
-    categoryId: p.categoryId ?? "",
-    manufacturerId: p.manufacturerId ?? "",
-    unitId: p.unitId ?? "",
-    taxRateId: p.taxRateId ?? "",
-    countryOfOrigin: p.countryOfOrigin ?? "",
-    productType: p.productType as FormValues["productType"],
-    form: p.form ?? "",
-    dosage: p.dosage ?? "",
-    packaging: p.packaging ?? "",
-    packSize: p.packSize,
-    purchasePrice: p.purchasePrice,
-    salePrice: p.salePrice,
-    discountPercent: p.discountPercent,
-    minStock: p.minStock,
-    maxStock: p.maxStock,
-    reorderPoint: p.reorderPoint,
-    registrationNumber: p.registrationNumber ?? "",
-    regulatoryStatus: p.regulatoryStatus as FormValues["regulatoryStatus"],
-    storageCondition: p.storageCondition as FormValues["storageCondition"],
-    storageTempMin: p.storageTempMin ?? "",
-    storageTempMax: p.storageTempMax ?? "",
-    requiresBatch: p.requiresBatch,
-    requiresSerial: p.requiresSerial,
-    isControlled: p.isControlled,
-    description: p.description ?? "",
+    name: p.name, genericName: p.genericName ?? "", activeIngredient: p.activeIngredient ?? "", internalCode: p.internalCode ?? "", barcode: p.barcode ?? "",
+    alternateBarcodes: p.alternateBarcodes.join(", "), brandId: p.brandId ?? "", categoryId: p.categoryId ?? "", subcategoryId: p.subcategoryId ?? "",
+    manufacturerId: p.manufacturerId ?? "", unitId: p.unitId ?? "", taxRateId: p.taxRateId ?? "", productType: p.productType as FormValues["productType"],
+    requiresPrescription: p.requiresPrescription, form: p.form ?? "", dosage: p.dosage ?? "", packaging: p.packaging ?? "", packSize: p.packSize,
+    purchasePrice: p.purchasePrice, salePrice: p.salePrice, maxDiscountPercent: p.maxDiscountPercent, minStock: p.minStock, maxStock: p.maxStock,
+    reorderPoint: p.reorderPoint, registrationNumber: p.registrationNumber ?? "", storageCondition: p.storageCondition as FormValues["storageCondition"],
+    storageTempMin: p.storageTempMin ?? "", storageTempMax: p.storageTempMax ?? "", storageNotes: p.storageNotes ?? "", requiresBatch: p.requiresBatch,
+    isControlled: p.isControlled, description: p.description ?? "",
   };
 }
 
 function toBody(v: FormValues) {
   const orZero = (s: string) => (s.trim() === "" ? "0" : s.trim());
   return {
-    name: v.name.trim(),
-    nameAr: nullable(v.nameAr),
-    genericName: nullable(v.genericName),
-    sku: nullable(v.sku),
-    internalCode: nullable(v.internalCode),
-    barcode: nullable(v.barcode),
-    alternateBarcodes: v.alternateBarcodes
-      .split(/[\s,;]+/)
-      .map((s) => s.trim())
-      .filter(Boolean),
-    brandId: nullable(v.brandId),
-    categoryId: nullable(v.categoryId),
-    manufacturerId: nullable(v.manufacturerId),
-    unitId: nullable(v.unitId),
-    taxRateId: nullable(v.taxRateId),
-    countryOfOrigin: nullable(v.countryOfOrigin),
-    productType: v.productType,
-    form: nullable(v.form),
-    dosage: nullable(v.dosage),
-    packaging: nullable(v.packaging),
-    packSize: v.packSize.trim() === "" ? "1" : v.packSize.trim(),
-    purchasePrice: orZero(v.purchasePrice),
-    salePrice: orZero(v.salePrice),
-    discountPercent: orZero(v.discountPercent),
-    minStock: orZero(v.minStock),
-    maxStock: orZero(v.maxStock),
-    reorderPoint: orZero(v.reorderPoint),
-    registrationNumber: nullable(v.registrationNumber),
-    regulatoryStatus: v.regulatoryStatus,
-    storageCondition: v.storageCondition,
-    storageTempMin: nullable(v.storageTempMin),
-    storageTempMax: nullable(v.storageTempMax),
-    requiresBatch: v.requiresBatch,
-    requiresSerial: v.requiresSerial,
-    isControlled: v.isControlled,
-    description: nullable(v.description),
+    name: v.name.trim(), genericName: nullable(v.genericName), activeIngredient: nullable(v.activeIngredient), internalCode: nullable(v.internalCode),
+    barcode: nullable(v.barcode), alternateBarcodes: v.alternateBarcodes.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean),
+    brandId: nullable(v.brandId), categoryId: nullable(v.categoryId), subcategoryId: nullable(v.subcategoryId), manufacturerId: nullable(v.manufacturerId),
+    unitId: nullable(v.unitId), taxRateId: nullable(v.taxRateId), productType: v.productType, requiresPrescription: v.requiresPrescription,
+    form: nullable(v.form), dosage: nullable(v.dosage), packaging: nullable(v.packaging), packSize: v.packSize.trim() === "" ? "1" : v.packSize.trim(),
+    purchasePrice: orZero(v.purchasePrice), salePrice: orZero(v.salePrice), maxDiscountPercent: orZero(v.maxDiscountPercent),
+    minStock: orZero(v.minStock), maxStock: orZero(v.maxStock), reorderPoint: orZero(v.reorderPoint), registrationNumber: nullable(v.registrationNumber),
+    storageCondition: v.storageCondition, storageTempMin: nullable(v.storageTempMin), storageTempMax: nullable(v.storageTempMax), storageNotes: nullable(v.storageNotes),
+    requiresBatch: v.requiresBatch, isControlled: v.isControlled, description: nullable(v.description),
   };
 }
 
@@ -193,7 +116,7 @@ export function ProductFormPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const isEdit = Boolean(id);
-  const currency = user?.companyCurrency ?? "XAF";
+  const currency = user?.tenantCurrency ?? "XAF";
 
   const product = useQuery({ queryKey: ["products", id], queryFn: () => api<ProductRow>(`/produits/${id}`), enabled: isEdit });
 
@@ -202,6 +125,15 @@ export function ProductFormPage() {
     if (product.data) form.reset(fromProduct(product.data));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product.data]);
+
+  // Un médicament sur ordonnance exige l'ordonnance : la case suit le type.
+  const productType = form.watch("productType");
+  const categoryId = form.watch("categoryId");
+  useEffect(() => {
+    if (productType === "RX_MEDICINE") form.setValue("requiresPrescription", true);
+  }, [productType, form]);
+  const topCategories = refs.categories.filter((c) => !c.parentId);
+  const subcategories = refs.categories.filter((c) => c.parentId && c.parentId === categoryId);
 
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
@@ -272,13 +204,11 @@ export function ProductFormPage() {
 
         <FormSection title={t("catalogue.products.sections.identification")} columns={3}>
           <Input label={t("catalogue.products.name")} required error={errors.name ? t("common.required") : undefined} wrapperClassName="sm:col-span-2" {...form.register("name")} />
-          <Input label={t("catalogue.products.nameAr")} dir="rtl" {...form.register("nameAr")} />
-          <Input label={t("catalogue.products.genericName")} hint={t("catalogue.products.genericNameHint")} {...form.register("genericName")} />
-          <Input label={t("catalogue.products.barcode")} inputMode="numeric" error={errors.barcode?.message} {...form.register("barcode")} />
-          <Input label={t("catalogue.products.alternateBarcodes")} hint={t("catalogue.products.alternateBarcodesHint")} {...form.register("alternateBarcodes")} />
-          <Input label={t("catalogue.products.sku")} {...form.register("sku")} />
           <Input label={t("catalogue.products.internalCode")} {...form.register("internalCode")} />
-          <Input label={t("catalogue.products.countryOfOrigin")} {...form.register("countryOfOrigin")} />
+          <Input label={t("catalogue.products.genericName")} hint={t("catalogue.products.genericNameHint")} {...form.register("genericName")} />
+          <Input label={t("catalogue.products.activeIngredient")} {...form.register("activeIngredient")} />
+          <Input label={t("catalogue.products.barcode")} inputMode="numeric" error={errors.barcode?.message} {...form.register("barcode")} />
+          <Input label={t("catalogue.products.alternateBarcodes")} hint={t("catalogue.products.alternateBarcodesHint")} wrapperClassName="sm:col-span-3" {...form.register("alternateBarcodes")} />
         </FormSection>
 
         <FormSection title={t("catalogue.products.sections.classification")} columns={3}>
@@ -289,11 +219,18 @@ export function ProductFormPage() {
               </option>
             ))}
           </Select>
-          <Select label={t("catalogue.products.category")} {...form.register("categoryId")}>
+          <Select label={t("catalogue.products.category")} {...form.register("categoryId", { onChange: () => form.setValue("subcategoryId", "") })}>
             <option value="">—</option>
-            {refs.categories.map((c) => (
+            {topCategories.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.parent ? `${c.parent.name} › ` : ""}
+                {localName(c, i18n.language)}
+              </option>
+            ))}
+          </Select>
+          <Select label={t("catalogue.products.subcategory")} disabled={subcategories.length === 0} {...form.register("subcategoryId")}>
+            <option value="">—</option>
+            {subcategories.map((c) => (
+              <option key={c.id} value={c.id}>
                 {localName(c, i18n.language)}
               </option>
             ))}
@@ -327,12 +264,19 @@ export function ProductFormPage() {
           </Select>
           <Input label={t("catalogue.products.packaging")} placeholder={t("catalogue.products.packagingPlaceholder")} {...form.register("packaging")} />
           <Input label={t("catalogue.products.packSize")} inputMode="decimal" hint={t("catalogue.products.packSizeHint")} error={numberError("packSize")} {...form.register("packSize")} />
+          <Checkbox
+            label={t("catalogue.products.requiresPrescription")}
+            description={productType === "RX_MEDICINE" ? t("catalogue.products.rxAlwaysPrescription") : t("catalogue.products.requiresPrescriptionHint")}
+            disabled={productType === "RX_MEDICINE"}
+            {...form.register("requiresPrescription")}
+          />
+          <Checkbox label={t("catalogue.products.isControlled")} description={t("catalogue.products.isControlledHint")} {...form.register("isControlled")} />
         </FormSection>
 
         <FormSection title={t("catalogue.products.sections.pricing")} columns={3} description={t("catalogue.products.priceHint", { currency })}>
           <Input label={t("catalogue.products.purchasePrice")} inputMode="decimal" error={numberError("purchasePrice")} {...form.register("purchasePrice")} />
           <Input label={t("catalogue.products.salePrice")} inputMode="decimal" error={numberError("salePrice")} {...form.register("salePrice")} />
-          <Input label={t("catalogue.products.discount")} inputMode="decimal" error={numberError("discountPercent")} {...form.register("discountPercent")} />
+          <Input label={t("catalogue.products.maxDiscount")} hint={t("catalogue.products.maxDiscountHint")} inputMode="decimal" error={numberError("maxDiscountPercent")} {...form.register("maxDiscountPercent")} />
           <Select label={t("catalogue.products.taxRate")} {...form.register("taxRateId")}>
             <option value="">{t("catalogue.products.defaultTaxRate")}</option>
             {refs.taxRates.map((r) => (
@@ -348,19 +292,10 @@ export function ProductFormPage() {
           <Input label={t("catalogue.products.maxStock")} inputMode="decimal" error={numberError("maxStock")} {...form.register("maxStock")} />
           <Input label={t("catalogue.products.reorderPoint")} inputMode="decimal" hint={t("catalogue.products.reorderPointHint")} error={numberError("reorderPoint")} {...form.register("reorderPoint")} />
           <Checkbox label={t("catalogue.products.requiresBatch")} description={t("catalogue.products.requiresBatchHint")} {...form.register("requiresBatch")} />
-          <Checkbox label={t("catalogue.products.requiresSerial")} description={t("catalogue.products.requiresSerialHint")} {...form.register("requiresSerial")} />
-          <Checkbox label={t("catalogue.products.isControlled")} description={t("catalogue.products.isControlledHint")} {...form.register("isControlled")} />
         </FormSection>
 
-        <FormSection title={t("catalogue.products.sections.regulatory")} columns={3}>
+        <FormSection title={t("catalogue.products.sections.storage")} columns={3}>
           <Input label={t("catalogue.products.registrationNumber")} {...form.register("registrationNumber")} />
-          <Select label={t("catalogue.products.regulatoryStatus")} {...form.register("regulatoryStatus")}>
-            {PRODUCT_REGULATORY_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {t(`status.${s}`)}
-              </option>
-            ))}
-          </Select>
           <Select label={t("catalogue.products.storageCondition")} {...form.register("storageCondition")}>
             {STORAGE_CONDITIONS.map((s) => (
               <option key={s} value={s}>
@@ -370,6 +305,7 @@ export function ProductFormPage() {
           </Select>
           <Input label={t("catalogue.products.storageTempMin")} inputMode="decimal" error={numberError("storageTempMin")} {...form.register("storageTempMin")} />
           <Input label={t("catalogue.products.storageTempMax")} inputMode="decimal" error={numberError("storageTempMax")} {...form.register("storageTempMax")} />
+          <Input label={t("catalogue.products.storageNotes")} placeholder={t("catalogue.products.storageNotesPlaceholder")} wrapperClassName="sm:col-span-3" {...form.register("storageNotes")} />
         </FormSection>
 
         <FormSection title={t("catalogue.products.sections.description")} columns={1}>

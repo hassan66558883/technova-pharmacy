@@ -86,7 +86,6 @@ function MethodForm({ method, onClose }: { method?: PaymentMethodRow; onClose: (
   const banks = useBankAccounts();
   const [code, setCode] = useState(method?.code ?? "");
   const [name, setName] = useState(method?.name ?? "");
-  const [nameAr, setNameAr] = useState(method?.nameAr ?? "");
   const [kind, setKind] = useState(method?.kind ?? "CASH");
   const [providerName, setProviderName] = useState(method?.providerName ?? "");
   const [providerConfig, setProviderConfig] = useState(method?.providerConfig ? JSON.stringify(method.providerConfig, null, 2) : "");
@@ -112,7 +111,6 @@ function MethodForm({ method, onClose }: { method?: PaymentMethodRow; onClose: (
       const body = {
         code: code.trim(),
         name: name.trim(),
-        nameAr: nameAr.trim() || null,
         kind,
         providerName: providerName.trim() || null,
         providerConfig: parsedConfig() ?? null,
@@ -156,7 +154,6 @@ function MethodForm({ method, onClose }: { method?: PaymentMethodRow; onClose: (
           ))}
         </Select>
         <Input label={t("common.name")} value={name} onChange={(e) => setName(e.target.value)} required />
-        <Input label={t("finance.methods.nameAr")} value={nameAr} onChange={(e) => setNameAr(e.target.value)} dir="rtl" />
         <Input label={t("finance.methods.provider")} value={providerName} onChange={(e) => setProviderName(e.target.value)} hint={t("finance.methods.providerHint")} />
         <Input type="number" inputMode="decimal" min="0" max="100" step="0.01" label={t("finance.methods.feePercent")} value={feePercent} onChange={(e) => setFeePercent(e.target.value)} />
         <Select label={t("finance.common.account")} value={account} onChange={(e) => setAccount(e.target.value)} wrapperClassName="sm:col-span-2">

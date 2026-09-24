@@ -15,7 +15,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { useListQuery } from "@/hooks/useListQuery";
 import { SupplierPicker } from "@/pages/procurement/shared";
-import { ReasonDialog, SearchBox, useDetailParam } from "@/pages/sales/shared";
+import { ReasonDialog, SearchBox, useDetailParam } from "@/components/common/ListHelpers";
 import { api, apiList, apiUpload } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
 import { formatDate, formatMoney } from "@/utils/format";

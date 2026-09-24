@@ -10,45 +10,43 @@ export interface NamedRef {
   id: string;
   code: string;
   name: string;
-  nameAr: string | null;
 }
 
 export interface ProductRow {
   id: string;
   code: string;
-  sku: string | null;
   internalCode: string | null;
   barcode: string | null;
   alternateBarcodes: string[];
   name: string;
-  nameAr: string | null;
+  /** Dénomination commune internationale. */
   genericName: string | null;
+  activeIngredient: string | null;
   brandId: string | null;
   categoryId: string | null;
+  subcategoryId: string | null;
   manufacturerId: string | null;
   unitId: string | null;
   taxRateId: string | null;
-  countryOfOrigin: string | null;
   productType: string;
   form: string | null;
   dosage: string | null;
   packaging: string | null;
   packSize: string;
+  requiresPrescription: boolean;
+  isControlled: boolean;
+  registrationNumber: string | null;
   purchasePrice: string;
   salePrice: string;
-  discountPercent: string;
+  maxDiscountPercent: string;
   minStock: string;
   maxStock: string;
   reorderPoint: string;
-  registrationNumber: string | null;
-  verificationUrl: string;
-  regulatoryStatus: string;
   storageCondition: string;
   storageTempMin: string | null;
   storageTempMax: string | null;
+  storageNotes: string | null;
   requiresBatch: boolean;
-  requiresSerial: boolean;
-  isControlled: boolean;
   description: string | null;
   imageUrl: string | null;
   status: string;
@@ -56,6 +54,7 @@ export interface ProductRow {
   updatedAt: string;
   brand: NamedRef | null;
   category: NamedRef | null;
+  subcategory: NamedRef | null;
   manufacturer: NamedRef | null;
   unit: (NamedRef & { symbol: string | null }) | null;
   taxRate: { id: string; code: string; name: string; ratePercent: string } | null;
@@ -106,9 +105,8 @@ export interface TaxRateRow {
 }
 
 /** Le libellé dans la langue active, avec repli sur le français. */
-export function localName(row: { name: string; nameAr: string | null } | null | undefined, language: string): string {
-  if (!row) return "—";
-  return language === "ar" && row.nameAr ? row.nameAr : row.name;
+export function localName(row: { name: string } | null | undefined, _language?: string): string {
+  return row?.name ?? "—";
 }
 
 /** Les référentiels dont les formulaires ont besoin, chargés une fois et gardés en cache. */

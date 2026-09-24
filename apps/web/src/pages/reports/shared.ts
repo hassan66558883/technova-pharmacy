@@ -47,7 +47,8 @@ export interface ReportFilters {
   supplierId?: string;
   productId?: string;
   categoryId?: string;
-  salesRepId?: string;
+  branchId?: string;
+  cashierId?: string;
   groupBy?: string;
   days?: string;
 }

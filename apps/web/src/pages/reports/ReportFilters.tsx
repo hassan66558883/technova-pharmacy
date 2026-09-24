@@ -11,7 +11,7 @@ import { api, apiList } from "@/services/api";
 import { periodShortcut, type ReportDefinition, type ReportFilterKey, type ReportFilters } from "./shared";
 
 /**
- * La barre de filtres commune (§33).
+ * La barre de filtres commune.
  *
  * Elle n'affiche que les filtres que le rapport choisi accepte — le catalogue
  * le dit — et ne propose un sélecteur de tiers que si l'utilisateur a le droit
@@ -63,11 +63,11 @@ export interface ReportFiltersProps {
 
 export function ReportFilters({ definition, filters, onChange, onReset, customer, onCustomerChange, product, onProductChange }: ReportFiltersProps) {
   const { t } = useTranslation();
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const accepts = (key: ReportFilterKey) => definition?.filters.includes(key) ?? false;
 
   const categories = useReference("/categories", "categories", accepts("categoryId") && can("categories.view"));
-  const reps = useReference("/commerciaux", "reps", accepts("salesRepId") && can("sales_reps.manage"));
+  const cashiers = useReference("/users", "cashiers", accepts("cashierId") && can("users.view"));
   const suppliers = useSuppliers(accepts("supplierId") && can("suppliers.view"));
 
   const shortcut = (kind: "today" | "week" | "month" | "year") => onChange(periodShortcut(kind));
@@ -97,6 +97,17 @@ export function ReportFilters({ definition, filters, onChange, onReset, customer
           </Select>
         ) : null}
 
+        {accepts("branchId") && (user?.branches.length ?? 0) > 1 ? (
+          <Select label={t("reports.filters.branch")} value={filters.branchId ?? ""} onChange={(event) => onChange({ branchId: event.target.value })} wrapperClassName="w-56">
+            {user?.allBranches ? <option value="">{t("reports.filters.allBranches")}</option> : <option value="">{t("reports.filters.myBranches")}</option>}
+            {(user?.branches ?? []).map((branch) => (
+              <option key={branch.id} value={branch.id}>
+                {branch.name}
+              </option>
+            ))}
+          </Select>
+        ) : null}
+
         {accepts("warehouseId") ? (
           <WarehousePicker label={t("reports.filters.warehouse")} value={filters.warehouseId ?? ""} onChange={(id) => onChange({ warehouseId: id })} allowAll wrapperClassName="w-60" />
         ) : null}
@@ -123,10 +134,10 @@ export function ReportFilters({ definition, filters, onChange, onReset, customer
           </Select>
         ) : null}
 
-        {accepts("salesRepId") && can("sales_reps.manage") ? (
-          <Select label={t("reports.filters.salesRep")} value={filters.salesRepId ?? ""} onChange={(event) => onChange({ salesRepId: event.target.value })} wrapperClassName="w-56">
+        {accepts("cashierId") && can("users.view") ? (
+          <Select label={t("reports.filters.cashier")} value={filters.cashierId ?? ""} onChange={(event) => onChange({ cashierId: event.target.value })} wrapperClassName="w-56">
             <option value="">{t("reports.filters.all")}</option>
-            {(reps.data ?? []).map((row) => (
+            {(cashiers.data ?? []).map((row) => (
               <option key={row.id} value={row.id}>
                 {row.label}
               </option>

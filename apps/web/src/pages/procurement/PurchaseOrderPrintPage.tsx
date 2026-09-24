@@ -8,7 +8,6 @@ import { ErrorNotice, PageLoader } from "@/components/ui/Spinner";
 import { api } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
 import { formatDate, formatDateTime, formatMoney, formatPercent, formatQuantity } from "@/utils/format";
-import { formatRate } from "./shared";
 import type { PurchaseOrderDocument } from "./types";
 
 /**
@@ -23,7 +22,6 @@ export function PurchaseOrderPrintPage() {
   if (doc.isLoading) return <PageLoader />;
   if (doc.error || !doc.data) return <ErrorNotice message={apiErrorMessage(doc.error, t)} />;
   const { order, company, footer, printedAt, printedBy } = doc.data;
-  const isBase = order.currency === order.baseCurrency;
 
   return (
     <>
@@ -33,7 +31,7 @@ export function PurchaseOrderPrintPage() {
           trail={order.number}
           actions={
             <>
-              <Link to={`/approvisionnement/commandes?id=${order.id}`}><Button variant="secondary" icon={<ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />}>{t("common.back")}</Button></Link>
+              <Link to={`/achats/commandes?id=${order.id}`}><Button variant="secondary" icon={<ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />}>{t("common.back")}</Button></Link>
               <Button icon={<Printer className="size-4" aria-hidden />} onClick={() => window.print()}>{t("procurement.orders.print")}</Button>
             </>
           }
@@ -73,7 +71,6 @@ export function PurchaseOrderPrintPage() {
             <p className="font-semibold">{order.warehouse.name}</p>
             <p className="text-ink-600">{order.warehouse.address ?? "—"}</p>
             <p className="text-ink-600 mt-2">{t("procurement.orders.paymentTerm")} : {t("procurement.common.days", { count: order.paymentTermDays })}</p>
-            <p className="text-ink-600">{t("procurement.common.currency")} : {order.currency}{isBase ? "" : ` (${t("procurement.common.rate")} ${formatRate(order.exchangeRate)})`}</p>
             {order.supplierReference ? <p className="text-ink-600">{t("procurement.orders.supplierReference")} : {order.supplierReference}</p> : null}
           </div>
         </section>
@@ -114,7 +111,6 @@ export function PurchaseOrderPrintPage() {
             <div className="flex justify-between py-0.5"><dt>{t("procurement.orders.discountTotal")}</dt><dd className="tabular">− {formatMoney(order.discountTotal, order.currency)}</dd></div>
             <div className="flex justify-between py-0.5"><dt>{t("procurement.orders.taxTotal")}</dt><dd className="tabular">{formatMoney(order.taxTotal, order.currency)}</dd></div>
             <div className="border-ink-300 mt-1 flex justify-between border-t pt-1 text-base font-bold"><dt>{t("procurement.common.total")}</dt><dd className="tabular">{formatMoney(order.total, order.currency)}</dd></div>
-            {!isBase ? <div className="text-ink-600 flex justify-between py-0.5 text-xs"><dt>{t("procurement.common.totalBase")}</dt><dd className="tabular">{formatMoney(order.totalBase, order.baseCurrency)}</dd></div> : null}
           </dl>
         </section>
 

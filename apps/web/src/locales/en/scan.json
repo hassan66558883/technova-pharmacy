@@ -1,0 +1,40 @@
+{
+  "scan": {
+    "title": "Scanner",
+    "subtitle": "Scan a product barcode to find its record, price and stock.",
+    "scanner": "Reader",
+    "startCamera": "Open the camera",
+    "stopCamera": "Close the camera",
+    "manualEntry": "Manual entry",
+    "cameraLabel": "Camera preview",
+    "notSupported": "This browser cannot read barcodes. Type the code instead.",
+    "codeLabel": "Code",
+    "codePlaceholder": "Barcode, internal reference or product code",
+    "lookup": "Search",
+    "scanButton": "Scan a barcode",
+    "pickerTitle": "Scan a product",
+    "pickerHint": "Aim at the barcode, or type it if the camera is not available.",
+    "acceptedHint": "Supported formats: EAN-13, EAN-8, Code 128, Code 39, UPC and QR.",
+    "product": "Product",
+    "openProduct": "Open the record",
+    "label": "Label",
+    "barcode": "Barcode",
+    "sku": "Internal reference",
+    "salePrice": "Sale price",
+    "stock": "Stock",
+    "onHand": "On hand",
+    "reserved": "Reserved",
+    "available": "Available",
+    "warehouse": "Warehouse",
+    "batches": "Batches",
+    "batchNumber": "Batch number",
+    "expiresAt": "Expiry",
+    "notFound": "No product has the code {{code}}.",
+    "scanAgain": "Scan another code",
+    "errors": {
+      "cameraDenied": "Camera access denied. Allow it in the browser, or type the code instead.",
+      "unreadable": "This code could not be read.",
+      "noProductAccess": "You do not have permission to view products."
+    }
+  }
+}

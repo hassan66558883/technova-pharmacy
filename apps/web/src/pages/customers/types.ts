@@ -1,32 +1,26 @@
-import { useQuery } from "@tanstack/react-query";
-import { useAuth } from "@/contexts/AuthContext";
-import { apiList } from "@/services/api";
-
 /** Types de l'API clients tels que le client web les consomme. */
 
 export interface CustomerRow {
   id: string;
   code: string;
   name: string;
-  legalName: string | null;
-  customerType: string;
+  customerType: "INDIVIDUAL" | "CORPORATE" | "INSTITUTION";
   contactName: string | null;
   phone: string | null;
   email: string | null;
   address: string | null;
   city: string | null;
-  country: string | null;
+  /** Masqués (null) pour qui ne délivre pas d'ordonnance ni ne gère les fiches. */
+  birthDate: string | null;
+  gender: "M" | "F" | null;
   taxNumber: string | null;
-  registrationNumber: string | null;
-  licenseNumber: string | null;
-  licenseExpiresAt: string | null;
+  insuranceNumber: string | null;
+  allergies: string | null;
+  sensitiveHidden?: true;
+  allowCredit: boolean;
   creditLimit: string;
   paymentTermDays: number;
   discountPercent: string;
-  currency: string;
-  allowCredit: boolean;
-  salesRepId: string | null;
-  salesRep: { id: string; fullName: string; email: string } | null;
   notes: string | null;
   status: string;
   createdAt: string;
@@ -37,8 +31,8 @@ export interface CustomerBalance {
   creditLimit: string;
   balance: string;
   overdue: string;
+  openSales: number;
   available: string;
-  currency: string;
   allowCredit: boolean;
 }
 
@@ -51,53 +45,9 @@ export interface CustomerContact {
   isPrimary: boolean;
 }
 
-export interface CustomerAddress {
-  id: string;
-  label: string;
-  address: string;
-  city: string | null;
-  country: string | null;
-  phone: string | null;
-  contactName: string | null;
-  latitude: string | null;
-  longitude: string | null;
-  isDefault: boolean;
-}
-
-export interface PortalUser {
-  id: string;
-  fullName: string;
-  email: string;
-  phone: string | null;
-  status: string;
-  mustChangePassword: boolean;
-  lastLoginAt: string | null;
-  createdAt: string;
-}
-
-interface UserRow {
-  id: string;
-  fullName: string;
-  email: string;
-  status: string;
-  roles: Array<{ id: string; code: string; name: string }>;
-}
-
-const SALES_ROLES = new Set(["SALES_REP", "SALES_MANAGER"]);
-
-/**
- * Les commerciaux affectables : utilisateurs actifs au rôle SALES_REP ou
- * SALES_MANAGER. Lu depuis `/users` (filtré ici, pour ne pas dépendre de
- * `roles.view`) ; indisponible pour un acteur sans `users.view`.
- */
-export function useSalesReps() {
-  const { can } = useAuth();
-  return useQuery({
-    queryKey: ["users", "sales-reps"],
-    enabled: can("users.view"),
-    queryFn: async () => {
-      const result = await apiList<UserRow>("/users", { query: { pageSize: 200, status: "ACTIVE" } });
-      return result.data.filter((u) => u.roles.some((r) => SALES_ROLES.has(r.code)));
-    },
-  });
+export interface CustomerHistory {
+  sales: Array<{ id: string; number: string; invoiceNumber: string | null; status: string; paymentStatus: string; date: string; total: string; balance: string; returnedAmount: string; branchName: string; lines: number }>;
+  returns: Array<{ id: string; number: string; status: string; date: string; totalValue: string; refundAmount: string; reason: string }>;
+  payments: Array<{ id: string; number: string; receiptNumber: string | null; status: string; date: string; amount: string; method: string }>;
+  prescriptions: Array<{ id: string; number: string; status: string; date: string; doctorName: string | null; lines: number }>;
 }

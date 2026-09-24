@@ -28,7 +28,7 @@ export function WarehouseDetailPage() {
 
   const warehouse = useQuery({ queryKey: ["warehouse", id], queryFn: () => api<WarehouseRow>(`/entrepots/${id}`), enabled: id !== "" });
   const summary = useQuery({ queryKey: ["warehouse", id, "summary"], queryFn: () => api<WarehouseSummary>(`/entrepots/${id}/resume`), enabled: id !== "" && tab === "summary" });
-  const currency = user?.companyCurrency ?? "XAF";
+  const currency = user?.tenantCurrency ?? "XAF";
 
   if (warehouse.error) {
     return (

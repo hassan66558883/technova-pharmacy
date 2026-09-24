@@ -1,0 +1,199 @@
+{
+  "license": {
+    "featureLockedTitle": "{{feature}} is not in your subscription",
+    "featureLocked": "This module is not included in your pharmacy's plan. Contact TECHNOTCHAD to add it.",
+    "seeSubscription": "See my subscription",
+    "readOnly": "Your licence has expired. The pharmacy is read-only during the grace period: renew the subscription to keep selling.",
+    "blocked": "Your licence is no longer active. Contact TECHNOTCHAD to restore it.",
+    "trialEnding_one": "Your trial ends tomorrow.",
+    "trialEnding_other": "Your trial ends in {{count}} days.",
+    "expiringSoon_one": "Your licence expires tomorrow.",
+    "expiringSoon_other": "Your licence expires in {{count}} days."
+  },
+  "onboarding": {
+    "title": "Welcome to TECHNOVA PHARMACY",
+    "subtitle": "Three steps to open your pharmacy: your profile, your counter, your branch.",
+    "steps": "Opening steps",
+    "step": {
+      "company": "Your pharmacy",
+      "configuration": "Counter and documents",
+      "branch": "Main branch"
+    },
+    "companyHelp": "This information appears on your receipts and invoices.",
+    "licenseNumberHint": "The pharmacy's operating licence number.",
+    "taxes": "Taxes",
+    "taxesHelp": "The rate applied by default to products that do not specify one.",
+    "defaultTaxRate": "Default tax rate (%)",
+    "taxLabel": "Tax label",
+    "pricesIncludeTax": "Sale prices include tax",
+    "numbering": "Numbering",
+    "numberingHelp": "Prefixes of receipts and invoices (2 to 8 letters or digits).",
+    "receiptPrefix": "Receipt prefix",
+    "invoicePrefix": "Invoice prefix",
+    "alerts": "Alerts",
+    "expiryWarningDays": "Expiry alert (days before)",
+    "lowStockThreshold": "Default low-stock threshold",
+    "paymentMethods": "Accepted payment methods",
+    "paymentMethodsHelp": "The methods offered at the counter; the others stay disabled.",
+    "documents": "Receipts and invoices",
+    "documentsHelp": "Text printed at the top and bottom of your documents.",
+    "receiptHeader": "Receipt header",
+    "receiptFooter": "Receipt footer",
+    "invoiceHeader": "Invoice header",
+    "invoiceFooter": "Invoice footer",
+    "branchHelp": "Your main pharmacy: contact details and opening hours.",
+    "finish": "Open my pharmacy",
+    "done": "Your pharmacy is open. Have a good day!",
+    "waitingTitle": "Opening in progress",
+    "waiting": "{{pharmacy}}'s administrator has not finished the setup yet. You will be able to work as soon as it is done.",
+    "checkAgain": "Check again",
+    "errors": {
+      "alreadyDone": "This pharmacy is already open."
+    }
+  },
+  "subscription": {
+    "title": "Subscription and licence",
+    "subtitle": "Your plan, your features and your payments. Only TECHNOTCHAD changes a subscription.",
+    "contactUs": "Change plan? Contact us",
+    "plan": "Your plan",
+    "planName": "Plan",
+    "licenseStatus": "Licence",
+    "readOnly": "Read-only",
+    "expiresAt": "Expiry",
+    "daysLeft_one": "{{count}} day left",
+    "daysLeft_other": "{{count}} days left",
+    "billing": "Price",
+    "trialEndsAt": "Trial ends",
+    "number": "Subscription no.",
+    "usageTitle": "Usage",
+    "usedOf": "{{used}} of {{limit}}",
+    "usedUnlimited": "{{used}} (unlimited)",
+    "usage": {
+      "users": "Users",
+      "branches": "Branches",
+      "warehouses": "Warehouses",
+      "products": "Products"
+    },
+    "features": "Features",
+    "featuresHelp": "Those of your plan, with the adjustments granted to your pharmacy.",
+    "payments": "Payments",
+    "noPayments": "No payments recorded.",
+    "paymentNumber": "No.",
+    "method": "Method",
+    "coveredUntil": "Covers until",
+    "status": {
+      "TRIAL": "Trial",
+      "ACTIVE": "Active",
+      "SUSPENDED": "Suspended",
+      "EXPIRED": "Expired",
+      "CANCELLED": "Cancelled",
+      "PAST_DUE": "Past due"
+    },
+    "cycle": {
+      "MONTHLY": "month",
+      "QUARTERLY": "quarter",
+      "ANNUAL": "year"
+    },
+    "paymentMethod": {
+      "CASH": "Cash",
+      "BANK_TRANSFER": "Bank transfer",
+      "MOBILE_MONEY": "Mobile Money",
+      "CARD": "Card",
+      "CHEQUE": "Cheque",
+      "OTHER": "Other"
+    }
+  },
+  "support": {
+    "title": "TECHNOVA support",
+    "subtitle": "A question, an incident? The TECHNOTCHAD team answers.",
+    "contact": "Contact us",
+    "hours": "Support hours: {{hours}}",
+    "newTicket": "New ticket",
+    "tickets": "My tickets",
+    "noTickets": "No tickets",
+    "noTicketsHelp": "Open a ticket for any question or incident.",
+    "number": "No.",
+    "subject": "Subject",
+    "category": "Category",
+    "priority": "Priority",
+    "message": "Message",
+    "reply": "Your reply",
+    "send": "Send",
+    "created": "Ticket {{number}} opened.",
+    "updatedAt": "Last activity",
+    "technovaSupport": "TECHNOVA support",
+    "categories": {
+      "TECHNICAL": "Technical",
+      "BILLING": "Billing",
+      "TRAINING": "Training",
+      "FEATURE_REQUEST": "Suggestion",
+      "OTHER": "Other"
+    },
+    "priorities": {
+      "LOW": "Low",
+      "NORMAL": "Normal",
+      "HIGH": "High",
+      "URGENT": "Urgent"
+    },
+    "statuses": {
+      "OPEN": "Open",
+      "IN_PROGRESS": "In progress",
+      "WAITING_CUSTOMER": "Waiting for your reply",
+      "RESOLVED": "Resolved",
+      "CLOSED": "Closed"
+    }
+  },
+  "branches": {
+    "title": "Branches",
+    "subtitle": "Your pharmacies. Each has its own store, counter and opening hours.",
+    "subtitleLimit": "{{count}} branch(es) out of {{limit}} allowed by your subscription.",
+    "new": "New branch",
+    "newHelp": "A branch gets its own store, cash drawer and register when created.",
+    "none": "No branches",
+    "limitReached": "You have reached your subscription's number of branches.",
+    "needsMultiBranch": "Several branches require the multi-branch feature.",
+    "identity": "Identity",
+    "code": "Code",
+    "name": "Branch name",
+    "main": "Main",
+    "isMain": "Main branch",
+    "isMainHelp": "The default branch for new users and reports.",
+    "active": "Active branch",
+    "saved": "Branch saved.",
+    "created": "Branch created, with its store and register.",
+    "warehouses_one": "{{count}} store",
+    "warehouses_other": "{{count}} stores",
+    "users_one": "{{count}} user",
+    "users_other": "{{count}} users",
+    "registers_one": "{{count}} register",
+    "registers_other": "{{count}} registers",
+    "businessHours": "Opening hours",
+    "opensAt": "Opens",
+    "closesAt": "Closes",
+    "closed": "Closed",
+    "days": {
+      "mon": "Monday",
+      "tue": "Tuesday",
+      "wed": "Wednesday",
+      "thu": "Thursday",
+      "fri": "Friday",
+      "sat": "Saturday",
+      "sun": "Sunday"
+    },
+    "short": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
+    }
+  },
+  "sales": {
+    "pickers": {
+      "customerPlaceholder": "Search for a customer (name, code, phone)…",
+      "noCustomer": "No customer found"
+    }
+  }
+}

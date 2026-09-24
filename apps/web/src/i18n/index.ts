@@ -2,13 +2,13 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 
 /**
- * Internationalisation (§3, §4). Deux langues, pas une de plus : le français
- * par défaut, l'arabe en droite-à-gauche. Aucune chaîne visible n'est écrite
- * directement dans un composant — tout passe par une clé.
+ * Internationalisation. Deux langues : le français par défaut, l'anglais.
+ * Aucune chaîne visible n'est écrite directement dans un composant — tout passe
+ * par une clé.
  *
  * Les catalogues sont découpés par module : `locales/fr/<module>.json` et son
- * jumeau `locales/ar/<module>.json`. Ils sont fusionnés ici ; un test vérifie
- * que chaque fichier français a son jumeau arabe avec les mêmes clés.
+ * jumeau `locales/en/<module>.json`. Ils sont fusionnés ici ; une clé absente
+ * en anglais retombe sur le français.
  *
  * Le choix de langue est enregistré dans le profil utilisateur côté serveur ;
  * le navigateur n'en garde qu'une copie pour l'écran de connexion.
@@ -16,7 +16,7 @@ import { initReactI18next } from "react-i18next";
 
 export const SUPPORTED_LANGUAGES = [
   { code: "fr", label: "Français", dir: "ltr" },
-  { code: "ar", label: "العربية", dir: "rtl" },
+  { code: "en", label: "English", dir: "ltr" },
 ] as const;
 
 export type LanguageCode = (typeof SUPPORTED_LANGUAGES)[number]["code"];
@@ -45,7 +45,7 @@ export function mergeCatalogues(modules: Record<string, { default: Catalogue } |
 }
 
 const fr = mergeCatalogues(import.meta.glob("../locales/fr/*.json", { eager: true }) as Record<string, Catalogue>);
-const ar = mergeCatalogues(import.meta.glob("../locales/ar/*.json", { eager: true }) as Record<string, Catalogue>);
+const en = mergeCatalogues(import.meta.glob("../locales/en/*.json", { eager: true }) as Record<string, Catalogue>);
 
 const STORAGE_KEY = "technova.language";
 
@@ -85,16 +85,16 @@ export function currentLanguage(): LanguageCode {
   return isLanguage(i18n.language) ? i18n.language : "fr";
 }
 
-/** Locale Intl pour dates et nombres. Chiffres occidentaux en arabe aussi : c'est l'usage comptable au Tchad. */
+/** Locale Intl pour dates et nombres. */
 export function intlLocale(): string {
-  return currentLanguage() === "ar" ? "ar-TD-u-nu-latn" : "fr-FR";
+  return currentLanguage() === "en" ? "en-GB" : "fr-FR";
 }
 
 void i18n.use(initReactI18next).init({
-  resources: { fr: { translation: fr }, ar: { translation: ar } },
+  resources: { fr: { translation: fr }, en: { translation: en } },
   lng: initialLanguage(),
   fallbackLng: "fr",
-  supportedLngs: ["fr", "ar"],
+  supportedLngs: ["fr", "en"],
   interpolation: { escapeValue: false },
 });
 

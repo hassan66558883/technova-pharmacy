@@ -24,11 +24,10 @@ import type { ManagerCandidate, WarehouseRow } from "./types";
 const warehouseFormSchema = z.object({
   code: z.string().trim().min(1).max(40).regex(/^[A-Za-z0-9._\-/]+$/),
   name: z.string().trim().min(2).max(120),
-  nameAr: z.string().trim().max(120).optional(),
   address: z.string().trim().max(400).optional(),
   city: z.string().trim().max(80).optional(),
   phone: z.string().trim().max(24).optional(),
-  branchId: z.string().optional(),
+  branchId: z.string().min(1, "Agence requise"),
   managerId: z.string().optional(),
   isMain: z.boolean().optional(),
   allowNegativeStock: z.boolean().optional(),
@@ -47,7 +46,7 @@ export function toWarehousePayload(values: WarehouseFormValues, mode: "create" |
   for (const [key, value] of Object.entries(values)) {
     if (typeof value === "boolean") out[key] = value;
     else if (value === undefined || value === "") {
-      if (mode === "update" && ["nameAr", "address", "city", "phone", "branchId", "managerId"].includes(key)) out[key] = null;
+      if (mode === "update" && ["address", "city", "phone", "managerId"].includes(key)) out[key] = null;
     } else out[key] = value;
   }
   return out;
@@ -57,7 +56,6 @@ export function warehouseToValues(warehouse: WarehouseRow): WarehouseFormValues 
   return {
     code: warehouse.code,
     name: warehouse.name,
-    nameAr: warehouse.nameAr ?? "",
     address: warehouse.address ?? "",
     city: warehouse.city ?? "",
     phone: warehouse.phone ?? "",
@@ -99,7 +97,6 @@ export function WarehouseFormFields({ form, serverErrors, readOnly = false, curr
       <FormSection title={t("warehouses.settings.identity")}>
         <Input label={t("common.code")} required disabled={readOnly} error={fieldError("code", t("common.required"))} {...form.register("code")} />
         <Input label={t("common.name")} required disabled={readOnly} error={fieldError("name", t("common.required"))} {...form.register("name")} />
-        <Input label={t("warehouses.nameAr")} dir="rtl" disabled={readOnly} error={serverErrors.nameAr} wrapperClassName="sm:col-span-2" {...form.register("nameAr")} />
       </FormSection>
       <FormSection title={t("warehouses.settings.contact")}>
         <Input label={t("common.address")} disabled={readOnly} error={serverErrors.address} wrapperClassName="sm:col-span-2" {...form.register("address")} />
@@ -156,7 +153,8 @@ export function WarehouseCreateModal({ onClose, onCreated }: { onClose: () => vo
   const toast = useToast();
   const [formError, setFormError] = useState<string | null>(null);
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
-  const form = useWarehouseForm({ code: "", name: "", nameAr: "", address: "", city: "", phone: "", branchId: "", managerId: "", isMain: false, allowNegativeStock: false });
+  const { user } = useAuth();
+  const form = useWarehouseForm({ code: "", name: "", address: "", city: "", phone: "", branchId: user?.branchId ?? "", managerId: "", isMain: false, allowNegativeStock: false });
 
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);

@@ -29,6 +29,9 @@ interface UserRow {
   language: string;
   branchId: string | null;
   branch: { id: string; name: string } | null;
+  allBranches: boolean;
+  /** Agences supplémentaires ouvertes à l'utilisateur. */
+  branches: Array<{ id: string; code: string; name: string }>;
   roles: Array<{ id: string; code: string; name: string }>;
   mfaEnabled: boolean;
   mustChangePassword: boolean;
@@ -246,11 +249,18 @@ function UserFormModal({ mode, user, roles, branches, onClose, onSaved }: { mode
     resolver: zodResolver(mode === "create" ? createForm : editForm),
     defaultValues:
       mode === "edit" && user
-        ? { fullName: user.fullName, email: user.email, phone: user.phone ?? undefined, language: user.language as "fr" | "ar", branchId: user.branchId, roleIds: user.roles.map((r) => r.id) }
-        : { language: "fr", mustChangePassword: true, roleIds: [] },
+        ? { fullName: user.fullName, email: user.email, phone: user.phone ?? undefined, language: user.language as "fr" | "en", branchId: user.branchId, allBranches: user.allBranches, branchIds: user.branches.map((b) => b.id), roleIds: user.roles.map((r) => r.id) }
+        : { language: "fr", mustChangePassword: true, allBranches: false, branchIds: [], roleIds: [] },
   });
 
   const selectedRoles = form.watch("roleIds") ?? [];
+  const allBranches = form.watch("allBranches") ?? false;
+  const defaultBranch = form.watch("branchId");
+  const extraBranches = form.watch("branchIds") ?? [];
+  const toggleBranch = (id: string) => {
+    const next = extraBranches.includes(id) ? extraBranches.filter((b) => b !== id) : [...extraBranches, id];
+    form.setValue("branchIds", next);
+  };
   const toggleRole = (id: string) => {
     const next = selectedRoles.includes(id) ? selectedRoles.filter((r) => r !== id) : [...selectedRoles, id];
     form.setValue("roleIds", next, { shouldValidate: true });
@@ -259,7 +269,7 @@ function UserFormModal({ mode, user, roles, branches, onClose, onSaved }: { mode
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
     try {
-      const body = { ...values, branchId: values.branchId || null, phone: values.phone || undefined };
+      const body = { ...values, branchId: values.branchId || null, branchIds: values.allBranches ? [] : (values.branchIds ?? []).filter((b) => b !== values.branchId), phone: values.phone || undefined };
       if (mode === "create") await api("/users", { method: "POST", body });
       else await api(`/users/${user!.id}`, { method: "PATCH", body });
       toast.success(mode === "create" ? t("users.created") : t("users.updated"));
@@ -301,9 +311,9 @@ function UserFormModal({ mode, user, roles, branches, onClose, onSaved }: { mode
         <Input label={t("common.phone")} error={errors.phone ? t("common.invalidPhone") : undefined} {...form.register("phone")} />
         <Select label={t("common.language")} {...form.register("language")}>
           <option value="fr">Français</option>
-          <option value="ar">العربية</option>
+          <option value="en">English</option>
         </Select>
-        <Select label={t("common.branch")} {...form.register("branchId")}>
+        <Select label={t("users.defaultBranch")} hint={t("users.defaultBranchHint")} {...form.register("branchId")}>
           <option value="">—</option>
           {branches.map((b) => (
             <option key={b.id} value={b.id}>
@@ -311,6 +321,22 @@ function UserFormModal({ mode, user, roles, branches, onClose, onSaved }: { mode
             </option>
           ))}
         </Select>
+        {branches.length > 1 ? (
+          <fieldset className="sm:col-span-2">
+            <legend className="field-label">{t("users.branchAccess")}</legend>
+            <Checkbox label={t("users.allBranches")} description={t("users.allBranchesHint")} {...form.register("allBranches")} />
+            {!allBranches ? (
+              <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                {branches.filter((b) => b.id !== defaultBranch).map((b) => (
+                  <label key={b.id} className="text-ink-700 flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={extraBranches.includes(b.id)} onChange={() => toggleBranch(b.id)} className="accent-brand-600 size-4" />
+                    {b.name}
+                  </label>
+                ))}
+              </div>
+            ) : null}
+          </fieldset>
+        ) : null}
         {mode === "create" ? (
           <Input label={t("auth.password")} type="password" autoComplete="new-password" required hint={t("auth.passwordPolicy")} error={errors.password ? t("auth.passwordPolicy") : undefined} {...form.register("password")} />
         ) : null}

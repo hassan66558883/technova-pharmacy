@@ -1,7 +1,7 @@
 {
   "suppliers": {
     "title": "Fournisseurs",
-    "subtitle": "Partenaires d'approvisionnement, contrats et documents réglementaires",
+    "subtitle": "Grossistes et laboratoires : contrats, documents et performance",
     "new": "Nouveau fournisseur",
     "newHint": "Le code fournisseur est attribué automatiquement à l'enregistrement.",
     "edit": "Modifier le fournisseur",
@@ -12,7 +12,7 @@
     "history": "Historique",
     "searchPlaceholder": "Rechercher par nom, code ou contact…",
     "empty": "Aucun fournisseur",
-    "emptyHint": "Créez votre premier fournisseur pour préparer vos demandes d'achat.",
+    "emptyHint": "Créez votre premier fournisseur pour préparer vos bons de commande.",
     "exportCsv": "Exporter CSV",
     "exportXlsx": "Exporter Excel",
     "exported": "Export téléchargé",
@@ -58,9 +58,6 @@
     "fileHint": "PDF ou image (PNG, JPEG, WebP), 10 Mo au maximum.",
     "expiredCount_zero": "Aucun document expiré",
     "expiredCount_one": "{{count}} document expiré",
-    "expiredCount_two": "{{count}} documents expirés",
-    "expiredCount_few": "{{count}} documents expirés",
-    "expiredCount_many": "{{count}} documents expirés",
     "expiredCount_other": "{{count}} documents expirés",
     "documentTypes": {
       "CONTRACT": "Contrat",
@@ -77,9 +74,6 @@
     "paymentTermDaysLabel": "Délai de paiement (jours)",
     "days_zero": "{{count}} jour",
     "days_one": "{{count}} jour",
-    "days_two": "{{count}} jours",
-    "days_few": "{{count}} jours",
-    "days_many": "{{count}} jours",
     "days_other": "{{count}} jours",
     "currency": "Devise",
     "rating": "Note",
@@ -96,7 +90,7 @@
     "sections": {
       "identity": "Identité",
       "contact": "Coordonnées",
-      "terms": "Conditions commerciales",
+      "terms": "Conditions",
       "bank": "Coordonnées bancaires",
       "contract": "Contrat"
     },
@@ -108,10 +102,8 @@
     "receivedQuantity": "Quantité reçue",
     "unitCost": "Coût unitaire",
     "purchases": "Achats",
-    "purchasesSoon": "Disponible avec le module approvisionnement",
-    "purchasesSoonHint": "Les bons de commande et réceptions de ce fournisseur apparaîtront ici.",
     "payments": "Paiements",
-    "paymentsSoon": "Disponible avec le module finance",
+    "paymentsSoon": "Paiements à ce fournisseur",
     "paymentsSoonHint": "Les règlements effectués à ce fournisseur apparaîtront ici.",
     "errors": {
       "unblockReasonRequired": "Un motif est requis pour réactiver un fournisseur bloqué.",

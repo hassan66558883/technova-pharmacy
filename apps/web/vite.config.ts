@@ -10,11 +10,11 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "prompt",
-      includeAssets: ["favicon.svg", "logo.svg", "brand/mark.png", "brand/logo-full.png", "icons/apple-touch-icon.png", "offline.html"],
+      includeAssets: ["favicon.svg", "logo.svg", "brand/mark.svg", "brand/logo-full.svg", "icons/apple-touch-icon.png", "offline.html"],
       manifest: {
         name: "TECHNOVA PHARMACY",
-        short_name: "Afrique Pharma",
-        description: "Système de gestion de distribution médicale et pharmaceutique",
+        short_name: "TECHNOVA",
+        description: "Gestion de pharmacie et point de vente — Smart Solutions. Real Transformation.",
         lang: "fr",
         dir: "ltr",
         theme_color: "#007f31",

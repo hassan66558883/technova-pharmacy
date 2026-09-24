@@ -29,7 +29,7 @@ export function WarehousesPage() {
     queryKey: ["warehouses", list.page, list.pageSize, list.q, list.filters],
     queryFn: () => apiList<WarehouseRow>("/entrepots", { query: { page: list.page, pageSize: list.pageSize, q: list.q, ...list.filters } }),
   });
-  const currency = user?.companyCurrency ?? "XAF";
+  const currency = user?.tenantCurrency ?? "XAF";
 
   return (
     <>

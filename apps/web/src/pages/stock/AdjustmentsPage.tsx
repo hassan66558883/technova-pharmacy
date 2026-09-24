@@ -29,7 +29,7 @@ export function AdjustmentsPage() {
   const list = useListQuery();
   const [selected, setSelected] = useDetailParam();
   const [creating, setCreating] = useState(false);
-  const currency = user?.companyCurrency ?? "XAF";
+  const currency = user?.tenantCurrency ?? "XAF";
 
   const adjustments = useQuery({
     queryKey: ["stock", "adjustments", list.page, list.pageSize, list.q, list.filters],
@@ -194,7 +194,7 @@ function AdjustmentDetailModal({ id, onClose }: { id: string; onClose: () => voi
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const currency = user?.companyCurrency ?? "XAF";
+  const currency = user?.tenantCurrency ?? "XAF";
 
   const adjustment = useQuery({ queryKey: ["stock", "adjustment", id], queryFn: () => api<AdjustmentRow>(`/stocks/ajustements/${id}`) });
   const act = useMutation({
@@ -209,7 +209,7 @@ function AdjustmentDetailModal({ id, onClose }: { id: string; onClose: () => voi
   });
 
   const data = adjustment.data;
-  const isMine = data?.requestedById === user?.id && !user?.isSuperAdmin;
+  const isMine = data?.requestedById === user?.id && !user?.isTenantAdmin;
   return (
     <Modal open title={data ? `${t("stock.adjustments.one")} ${data.number}` : t("common.loading")} description={data ? `${data.warehouse.name} — ${t(`stock.adjustmentReasons.${data.reasonCode}`)}` : undefined} onClose={onClose} size="xl">
       {!data ? (

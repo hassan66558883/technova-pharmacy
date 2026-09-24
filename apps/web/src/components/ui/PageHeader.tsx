@@ -132,7 +132,7 @@ export function PageHeader({ title, subtitle, actions, trail, breadcrumbs = true
   );
 }
 
-/** Les vues d'un module, en bandeau d'onglets aux couleurs Afrique Pharma. */
+/** Les vues d'un module, en bandeau d'onglets aux couleurs TECHNOVA. */
 export function PageTabs<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string; count?: number }[]; onChange: (value: T) => void; label: string }) {
   return (
     <div role="tablist" aria-label={label} className="bg-brand-600 flex flex-wrap items-end gap-0.5 rounded-t-xl px-1.5 pt-1.5">

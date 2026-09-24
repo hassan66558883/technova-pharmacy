@@ -24,7 +24,7 @@
       "products": "Le code produit est généré : ne le mettez pas dans le fichier. Les catégories, marques, fabricants, unités et taxes sont désignés par leur code.",
       "customers": "Le code client est généré à la création ; renseignez-le pour mettre à jour une fiche existante.",
       "suppliers": "Le code fournisseur est généré à la création ; renseignez-le pour mettre à jour une fiche existante.",
-      "prices": "Met à jour le prix de vente et le prix d'achat d'un produit, ou crée un palier dans une liste de prix.",
+      "prices": "Met à jour le prix de vente et le prix d'achat d'un produit, retrouvé par son code, sa référence interne ou son code-barres.",
       "opening-stock": "Crée un lot libéré et son mouvement d'entrée par ligne. Réservé à la mise en route du système."
     },
     "step1": {
@@ -61,7 +61,7 @@
       "createOnly": "Créer seulement",
       "upsert": "Créer et mettre à jour",
       "create-onlyHint": "Les lignes qui retombent sur une fiche existante sont ignorées.",
-      "upsertHint": "Les lignes qui retombent sur une fiche existante la mettent à jour. Le statut n'est jamais modifié par une importation."
+      "upsertHint": "Les lignes qui retombent sur une fiche existante la mettent à jour, pour les seules colonnes présentes dans le fichier. Une importation ne modifie jamais un statut."
     },
     "result": {
       "title": "Résultat",

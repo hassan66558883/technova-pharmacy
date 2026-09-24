@@ -294,7 +294,7 @@ export const onboardingSchema = z.object({
     address: optionalText(400),
     city: optionalText(80),
     phone: phoneSchema.nullable().optional(),
-    businessHours: z.record(z.enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]), z.tuple([z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)])).optional(),
+    businessHours: z.partialRecord(z.enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]), z.tuple([z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)])).optional(),
   }),
 });
 export type OnboardingInput = z.infer<typeof onboardingSchema>;

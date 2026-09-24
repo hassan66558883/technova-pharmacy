@@ -1,14 +1,12 @@
 {
   "errors": {
     "advanceNotAllowed": "Le reste non imputé ({{amount}}) formerait une avance, et les avances ne sont pas autorisées. Imputez la totalité ou activez le paramètre.",
-    "allocationTargetMismatch": "Un encaissement s'impute sur des factures clients, un décaissement sur des factures fournisseurs.",
+    "allocationTargetMismatch": "Un encaissement s'impute sur des ventes à crédit, un décaissement sur des factures fournisseurs.",
     "alreadyReconciled": "{{count}} mouvement(s) sont déjà rapprochés : ils ne peuvent pas l'être une seconde fois.",
     "dueBeforeIssue": "L'échéance doit suivre la date d'émission.",
     "expenseCategoryInactive": "Cette catégorie de dépense est inactive.",
     "expensePaid": "Cette dépense est payée : annulez d'abord le paiement.",
-    "invalidExpenseStatus": "Action impossible : la dépense est {{status}}.",
     "invalidPaymentStatus": "Action impossible : le paiement est {{status}}.",
-    "invalidSupplierInvoiceStatus": "Action impossible : la facture fournisseur est {{status}}.",
     "oneTreasuryAccount": "Choisissez une caisse ou une banque, jamais les deux.",
     "paymentCurrencyMismatch": "La pièce est en {{document}} et le paiement en {{payment}} : réglez-la dans sa devise.",
     "paymentFullyAllocated": "Ce paiement est entièrement imputé : il ne reste rien à répartir.",
@@ -23,7 +21,9 @@
     "treasuryAccountInactive": "Le compte {{account}} est inactif.",
     "treasuryAccountRequired": "Le mode {{method}} n'est lié à aucun compte : indiquez une caisse ou une banque.",
     "treasuryCurrencyMismatch": "Le compte tient ses écritures en {{account}}, l'opération est en {{payment}}.",
-    "treasuryInsufficient": "Le solde disponible est de {{balance}} : l'opération le dépasserait."
+    "treasuryInsufficient": "Le solde disponible est de {{balance}} : l'opération le dépasserait.",
+    "invoiceCustomerMismatch": "Cette vente n'appartient pas à ce client.",
+    "invoiceNotOpen": "Cette vente n'a plus de solde à régler."
   },
   "rules": {
     "payments_amount_positive": "Un paiement porte un montant strictement positif.",
@@ -32,7 +32,7 @@
     "payments_party_consistent": "Un encaissement client exige un client, un décaissement fournisseur un fournisseur.",
     "payments_unallocated_range": "La part non imputée ne peut pas dépasser le montant du paiement.",
     "payment_allocations_amount_positive": "Une imputation porte un montant positif.",
-    "payment_allocations_one_target": "Une imputation vise une facture client ou une facture fournisseur, jamais les deux.",
+    "payment_allocations_one_target": "Une imputation vise une vente à crédit ou une facture fournisseur, jamais les deux.",
     "supplier_invoices_amounts": "Le montant réglé d'une facture fournisseur ne peut pas dépasser son total.",
     "supplier_invoices_balance_consistent": "Le solde de la facture fournisseur ne correspond pas à son total et à ses règlements.",
     "supplier_invoices_due_after_issue": "L'échéance d'une facture fournisseur doit suivre sa date d'émission.",
@@ -47,7 +47,7 @@
       "account": "Compte",
       "amount": "Montant",
       "balance": "Solde",
-      "baseAmount": "Montant en devise société",
+      "baseAmount": "Montant en devise de la pharmacie",
       "cancelDoc": "Annuler",
       "cancelReason": "Motif d'annulation",
       "chooseAccount": "Choisir un compte",
@@ -56,7 +56,6 @@
       "customer": "Client",
       "date": "Date",
       "daysLate": "{{count}} j de retard",
-      "daysLateLabel": "Retard",
       "dueDate": "Échéance",
       "exchangeRate": "Taux de change",
       "export": "Exporter",
@@ -67,7 +66,6 @@
       "paid": "Réglé",
       "print": "Imprimer",
       "reference": "Référence",
-      "searchCustomer": "Rechercher un client…",
       "searchSupplier": "Rechercher un fournisseur…",
       "supplier": "Fournisseur",
       "total": "Total"
@@ -82,7 +80,8 @@
       "CHEQUE": "Chèque",
       "MOBILE_MONEY": "Mobile Money",
       "CARD": "Carte bancaire",
-      "OTHER": "Autre"
+      "OTHER": "Autre",
+      "INSURANCE": "Assurance / tiers payant"
     },
     "movementTypes": {
       "PAYMENT": "Paiement",
@@ -91,7 +90,9 @@
       "DEPOSIT": "Dépôt",
       "WITHDRAWAL": "Retrait",
       "OPENING": "Ouverture",
-      "ADJUSTMENT": "Régularisation"
+      "ADJUSTMENT": "Régularisation",
+      "SALE": "Vente",
+      "REFUND": "Remboursement"
     },
     "aging": {
       "current": "Non échu",
@@ -101,51 +102,17 @@
       "d90_plus": "Plus de 90 j"
     },
     "receivables": {
-      "title": "Créances clients",
-      "subtitle": "Ce que les clients doivent, échu et à échoir, client par client.",
-      "tabs": {
-        "outstanding": "Encours",
-        "aging": "Balance âgée",
-        "late": "Retards"
-      },
-      "totalDue": "Total dû",
-      "totalOverdue": "Échu",
-      "totalNotDue": "Non échu",
       "overdue": "Échu",
       "notDue": "Non échu",
       "oldestDue": "Plus ancienne échéance",
-      "lastPayment": "Dernier règlement",
-      "customerCount": "{{count}} client(s)",
-      "invoiceCount": "{{count}} facture(s)",
-      "statement": "Relevé",
-      "empty": "Aucune créance ouverte",
-      "emptyHint": "Toutes les factures émises sont réglées.",
-      "noLate": "Aucune facture en retard",
-      "noLateHint": "Aucune échéance dépassée à ce jour."
+      "invoiceCount": "{{count}} vente(s) à crédit"
     },
     "statement": {
-      "title": "État de compte",
-      "period": "Période",
-      "origin": "Origine",
-      "summary": "Récapitulatif",
-      "openingBalance": "Solde initial",
-      "closingBalance": "Solde final",
-      "invoiced": "Factures",
-      "credited": "Avoirs",
-      "paid": "Règlements",
-      "advances": "Avances non imputées",
-      "document": "Pièce",
-      "debit": "Débit",
-      "credit": "Crédit",
-      "kinds": {
-        "INVOICE": "Facture",
-        "CREDIT_NOTE": "Avoir",
-        "PAYMENT": "Règlement"
-      }
+      "title": "État de compte"
     },
     "payables": {
       "title": "Dettes fournisseurs",
-      "subtitle": "Ce que la société doit, par fournisseur, avec son échéancier.",
+      "subtitle": "Ce que la pharmacie doit, par fournisseur, avec son échéancier.",
       "tabs": {
         "outstanding": "Encours",
         "aging": "Balance âgée",
@@ -187,7 +154,7 @@
     },
     "payments": {
       "title": "Paiements",
-      "subtitle": "Encaissements clients et décaissements fournisseurs, imputés sur les factures.",
+      "subtitle": "Encaissements des ventes à crédit et décaissements fournisseurs, imputés sur les pièces.",
       "one": "Paiement",
       "tabs": {
         "in": "Encaissements",
@@ -206,14 +173,14 @@
       "document": "Pièce",
       "allocate": "Imputer",
       "spread": "Répartir le montant",
-      "openDocuments": "Factures ouvertes",
-      "choosePartyFirst": "Choisissez d'abord la partie pour voir ses factures ouvertes.",
-      "noOpenDocuments": "Aucune facture ouverte : le paiement sera enregistré en avance.",
+      "openDocuments": "Pièces ouvertes",
+      "choosePartyFirst": "Choisissez d'abord la partie pour voir ses pièces ouvertes.",
+      "noOpenDocuments": "Aucune pièce ouverte : le paiement sera enregistré en avance.",
       "overAllocated": "La somme des imputations dépasse le montant du paiement.",
       "accountFromMethod": "Compte proposé par le mode de paiement.",
       "referenceRequired": "Ce mode exige une référence de transaction.",
-      "newIn": "Nouvel encaissement",
-      "newInHint": "Règlement reçu d'un client, imputé sur ses factures ouvertes.",
+      "newIn": "Nouvel encaissement client",
+      "newInHint": "Règlement reçu d'un client, imputé sur ses ventes à crédit ouvertes.",
       "newOut": "Nouveau décaissement",
       "newOutHint": "Règlement à un fournisseur ; au-delà du seuil, il part en autorisation.",
       "createdIn": "Encaissement {{number}} enregistré",
@@ -246,14 +213,14 @@
     },
     "expenses": {
       "title": "Dépenses",
-      "subtitle": "Charges de fonctionnement : saisie, approbation, règlement.",
+      "subtitle": "Charges de fonctionnement par agence : saisie, approbation, règlement.",
       "one": "Dépense",
       "new": "Nouvelle dépense",
       "newHint": "Joignez le justificatif : il reste attaché à la pièce.",
       "created": "Dépense enregistrée",
       "category": "Catégorie",
       "categories": "Catégories",
-      "categoriesHint": "Chaque catégorie peut porter son compte de charge.",
+      "categoriesHint": "Loyer, électricité, salaires, transport… vos propres catégories.",
       "categoryCreated": "Catégorie créée",
       "noCategories": "Aucune catégorie",
       "noCategory": "Sans catégorie",
@@ -278,7 +245,8 @@
         "rejeter": "Dépense {{number}} rejetée",
         "payer": "Dépense {{number}} payée",
         "annuler": "Dépense {{number}} annulée"
-      }
+      },
+      "branch": "Agence"
     },
     "treasury": {
       "transfer": "Transfert",
@@ -300,13 +268,13 @@
       "noMovementsHint": "Aucun mouvement sur ce compte pour la période choisie."
     },
     "cash": {
-      "title": "Caisse",
-      "subtitle": "Caisses de la société : solde, journal, dépôts et retraits.",
-      "account": "Caisse",
-      "new": "Nouvelle caisse",
+      "title": "Tiroirs-caisses",
+      "subtitle": "Les tiroirs-caisses de la pharmacie : solde, journal, dépôts et retraits.",
+      "account": "Tiroir-caisse",
+      "new": "Nouveau tiroir-caisse",
       "newHint": "Le solde d'ouverture crée un mouvement d'ouverture.",
-      "created": "Caisse créée",
-      "empty": "Aucune caisse",
+      "created": "Tiroir-caisse créé",
+      "empty": "Aucun tiroir-caisse",
       "emptyHint": "Créez une caisse pour encaisser au comptant."
     },
     "bank": {
@@ -341,14 +309,13 @@
     },
     "methods": {
       "title": "Modes de paiement",
-      "subtitle": "Espèces, virement, chèque, Mobile Money, carte : configurables, jamais codés en dur.",
+      "subtitle": "Espèces, Mobile Money, carte, assurance, virement, chèque : configurables, jamais codés en dur.",
       "new": "Nouveau mode",
       "edit": "Modifier le mode",
       "formHint": "Un mode lié à un compte évite de le choisir à chaque encaissement.",
       "created": "Mode de paiement créé",
       "saved": "Mode de paiement enregistré",
       "kind": "Type",
-      "nameAr": "Nom en arabe",
       "provider": "Fournisseur",
       "providerHint": "Opérateur Mobile Money, réseau de carte… laissé vide, à renseigner.",
       "providerMissing": "À configurer",
@@ -361,7 +328,8 @@
       "noAccount": "Aucun compte lié",
       "reference": "Référence exigée",
       "empty": "Aucun mode de paiement",
-      "emptyHint": "Créez au moins un mode pour enregistrer un paiement."
+      "emptyHint": "Créez au moins un mode pour enregistrer un paiement.",
+      "availableAtPos": "Proposé à la caisse"
     },
     "paper": {
       "taxNumber": "NIF",

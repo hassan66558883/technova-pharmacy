@@ -15,6 +15,7 @@ import { DashboardModule } from "./modules/dashboard/dashboard.module.js";
 import { DataImportModule } from "./modules/data-import/data-import.module.js";
 import { FinanceModule } from "./modules/finance/finance.module.js";
 import { NotificationsModule } from "./modules/notifications/notifications.module.js";
+import { OnboardingModule } from "./modules/onboarding/onboarding.module.js";
 import { PlatformModule } from "./modules/platform/platform.module.js";
 import { ProcurementModule } from "./modules/procurement/procurement.module.js";
 import { RolesModule } from "./modules/roles/roles.module.js";
@@ -49,6 +50,7 @@ import { WarehousesModule } from "./modules/warehouses/warehouses.module.js";
     DataImportModule,
     CodesModule,
     PlatformModule,
+    OnboardingModule,
   ],
   controllers: [SystemController],
   providers: [

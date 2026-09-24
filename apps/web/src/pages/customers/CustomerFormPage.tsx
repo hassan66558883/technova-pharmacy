@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CURRENCIES, CUSTOMER_TYPES, nonNegativeMoneySchema, percentSchema } from "@technova/shared";
+import { CUSTOMER_TYPES } from "@technova/shared";
 import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, ShieldAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -12,69 +13,52 @@ import { Checkbox, Input, Select, Textarea } from "@/components/ui/Field";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
-import { api, ApiError } from "@/services/api";
+import { FormAlert, nullable } from "@/pages/catalogue/shared";
+import { api } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
-import { useSalesReps, type CustomerRow } from "./types";
+import type { CustomerRow } from "./types";
 
 /**
- * Le formulaire accepte des chaînes vides (un champ effacé) et les convertit
- * en `null` à l'envoi ; les formats stricts (téléphone, courriel) sont vérifiés
- * par l'API, dont les erreurs de champ reviennent sur le champ concerné.
+ * La fiche client : un patient, une entreprise ou une institution. Les données
+ * médicales (date de naissance, allergies, assurance) ne s'affichent et ne se
+ * modifient que pour qui en a le droit ; la vente à crédit exige la
+ * fonctionnalité du plan.
  */
+
+const text = (max: number) => z.string().trim().max(max);
+const decimal = z.string().trim().regex(/^\d{0,14}(\.\d{1,2})?$/, "Nombre invalide");
+
 const formSchema = z.object({
   name: z.string().trim().min(2).max(160),
-  legalName: z.string().trim().max(200),
   customerType: z.enum(CUSTOMER_TYPES),
-  contactName: z.string().trim().max(120),
-  phone: z.string().trim().max(24),
-  email: z.string().trim().max(160),
-  address: z.string().trim().max(400),
-  city: z.string().trim().max(80),
-  country: z.string().trim().max(80),
-  taxNumber: z.string().trim().max(60),
-  registrationNumber: z.string().trim().max(60),
-  licenseNumber: z.string().trim().max(60),
-  licenseExpiresAt: z.string(),
-  creditLimit: nonNegativeMoneySchema,
-  paymentTermDays: z.number().int().min(0).max(365),
-  discountPercent: percentSchema,
-  currency: z.enum(CURRENCIES),
+  contactName: text(120),
+  phone: text(40),
+  email: z.union([z.literal(""), z.email()]),
+  address: text(400),
+  city: text(80),
+  birthDate: z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]),
+  gender: z.enum(["", "M", "F"]),
+  taxNumber: text(60),
+  insuranceNumber: text(60),
+  allergies: text(1000),
   allowCredit: z.boolean(),
-  salesRepId: z.string(),
-  notes: z.string().trim().max(2000),
+  creditLimit: decimal,
+  paymentTermDays: z.coerce.number().int().min(0).max(365),
+  discountPercent: z.string().trim().regex(/^\d{0,3}(\.\d{1,2})?$/, "Pourcentage invalide"),
+  notes: text(2000),
 });
 type FormValues = z.infer<typeof formSchema>;
 
-const TEXT_FIELDS = ["legalName", "contactName", "phone", "email", "address", "city", "country", "taxNumber", "registrationNumber", "licenseNumber", "licenseExpiresAt", "notes", "salesRepId"] as const;
+const EMPTY: FormValues = {
+  name: "", customerType: "INDIVIDUAL", contactName: "", phone: "", email: "", address: "", city: "", birthDate: "", gender: "",
+  taxNumber: "", insuranceNumber: "", allergies: "", allowCredit: false, creditLimit: "0", paymentTermDays: 0, discountPercent: "0", notes: "",
+};
 
-function toBody(values: FormValues) {
-  const body: Record<string, unknown> = { ...values };
-  for (const key of TEXT_FIELDS) body[key] = values[key] === "" ? null : values[key];
-  return body;
-}
-
-function toValues(customer: CustomerRow): FormValues {
+function toValues(c: CustomerRow): FormValues {
   return {
-    name: customer.name,
-    legalName: customer.legalName ?? "",
-    customerType: customer.customerType as FormValues["customerType"],
-    contactName: customer.contactName ?? "",
-    phone: customer.phone ?? "",
-    email: customer.email ?? "",
-    address: customer.address ?? "",
-    city: customer.city ?? "",
-    country: customer.country ?? "",
-    taxNumber: customer.taxNumber ?? "",
-    registrationNumber: customer.registrationNumber ?? "",
-    licenseNumber: customer.licenseNumber ?? "",
-    licenseExpiresAt: customer.licenseExpiresAt ?? "",
-    creditLimit: customer.creditLimit,
-    paymentTermDays: customer.paymentTermDays,
-    discountPercent: customer.discountPercent,
-    currency: customer.currency as FormValues["currency"],
-    allowCredit: customer.allowCredit,
-    salesRepId: customer.salesRepId ?? "",
-    notes: customer.notes ?? "",
+    name: c.name, customerType: c.customerType, contactName: c.contactName ?? "", phone: c.phone ?? "", email: c.email ?? "", address: c.address ?? "", city: c.city ?? "",
+    birthDate: c.birthDate ?? "", gender: c.gender ?? "", taxNumber: c.taxNumber ?? "", insuranceNumber: c.insuranceNumber ?? "", allergies: c.allergies ?? "",
+    allowCredit: c.allowCredit, creditLimit: c.creditLimit, paymentTermDays: c.paymentTermDays, discountPercent: c.discountPercent, notes: c.notes ?? "",
   };
 }
 
@@ -83,135 +67,103 @@ export function CustomerFormPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const toast = useToast();
-  const { user: me, can } = useAuth();
+  const { can, hasFeature } = useAuth();
   const [formError, setFormError] = useState<string | null>(null);
   const isEdit = Boolean(id);
+  const seesSensitive = can("prescriptions.dispense") || can("customers.update");
+  const creditAvailable = hasFeature("CUSTOMER_CREDIT");
 
   const customer = useQuery({ queryKey: ["customers", id], queryFn: () => api<CustomerRow>(`/clients/${id}`), enabled: isEdit });
-  const salesReps = useSalesReps();
-  const isRestrictedRep = !can("users.view");
-
-  const form = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      name: "", legalName: "", customerType: "PHARMACY", contactName: "", phone: "", email: "", address: "", city: "", country: "",
-      taxNumber: "", registrationNumber: "", licenseNumber: "", licenseExpiresAt: "", creditLimit: "0", paymentTermDays: 0,
-      discountPercent: "0", currency: (me?.companyCurrency as FormValues["currency"]) ?? "XAF", allowCredit: false, salesRepId: "", notes: "",
-    },
-  });
+  const form = useForm<FormValues>({ resolver: zodResolver(formSchema) as never, defaultValues: EMPTY });
   useEffect(() => {
     if (customer.data) form.reset(toValues(customer.data));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [customer.data]);
 
-  const onSubmit = form.handleSubmit(async (values) => {
+  const type = form.watch("customerType");
+  const allowCredit = form.watch("allowCredit");
+  const errors = form.formState.errors;
+
+  const onSubmit = form.handleSubmit(async (v) => {
     setFormError(null);
+    const body: Record<string, unknown> = {
+      name: v.name.trim(), customerType: v.customerType, contactName: nullable(v.contactName), phone: nullable(v.phone), email: nullable(v.email),
+      address: nullable(v.address), city: nullable(v.city), taxNumber: nullable(v.taxNumber), notes: nullable(v.notes),
+      allowCredit: creditAvailable ? v.allowCredit : false, creditLimit: v.creditLimit || "0", paymentTermDays: v.paymentTermDays, discountPercent: v.discountPercent || "0",
+    };
+    // Les données médicales ne partent que si l'utilisateur peut les voir : sinon, elles resteraient effacées par erreur.
+    if (seesSensitive) Object.assign(body, { birthDate: nullable(v.birthDate), gender: v.gender || null, insuranceNumber: nullable(v.insuranceNumber), allergies: nullable(v.allergies) });
     try {
-      const body = toBody(values);
-      if (isRestrictedRep) delete body.salesRepId; // l'API affecte le commercial à lui-même
       const saved = isEdit ? await api<CustomerRow>(`/clients/${id}`, { method: "PATCH", body }) : await api<CustomerRow>("/clients", { method: "POST", body });
       toast.success(isEdit ? t("customers.updated") : t("customers.created"));
-      navigate(`/clients/${saved.id}`);
+      navigate(`/clients/${saved.id}`, { replace: true });
     } catch (error) {
-      if (error instanceof ApiError && error.details?.length) {
-        for (const [field, message] of Object.entries(error.fieldErrors())) form.setError(field as keyof FormValues, { message });
-      }
       setFormError(apiErrorMessage(error, t));
     }
   });
 
-  const errors = form.formState.errors as Record<string, { message?: string } | undefined>;
-  const allowCredit = form.watch("allowCredit");
-
-  if (isEdit && (customer.isLoading || !customer.data)) {
-    return (
-      <>
-        <PageHeader title={t("customers.edit")} />
-        <TableSkeleton rows={6} columns={2} />
-      </>
-    );
-  }
+  const title = isEdit ? t("customers.edit") : t("customers.new");
+  if (isEdit && customer.isLoading) return (<><PageHeader title={title} /><TableSkeleton rows={6} columns={2} /></>);
 
   return (
     <>
-      <PageHeader title={isEdit ? t("customers.edit") : t("customers.new")} subtitle={isEdit ? `${customer.data?.code} · ${customer.data?.name}` : t("customers.newHint")} trail={isEdit ? customer.data?.name : undefined} />
+      <PageHeader
+        title={title}
+        subtitle={customer.data ? `${customer.data.code} — ${customer.data.name}` : t("customers.newHint")}
+        actions={<Button variant="secondary" icon={<ArrowLeft className="size-4" aria-hidden />} onClick={() => navigate(isEdit ? `/clients/${id}` : "/clients")}>{t("common.back")}</Button>}
+      />
       <form onSubmit={onSubmit} className="flex flex-col gap-5" noValidate>
-        {formError ? (
-          <p className="rounded-md border border-bad-100 bg-bad-50 px-3 py-2 text-sm text-bad-700" role="alert">
-            {formError}
-          </p>
-        ) : null}
-
-        <FormSection title={t("customers.sections.identity")}>
-          <Input label={t("common.name")} required error={errors.name ? t("common.required") : undefined} {...form.register("name")} />
-          <Input label={t("customers.legalName")} {...form.register("legalName")} />
+        <FormAlert message={formError} />
+        <FormSection title={t("customers.sections.identity")} columns={3}>
           <Select label={t("customers.type")} required {...form.register("customerType")}>
-            {CUSTOMER_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {t(`customers.types.${type}`)}
-              </option>
-            ))}
+            {CUSTOMER_TYPES.map((c) => <option key={c} value={c}>{t(`customers.types.${c}`)}</option>)}
           </Select>
-          <Input label={t("customers.contact")} {...form.register("contactName")} />
-        </FormSection>
-
-        <FormSection title={t("customers.sections.contactDetails")}>
-          <Input label={t("common.phone")} error={errors.phone ? t("common.invalidPhone") : undefined} {...form.register("phone")} />
+          <Input label={type === "INDIVIDUAL" ? t("customers.fullName") : t("customers.companyName")} required error={errors.name?.message} wrapperClassName="sm:col-span-2" {...form.register("name")} />
+          {type !== "INDIVIDUAL" ? <Input label={t("customers.contactName")} {...form.register("contactName")} /> : null}
+          <Input label={t("common.phone")} {...form.register("phone")} />
           <Input label={t("auth.email")} type="email" error={errors.email ? t("common.invalidEmail") : undefined} {...form.register("email")} />
-          <Input label={t("common.address")} wrapperClassName="sm:col-span-2" {...form.register("address")} />
+          <Input label={t("common.address")} {...form.register("address")} />
           <Input label={t("common.city")} {...form.register("city")} />
-          <Input label={t("common.country")} {...form.register("country")} />
+          {type !== "INDIVIDUAL" ? <Input label={t("customers.taxNumber")} {...form.register("taxNumber")} /> : null}
         </FormSection>
 
-        <FormSection title={t("customers.sections.legal")} description={t("customers.sections.legalHint")} columns={2}>
-          <Input label={t("customers.taxNumber")} {...form.register("taxNumber")} />
-          <Input label={t("customers.registrationNumber")} {...form.register("registrationNumber")} />
-          <Input label={t("customers.licenseNumber")} {...form.register("licenseNumber")} />
-          <Input label={t("customers.licenseExpiresAt")} type="date" {...form.register("licenseExpiresAt")} />
+        {seesSensitive ? (
+          <FormSection title={t("customers.sections.medical")} description={t("customers.medicalHelp")} columns={3}>
+            {type === "INDIVIDUAL" ? (
+              <>
+                <Input label={t("customers.birthDate")} type="date" {...form.register("birthDate")} />
+                <Select label={t("customers.gender")} {...form.register("gender")}>
+                  <option value="">—</option>
+                  <option value="F">{t("customers.genders.F")}</option>
+                  <option value="M">{t("customers.genders.M")}</option>
+                </Select>
+              </>
+            ) : null}
+            <Input label={t("customers.insuranceNumber")} {...form.register("insuranceNumber")} />
+            {type === "INDIVIDUAL" ? <Textarea label={t("customers.allergies")} hint={t("customers.allergiesHint")} rows={2} wrapperClassName="sm:col-span-3" {...form.register("allergies")} /> : null}
+          </FormSection>
+        ) : (
+          <p className="text-ink-500 flex items-center gap-2 text-sm"><ShieldAlert className="size-4" aria-hidden />{t("customers.sensitiveHidden")}</p>
+        )}
+
+        <FormSection title={t("customers.sections.terms")} description={creditAvailable ? t("customers.termsHelp") : t("customers.creditNotInPlan")} columns={3}>
+          <Checkbox label={t("customers.allowCredit")} disabled={!creditAvailable} {...form.register("allowCredit")} />
+          {allowCredit && creditAvailable ? (
+            <>
+              <Input label={t("customers.creditLimit")} inputMode="decimal" error={errors.creditLimit ? t("common.invalidNumber") : undefined} {...form.register("creditLimit")} />
+              <Input label={t("customers.paymentTermDays")} type="number" {...form.register("paymentTermDays")} />
+            </>
+          ) : null}
+          <Input label={t("customers.discountPercent")} inputMode="decimal" error={errors.discountPercent ? t("common.invalidNumber") : undefined} {...form.register("discountPercent")} />
         </FormSection>
 
-        <FormSection title={t("customers.sections.terms")} columns={3}>
-          <Input label={t("customers.creditLimit")} inputMode="decimal" error={errors.creditLimit ? t("customers.invalidAmount") : undefined} {...form.register("creditLimit")} />
-          <Input label={t("customers.paymentTermDays")} type="number" min={0} max={365} error={errors.paymentTermDays ? t("customers.invalidDays") : undefined} {...form.register("paymentTermDays", { valueAsNumber: true })} />
-          <Input label={t("customers.discountPercent")} inputMode="decimal" error={errors.discountPercent ? t("customers.invalidPercent") : undefined} {...form.register("discountPercent")} />
-          <Select label={t("customers.currency")} {...form.register("currency")}>
-            {CURRENCIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </Select>
-          <div className="sm:col-span-2 self-end">
-            <Checkbox label={t("customers.allowCredit")} description={allowCredit ? t("customers.allowCreditOn") : t("customers.allowCreditOff")} {...form.register("allowCredit")} />
-          </div>
-        </FormSection>
-
-        <FormSection title={t("customers.sections.salesRep")} description={isRestrictedRep ? t("customers.salesRepSelf") : undefined} columns={1}>
-          {isRestrictedRep ? (
-            <Input label={t("customers.salesRep")} value={me?.fullName ?? ""} disabled readOnly />
-          ) : (
-            <Select label={t("customers.salesRep")} {...form.register("salesRepId")}>
-              <option value="">{t("customers.noSalesRep")}</option>
-              {(salesReps.data ?? []).map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.fullName}
-                </option>
-              ))}
-            </Select>
-          )}
-        </FormSection>
-
-        <FormSection title={t("customers.sections.notes")} columns={1}>
-          <Textarea label={t("customers.notes")} rows={4} {...form.register("notes")} />
+        <FormSection title={t("common.notes")} columns={1}>
+          <Textarea label={t("common.notes")} rows={3} {...form.register("notes")} />
         </FormSection>
 
         <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => navigate(isEdit ? `/clients/${id}` : "/clients")}>
-            {t("common.cancel")}
-          </Button>
-          <Button type="submit" loading={form.formState.isSubmitting}>
-            {t("common.save")}
-          </Button>
+          <Button variant="secondary" onClick={() => navigate(isEdit ? `/clients/${id}` : "/clients")}>{t("common.cancel")}</Button>
+          <Button type="submit" loading={form.formState.isSubmitting}>{t("common.save")}</Button>
         </div>
       </form>
     </>

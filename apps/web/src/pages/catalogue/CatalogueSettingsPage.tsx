@@ -42,7 +42,7 @@ export function CatalogueSettingsPanel() {
 
 // --- Unités ------------------------------------------------------------------
 
-const unitForm = createUnitSchema.extend({ nameAr: z.string().trim().max(80).optional(), symbol: z.string().trim().max(12).optional() });
+const unitForm = createUnitSchema.extend({ symbol: z.string().trim().max(12).optional() });
 type UnitValues = z.infer<typeof unitForm>;
 
 function UnitsSection() {
@@ -146,12 +146,12 @@ function UnitModal({ unit, onClose, onSaved }: { unit: UnitRow | null; onClose: 
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<UnitValues>({
     resolver: zodResolver(unitForm),
-    defaultValues: unit ? { code: unit.code, name: unit.name, nameAr: unit.nameAr ?? "", symbol: unit.symbol ?? "" } : { code: "", name: "", nameAr: "", symbol: "" },
+    defaultValues: unit ? { code: unit.code, name: unit.name, symbol: unit.symbol ?? "" } : { code: "", name: "", symbol: "" },
   });
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
     try {
-      const body = { code: values.code, name: values.name, nameAr: nullable(values.nameAr), symbol: nullable(values.symbol) };
+      const body = { code: values.code, name: values.name, symbol: nullable(values.symbol) };
       if (unit) await api(`/unites/${unit.id}`, { method: "PATCH", body });
       else await api("/unites", { method: "POST", body });
       toast.success(t("catalogue.units.saved"));
@@ -182,7 +182,6 @@ function UnitModal({ unit, onClose, onSaved }: { unit: UnitRow | null; onClose: 
         <Input label={t("common.code")} required error={errors.code ? t("catalogue.common.invalidCode") : undefined} {...form.register("code")} />
         <Input label={t("catalogue.units.symbol")} {...form.register("symbol")} />
         <Input label={t("common.name")} required error={errors.name ? t("common.required") : undefined} {...form.register("name")} />
-        <Input label={t("catalogue.common.nameAr")} dir="rtl" {...form.register("nameAr")} />
       </form>
     </Modal>
   );

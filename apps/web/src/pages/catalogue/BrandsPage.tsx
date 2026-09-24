@@ -92,11 +92,6 @@ export function BrandsPage() {
                 <Td className="font-mono text-xs">{row.code}</Td>
                 <Td>
                   <p className="text-ink-900 font-semibold">{localName(row, i18n.language)}</p>
-                  {row.nameAr && i18n.language !== "ar" ? (
-                    <p className="text-ink-500 text-xs" dir="rtl">
-                      {row.nameAr}
-                    </p>
-                  ) : null}
                 </Td>
                 <Td>{row.manufacturer?.name ?? "—"}</Td>
                 <Td align="end" className="tabular">
@@ -141,7 +136,7 @@ export function BrandsPage() {
   );
 }
 
-const brandForm = createBrandSchema.extend({ nameAr: z.string().trim().max(120).optional(), manufacturerId: z.string().optional(), status: z.enum(["ACTIVE", "INACTIVE"]) });
+const brandForm = createBrandSchema.extend({ manufacturerId: z.string().optional(), status: z.enum(["ACTIVE", "INACTIVE"]) });
 type BrandValues = z.infer<typeof brandForm>;
 
 function BrandModal({ brand, onClose, onSaved }: { brand: BrandRow | null; onClose: () => void; onSaved: () => void }) {
@@ -152,13 +147,13 @@ function BrandModal({ brand, onClose, onSaved }: { brand: BrandRow | null; onClo
   const form = useForm<BrandValues>({
     resolver: zodResolver(brandForm),
     defaultValues: brand
-      ? { code: brand.code, name: brand.name, nameAr: brand.nameAr ?? "", manufacturerId: brand.manufacturerId ?? "", status: brand.status as BrandValues["status"] }
-      : { code: "", name: "", nameAr: "", manufacturerId: "", status: "ACTIVE" },
+      ? { code: brand.code, name: brand.name, manufacturerId: brand.manufacturerId ?? "", status: brand.status as BrandValues["status"] }
+      : { code: "", name: "", manufacturerId: "", status: "ACTIVE" },
   });
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
     try {
-      const body = { code: values.code, name: values.name, nameAr: nullable(values.nameAr), manufacturerId: nullable(values.manufacturerId), status: values.status };
+      const body = { code: values.code, name: values.name, manufacturerId: nullable(values.manufacturerId), status: values.status };
       if (brand) await api(`/marques/${brand.id}`, { method: "PATCH", body });
       else await api("/marques", { method: "POST", body });
       toast.success(t("catalogue.brands.saved"));
@@ -196,7 +191,6 @@ function BrandModal({ brand, onClose, onSaved }: { brand: BrandRow | null; onClo
           ))}
         </Select>
         <Input label={t("common.name")} required error={errors.name ? t("common.required") : undefined} {...form.register("name")} />
-        <Input label={t("catalogue.common.nameAr")} dir="rtl" {...form.register("nameAr")} />
         {brand ? (
           <Select label={t("common.status")} {...form.register("status")}>
             <option value="ACTIVE">{t("status.ACTIVE")}</option>

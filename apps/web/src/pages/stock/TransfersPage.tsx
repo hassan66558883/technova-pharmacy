@@ -29,7 +29,7 @@ export function TransfersPage() {
   const list = useListQuery();
   const [selected, setSelected] = useDetailParam();
   const [creating, setCreating] = useState(false);
-  const currency = user?.companyCurrency ?? "XAF";
+  const currency = user?.tenantCurrency ?? "XAF";
 
   const transfers = useQuery({
     queryKey: ["stock", "transfers", list.page, list.pageSize, list.q, list.filters],
@@ -182,7 +182,7 @@ function TransferDetailModal({ id, onClose }: { id: string; onClose: () => void 
   const [received, setReceived] = useState<Record<string, string>>({});
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const currency = user?.companyCurrency ?? "XAF";
+  const currency = user?.tenantCurrency ?? "XAF";
 
   const transfer = useQuery({ queryKey: ["stock", "transfer", id], queryFn: () => api<TransferRow>(`/stocks/transferts/${id}`) });
   const act = useMutation({

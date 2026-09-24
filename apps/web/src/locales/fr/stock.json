@@ -22,7 +22,6 @@
     "receivedExceedsShipped": "La quantité reçue dépasse la quantité expédiée.",
     "nothingToAdjust": "Aucune ligne ne présente d'écart avec le stock actuel.",
     "invalidAdjustmentStatus": "Action impossible : l'ajustement est {{status}}.",
-    "selfApproval": "Le demandeur ne peut pas approuver son propre ajustement.",
     "nothingToCount": "Aucune ligne de stock à inventorier dans cet entrepôt.",
     "invalidCountStatus": "Action impossible : l'inventaire est {{status}}.",
     "countIncomplete": "{{missing}} ligne(s) ne sont pas encore comptées."
@@ -134,7 +133,8 @@
       "OPENING_STOCK": "Stock initial",
       "RESERVATION": "Réservation",
       "RESERVATION_RELEASE": "Libération de réservation",
-      "DESTRUCTION": "Destruction"
+      "DESTRUCTION": "Destruction",
+      "SALE_CANCELLATION": "Annulation de vente"
     },
     "expiry": {
       "title": "Expiration",
@@ -177,7 +177,7 @@
     },
     "transfers": {
       "title": "Transferts",
-      "subtitle": "Déplacements de stock entre entrepôts : approbation, expédition lot par lot, réception avec écarts.",
+      "subtitle": "Déplacements de stock entre entrepôts et agences : approbation, expédition lot par lot, réception avec écarts.",
       "one": "Transfert",
       "new": "Nouveau transfert",
       "empty": "Aucun transfert",
@@ -271,6 +271,22 @@
         "approuver": "Inventaire {{number}} approuvé",
         "annuler": "Inventaire {{number}} annulé"
       }
+    },
+    "types": {
+      "PURCHASE_RECEIPT": "Réception fournisseur",
+      "SALE": "Vente",
+      "CUSTOMER_RETURN": "Retour client",
+      "SUPPLIER_RETURN": "Retour fournisseur",
+      "TRANSFER_OUT": "Transfert sortant",
+      "TRANSFER_IN": "Transfert entrant",
+      "ADJUSTMENT": "Ajustement",
+      "DAMAGE": "Casse",
+      "EXPIRY": "Expiration",
+      "RECALL": "Rappel",
+      "INVENTORY_COUNT": "Inventaire",
+      "OPENING_STOCK": "Stock initial",
+      "DESTRUCTION": "Destruction",
+      "SALE_CANCELLATION": "Annulation de vente"
     }
   }
 }

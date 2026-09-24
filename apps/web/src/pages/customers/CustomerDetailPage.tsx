@@ -1,7 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { passwordSchema } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, Ban, CircleCheck, KeyRound, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { Archive, Ban, CircleCheck, Pencil, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -10,7 +9,7 @@ import { z } from "zod";
 import { Badge, StatusBadge } from "@/components/ui/Badge";
 import { Button, IconButton } from "@/components/ui/Button";
 import { Detail, StatCard, StatCardSkeleton, TableSkeleton } from "@/components/ui/Cards";
-import { Checkbox, Input, Select, Textarea } from "@/components/ui/Field";
+import { Checkbox, Input, Textarea } from "@/components/ui/Field";
 import { ConfirmDialog, Modal } from "@/components/ui/Modal";
 import { PageHeader, PageTabs, TabPanel } from "@/components/ui/PageHeader";
 import { EmptyState, TableShell, Td, Th, Tr } from "@/components/ui/Table";
@@ -19,16 +18,16 @@ import { useToast } from "@/contexts/ToastContext";
 import { api } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
 import { formatDate, formatDateTime, formatMoney, formatPercent } from "@/utils/format";
-import type { CustomerAddress, CustomerBalance, CustomerContact, CustomerRow, PortalUser } from "./types";
+import type { CustomerBalance, CustomerContact, CustomerHistory, CustomerRow } from "./types";
 
-type Tab = "profile" | "contacts" | "addresses" | "history" | "portal";
+type Tab = "profile" | "contacts" | "history";
 
 const emptyToNull = (values: Record<string, unknown>) => Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v === "" ? null : v]));
 
 export function CustomerDetailPage() {
   const { t } = useTranslation();
   const { id = "" } = useParams<{ id: string }>();
-  const { can } = useAuth();
+  const { can, hasFeature, user } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -37,10 +36,8 @@ export function CustomerDetailPage() {
   const [archiving, setArchiving] = useState(false);
 
   const customer = useQuery({ queryKey: ["customers", id], queryFn: () => api<CustomerRow>(`/clients/${id}`) });
-  const balance = useQuery({ queryKey: ["customers", id, "balance"], queryFn: () => api<CustomerBalance>(`/clients/${id}/solde`) });
+  const balance = useQuery({ queryKey: ["customers", id, "balance"], queryFn: () => api<CustomerBalance>(`/clients/${id}/solde`), enabled: hasFeature("CUSTOMER_CREDIT") });
   const contacts = useQuery({ queryKey: ["customers", id, "contacts"], queryFn: () => api<CustomerContact[]>(`/clients/${id}/contacts`) });
-  const addresses = useQuery({ queryKey: ["customers", id, "addresses"], queryFn: () => api<CustomerAddress[]>(`/clients/${id}/adresses`) });
-  const portalUsers = useQuery({ queryKey: ["customers", id, "portal"], queryFn: () => api<PortalUser[]>(`/clients/${id}/utilisateur-portail`) });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["customers"] });
 
@@ -55,7 +52,7 @@ export function CustomerDetailPage() {
   });
 
   const data = customer.data;
-  const currency = data?.currency ?? "XAF";
+  const currency = user?.tenantCurrency ?? "XAF";
 
   return (
     <>
@@ -72,7 +69,7 @@ export function CustomerDetailPage() {
                     {t("common.edit")}
                   </Button>
                   {data.status === "BLOCKED" ? (
-                    can("customers.approve") ? (
+                    can("customers.update") ? (
                       <Button variant="secondary" icon={<CircleCheck className="size-4" aria-hidden />} onClick={() => setStatusTarget("ACTIVE")}>
                         {t("customers.unblock")}
                       </Button>
@@ -95,6 +92,7 @@ export function CustomerDetailPage() {
         }
       />
 
+      {hasFeature("CUSTOMER_CREDIT") ? (
       <div className="mb-5 grid gap-4 sm:grid-cols-3">
         {balance.data ? (
           <>
@@ -110,6 +108,7 @@ export function CustomerDetailPage() {
           </>
         )}
       </div>
+      ) : null}
 
       <PageTabs
         value={tab}
@@ -118,9 +117,7 @@ export function CustomerDetailPage() {
         options={[
           { value: "profile", label: t("customers.tabs.profile") },
           { value: "contacts", label: t("customers.tabs.contacts"), count: contacts.data?.length },
-          { value: "addresses", label: t("customers.tabs.addresses"), count: addresses.data?.length },
           { value: "history", label: t("customers.tabs.history") },
-          { value: "portal", label: t("customers.tabs.portal"), count: portalUsers.data?.length },
         ]}
       />
       <TabPanel className="p-5">
@@ -130,12 +127,8 @@ export function CustomerDetailPage() {
           <ProfileTab customer={data} />
         ) : tab === "contacts" ? (
           <ContactsTab customerId={id} rows={contacts.data ?? []} loading={contacts.isLoading} onChanged={invalidate} />
-        ) : tab === "addresses" ? (
-          <AddressesTab customerId={id} rows={addresses.data ?? []} loading={addresses.isLoading} onChanged={invalidate} />
-        ) : tab === "history" ? (
-          <HistoryTab id={id} />
         ) : (
-          <PortalTab customerId={id} rows={portalUsers.data ?? []} loading={portalUsers.isLoading} onChanged={invalidate} />
+          <HistoryTab id={id} />
         )}
       </TabPanel>
 
@@ -165,7 +158,8 @@ export function CustomerDetailPage() {
 
 function ProfileTab({ customer }: { customer: CustomerRow }) {
   const { t } = useTranslation();
-  const licenseExpired = customer.licenseExpiresAt ? new Date(customer.licenseExpiresAt) < new Date() : false;
+  const { user } = useAuth();
+  const currency = user?.tenantCurrency ?? "XAF";
   return (
     <div className="grid gap-8 lg:grid-cols-2">
       <dl className="grid gap-4 sm:grid-cols-2">
@@ -173,33 +167,35 @@ function ProfileTab({ customer }: { customer: CustomerRow }) {
           <StatusBadge status={customer.status} />
         </Detail>
         <Detail label={t("customers.type")}>{t(`customers.types.${customer.customerType}`, { defaultValue: customer.customerType })}</Detail>
-        <Detail label={t("customers.legalName")}>{customer.legalName}</Detail>
-        <Detail label={t("customers.contact")}>{customer.contactName}</Detail>
+        {customer.customerType !== "INDIVIDUAL" ? <Detail label={t("customers.contactName")}>{customer.contactName}</Detail> : null}
         <Detail label={t("common.phone")}>{customer.phone}</Detail>
         <Detail label={t("auth.email")}>{customer.email}</Detail>
         <Detail label={t("common.address")} className="sm:col-span-2">
-          {[customer.address, customer.city, customer.country].filter(Boolean).join(", ") || null}
+          {[customer.address, customer.city].filter(Boolean).join(", ") || null}
         </Detail>
-        <Detail label={t("customers.salesRep")}>{customer.salesRep?.fullName}</Detail>
+        {customer.taxNumber ? <Detail label={t("customers.taxNumber")}>{customer.taxNumber}</Detail> : null}
         <Detail label={t("customers.createdAt")}>{formatDateTime(customer.createdAt)}</Detail>
       </dl>
       <dl className="grid gap-4 sm:grid-cols-2">
-        <Detail label={t("customers.taxNumber")}>{customer.taxNumber}</Detail>
-        <Detail label={t("customers.registrationNumber")}>{customer.registrationNumber}</Detail>
-        <Detail label={t("customers.licenseNumber")}>{customer.licenseNumber}</Detail>
-        <Detail label={t("customers.licenseExpiresAt")}>
-          {customer.licenseExpiresAt ? (
-            <span className="flex items-center gap-2">
-              {formatDate(customer.licenseExpiresAt)}
-              {licenseExpired ? <Badge tone="danger">{t("status.EXPIRED")}</Badge> : null}
-            </span>
-          ) : null}
+        {customer.sensitiveHidden ? (
+          <p className="text-ink-500 flex items-center gap-2 text-sm sm:col-span-2"><ShieldAlert className="size-4" aria-hidden />{t("customers.sensitiveHidden")}</p>
+        ) : (
+          <>
+            {customer.customerType === "INDIVIDUAL" ? <Detail label={t("customers.birthDate")}>{customer.birthDate ? formatDate(customer.birthDate) : null}</Detail> : null}
+            {customer.customerType === "INDIVIDUAL" ? <Detail label={t("customers.gender")}>{customer.gender ? t(`customers.genders.${customer.gender}`) : null}</Detail> : null}
+            <Detail label={t("customers.insuranceNumber")}>{customer.insuranceNumber}</Detail>
+            {customer.customerType === "INDIVIDUAL" ? (
+              <Detail label={t("customers.allergies")} className="sm:col-span-2">
+                {customer.allergies ? <Badge tone="danger">{customer.allergies}</Badge> : null}
+              </Detail>
+            ) : null}
+          </>
+        )}
+        <Detail label={t("customers.allowCredit")}>
+          {customer.allowCredit ? `${formatMoney(customer.creditLimit, currency)} · ${t("customers.termsDays", { count: customer.paymentTermDays })}` : t("customers.cashOnly")}
         </Detail>
-        <Detail label={t("customers.paymentTermDays")}>{customer.allowCredit ? t("customers.termsDays", { count: customer.paymentTermDays }) : t("customers.cashOnly")}</Detail>
         <Detail label={t("customers.discountPercent")}>{formatPercent(customer.discountPercent)}</Detail>
-        <Detail label={t("customers.currency")}>{customer.currency}</Detail>
-        <Detail label={t("customers.allowCredit")}>{customer.allowCredit ? t("customers.yes") : t("customers.no")}</Detail>
-        <Detail label={t("customers.notes")} className="sm:col-span-2">
+        <Detail label={t("common.notes")} className="sm:col-span-2">
           {customer.notes ? <span className="whitespace-pre-wrap">{customer.notes}</span> : null}
         </Detail>
       </dl>
@@ -394,186 +390,16 @@ function ContactModal({ customerId, contact, onClose, onSaved }: { customerId: s
 
 // --- Adresses de livraison --------------------------------------------------
 
-const addressSchema = z.object({
-  label: z.string().trim().min(1).max(80),
-  address: z.string().trim().min(1).max(400),
-  city: z.string().trim().max(80),
-  country: z.string().trim().max(80),
-  phone: z.string().trim().max(24),
-  contactName: z.string().trim().max(120),
-  latitude: z.string().trim(),
-  longitude: z.string().trim(),
-  isDefault: z.boolean(),
-});
-type AddressValues = z.infer<typeof addressSchema>;
-
-function AddressesTab({ customerId, rows, loading, onChanged }: { customerId: string; rows: CustomerAddress[]; loading: boolean; onChanged: () => void }) {
-  const { t } = useTranslation();
-  const { can } = useAuth();
-  const toast = useToast();
-  const [modal, setModal] = useState<CustomerAddress | "new" | null>(null);
-  const [removing, setRemoving] = useState<CustomerAddress | null>(null);
-  const remove = useMutation({
-    mutationFn: (address: CustomerAddress) => api(`/clients/${customerId}/adresses/${address.id}`, { method: "DELETE" }),
-    onSuccess: () => {
-      toast.success(t("customers.addressRemoved"));
-      setRemoving(null);
-      onChanged();
-    },
-    onError: (error) => toast.error(apiErrorMessage(error, t)),
-  });
-  const editable = can("customers.update");
-  return (
-    <>
-      {editable ? (
-        <div className="mb-4 flex justify-end">
-          <Button size="sm" icon={<Plus className="size-4" aria-hidden />} onClick={() => setModal("new")}>
-            {t("customers.newAddress")}
-          </Button>
-        </div>
-      ) : null}
-      {loading ? (
-        <TableSkeleton />
-      ) : rows.length === 0 ? (
-        <EmptyState title={t("customers.noAddresses")} description={t("customers.noAddressesHint")} />
-      ) : (
-        <TableShell>
-          <thead>
-            <tr>
-              <Th>{t("customers.addressLabel")}</Th>
-              <Th>{t("common.address")}</Th>
-              <Th>{t("common.city")}</Th>
-              <Th>{t("customers.contact")}</Th>
-              <Th>{t("customers.coordinates")}</Th>
-              <Th align="end">{t("common.actions")}</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((a) => (
-              <Tr key={a.id} onClick={editable ? () => setModal(a) : undefined}>
-                <Td>
-                  <span className="text-ink-900 font-semibold">{a.label}</span>
-                  {a.isDefault ? <Badge tone="info" className="ms-2">{t("customers.defaultAddress")}</Badge> : null}
-                </Td>
-                <Td>{a.address}</Td>
-                <Td>{[a.city, a.country].filter(Boolean).join(", ") || "—"}</Td>
-                <Td>
-                  {a.contactName ?? "—"}
-                  {a.phone ? <span className="text-ink-500 block text-xs">{a.phone}</span> : null}
-                </Td>
-                <Td className="tabular text-xs">{a.latitude && a.longitude ? `${a.latitude}, ${a.longitude}` : "—"}</Td>
-                <Td align="end">
-                  {editable ? (
-                    <span onClick={(e) => e.stopPropagation()}>
-                      <IconButton label={t("common.delete")} icon={<Trash2 className="size-4" aria-hidden />} onClick={() => setRemoving(a)} />
-                    </span>
-                  ) : null}
-                </Td>
-              </Tr>
-            ))}
-          </tbody>
-        </TableShell>
-      )}
-      {modal ? (
-        <AddressModal
-          customerId={customerId}
-          address={modal === "new" ? null : modal}
-          onClose={() => setModal(null)}
-          onSaved={() => {
-            setModal(null);
-            onChanged();
-          }}
-        />
-      ) : null}
-      <ConfirmDialog open={removing !== null} title={t("customers.removeAddress")} message={t("customers.removeAddressConfirm", { name: removing?.label })} destructive loading={remove.isPending} onCancel={() => setRemoving(null)} onConfirm={() => removing && remove.mutate(removing)} />
-    </>
-  );
-}
-
-function AddressModal({ customerId, address, onClose, onSaved }: { customerId: string; address: CustomerAddress | null; onClose: () => void; onSaved: () => void }) {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const [formError, setFormError] = useState<string | null>(null);
-  const form = useForm<AddressValues>({
-    resolver: zodResolver(addressSchema),
-    defaultValues: address
-      ? { label: address.label, address: address.address, city: address.city ?? "", country: address.country ?? "", phone: address.phone ?? "", contactName: address.contactName ?? "", latitude: address.latitude ?? "", longitude: address.longitude ?? "", isDefault: address.isDefault }
-      : { label: "", address: "", city: "", country: "", phone: "", contactName: "", latitude: "", longitude: "", isDefault: false },
-  });
-  const onSubmit = form.handleSubmit(async (values) => {
-    setFormError(null);
-    try {
-      const body = { ...emptyToNull(values), latitude: values.latitude ? Number(values.latitude) : null, longitude: values.longitude ? Number(values.longitude) : null };
-      if (address) await api(`/clients/${customerId}/adresses/${address.id}`, { method: "PATCH", body });
-      else await api(`/clients/${customerId}/adresses`, { method: "POST", body });
-      toast.success(t("customers.addressSaved"));
-      onSaved();
-    } catch (error) {
-      setFormError(apiErrorMessage(error, t));
-    }
-  });
-  const errors = form.formState.errors;
-  return (
-    <Modal
-      open
-      title={address ? t("customers.editAddress") : t("customers.newAddress")}
-      onClose={onClose}
-      size="lg"
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
-          <Button type="submit" form="address-form" loading={form.formState.isSubmitting}>
-            {t("common.save")}
-          </Button>
-        </>
-      }
-    >
-      <form id="address-form" onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2" noValidate>
-        {formError ? (
-          <p className="rounded-md border border-bad-100 bg-bad-50 px-3 py-2 text-sm text-bad-700 sm:col-span-2" role="alert">
-            {formError}
-          </p>
-        ) : null}
-        <Input label={t("customers.addressLabel")} required hint={t("customers.addressLabelHint")} error={errors.label ? t("common.required") : undefined} {...form.register("label")} />
-        <Input label={t("customers.contact")} {...form.register("contactName")} />
-        <Input label={t("common.address")} required wrapperClassName="sm:col-span-2" error={errors.address ? t("common.required") : undefined} {...form.register("address")} />
-        <Input label={t("common.city")} {...form.register("city")} />
-        <Input label={t("common.country")} {...form.register("country")} />
-        <Input label={t("common.phone")} {...form.register("phone")} />
-        <div className="grid grid-cols-2 gap-3">
-          <Input label={t("customers.latitude")} inputMode="decimal" {...form.register("latitude")} />
-          <Input label={t("customers.longitude")} inputMode="decimal" {...form.register("longitude")} />
-        </div>
-        <div className="sm:col-span-2">
-          <Checkbox label={t("customers.defaultAddress")} description={t("customers.defaultAddressHint")} {...form.register("isDefault")} />
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-// --- Historique -------------------------------------------------------------
-
-interface CustomerHistory {
-  orders: Array<{ id: string; number: string; status: string; date: string; paymentMode: string; total: string; warehouseName: string }>;
-  invoices: Array<{ id: string; number: string; status: string; issueDate: string; dueDate: string; paymentMode: string; total: string; balance: string }>;
-  creditNotes: Array<{ id: string; number: string; status: string; issueDate: string; total: string; amountApplied: string; reason: string }>;
-  returns: Array<{ id: string; number: string; status: string; date: string; totalValue: string; reason: string }>;
-  payments: unknown[];
-}
-
-/** Commandes, factures, avoirs et retours du client ; chaque ligne ouvre la fiche du module ventes. */
+/** Ventes, retours, règlements et (si l'utilisateur les voit) ordonnances du client. */
 function HistoryTab({ id }: { id: string }) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const currency = user?.companyCurrency ?? "XAF";
+  const currency = user?.tenantCurrency ?? "XAF";
   const history = useQuery({ queryKey: ["customers", id, "history"], queryFn: () => api<CustomerHistory>(`/clients/${id}/historique`) });
   const data = history.data;
   if (!data) return <TableSkeleton rows={4} columns={4} />;
-  const section = (title: string, rows: Array<{ id: string; number: string; status: string; date: string; amount: string; caption: string; to: string }>, emptyHint: string) => (
+  const section = (title: string, rows: Array<{ id: string; number: string; status: string; date: string; amount: string | null; caption: string; to?: string }>, emptyHint: string) => (
     <div className="card overflow-hidden">
       <h3 className="text-ink-700 border-ink-100 border-b px-4 py-2.5 text-[11px] font-bold tracking-wider uppercase">{title}</h3>
       {rows.length === 0 ? (
@@ -582,13 +408,13 @@ function HistoryTab({ id }: { id: string }) {
         <table className="w-full text-sm">
           <tbody>
             {rows.map((row) => (
-              <Tr key={row.id} onClick={() => navigate(row.to)}>
+              <Tr key={row.id} onClick={row.to ? () => navigate(row.to!) : undefined}>
                 <Td>
                   <p className="text-ink-900 font-semibold">{row.number}</p>
                   <p className="text-ink-500 text-xs">{row.caption}</p>
                 </Td>
                 <Td className="tabular text-xs">{formatDate(row.date)}</Td>
-                <Td align="end" className="tabular font-semibold">{formatMoney(row.amount, currency)}</Td>
+                <Td align="end" className="tabular font-semibold">{row.amount !== null ? formatMoney(row.amount, currency) : null}</Td>
                 <Td align="end"><StatusBadge status={row.status} /></Td>
               </Tr>
             ))}
@@ -599,132 +425,18 @@ function HistoryTab({ id }: { id: string }) {
   );
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      {section(t("customers.history.orders"), data.orders.map((o) => ({ id: o.id, number: o.number, status: o.status, date: o.date, amount: o.total, caption: `${o.warehouseName} · ${t(`sales.paymentModes.${o.paymentMode}`)}`, to: `/ventes/commandes?id=${o.id}` })), t("customers.history.noOrders"))}
-      {section(t("customers.history.invoices"), data.invoices.map((i) => ({ id: i.id, number: i.number, status: i.status, date: i.issueDate, amount: i.total, caption: `${t("customers.history.balance")} ${formatMoney(i.balance, currency)} · ${t("customers.history.due")} ${formatDate(i.dueDate)}`, to: `/ventes/factures?id=${i.id}` })), t("customers.history.noInvoices"))}
-      {section(t("customers.history.creditNotes"), data.creditNotes.map((c) => ({ id: c.id, number: c.number, status: c.status, date: c.issueDate, amount: c.total, caption: c.reason, to: `/ventes/avoirs?id=${c.id}` })), t("customers.history.noCreditNotes"))}
-      {section(t("customers.history.returns"), data.returns.map((r) => ({ id: r.id, number: r.number, status: r.status, date: r.date, amount: r.totalValue, caption: r.reason, to: `/ventes/retours?id=${r.id}` })), t("customers.history.noReturns"))}
-      <div className="card lg:col-span-2">
-        <EmptyState title={t("customers.history.payments")} description={t("customers.history.financePending")} />
-      </div>
-    </div>
-  );
-}
-
-// --- Portail client ---------------------------------------------------------
-
-const portalSchema = z.object({ fullName: z.string().trim().min(2).max(120), email: z.email(), phone: z.string().trim().max(24), password: passwordSchema, language: z.enum(["fr", "ar"]) });
-type PortalValues = z.infer<typeof portalSchema>;
-
-function PortalTab({ customerId, rows, loading, onChanged }: { customerId: string; rows: PortalUser[]; loading: boolean; onChanged: () => void }) {
-  const { t } = useTranslation();
-  const { can } = useAuth();
-  const [creating, setCreating] = useState(false);
-  return (
-    <>
-      <p className="text-ink-500 mb-4 text-sm">{t("customers.portalHint")}</p>
-      {can("customers.approve") ? (
-        <div className="mb-4 flex justify-end">
-          <Button size="sm" icon={<KeyRound className="size-4" aria-hidden />} onClick={() => setCreating(true)}>
-            {t("customers.newPortalUser")}
-          </Button>
-        </div>
-      ) : null}
-      {loading ? (
-        <TableSkeleton />
-      ) : rows.length === 0 ? (
-        <EmptyState icon={<ShieldCheck className="size-6" aria-hidden />} title={t("customers.noPortalUsers")} description={t("customers.noPortalUsersHint")} />
-      ) : (
-        <TableShell>
-          <thead>
-            <tr>
-              <Th>{t("common.name")}</Th>
-              <Th>{t("common.status")}</Th>
-              <Th>{t("customers.lastLogin")}</Th>
-              <Th>{t("customers.createdAt")}</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((u) => (
-              <Tr key={u.id}>
-                <Td>
-                  <p className="text-ink-900 font-semibold">{u.fullName}</p>
-                  <p className="text-ink-500 text-xs">{u.email}</p>
-                </Td>
-                <Td>
-                  <span className="flex flex-wrap gap-1">
-                    <StatusBadge status={u.status} />
-                    {u.mustChangePassword ? <StatusBadge status="PENDING" label={t("customers.mustChangePassword")} /> : null}
-                  </span>
-                </Td>
-                <Td className="tabular text-xs">{u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "—"}</Td>
-                <Td className="tabular text-xs">{formatDateTime(u.createdAt)}</Td>
-              </Tr>
-            ))}
-          </tbody>
-        </TableShell>
+      {section(
+        t("customers.history.sales"),
+        data.sales.map((sale) => ({
+          id: sale.id, number: sale.invoiceNumber ?? sale.number, status: sale.paymentStatus, date: sale.date, amount: sale.total,
+          caption: `${sale.branchName} · ${t("customers.history.lines", { count: sale.lines })}${Number(sale.balance) > 0 ? ` · ${t("customers.history.balance")} ${formatMoney(sale.balance, currency)}` : ""}`,
+          to: `/ventes?id=${sale.id}`,
+        })),
+        t("customers.history.noSales"),
       )}
-      {creating ? (
-        <PortalUserModal
-          customerId={customerId}
-          onClose={() => setCreating(false)}
-          onSaved={() => {
-            setCreating(false);
-            onChanged();
-          }}
-        />
-      ) : null}
-    </>
-  );
-}
-
-function PortalUserModal({ customerId, onClose, onSaved }: { customerId: string; onClose: () => void; onSaved: () => void }) {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const [formError, setFormError] = useState<string | null>(null);
-  const form = useForm<PortalValues>({ resolver: zodResolver(portalSchema), defaultValues: { fullName: "", email: "", phone: "", password: "", language: "fr" } });
-  const onSubmit = form.handleSubmit(async (values) => {
-    setFormError(null);
-    try {
-      await api(`/clients/${customerId}/utilisateur-portail`, { method: "POST", body: { ...values, phone: values.phone || null } });
-      toast.success(t("customers.portalUserCreated"));
-      onSaved();
-    } catch (error) {
-      setFormError(apiErrorMessage(error, t));
-    }
-  });
-  const errors = form.formState.errors;
-  return (
-    <Modal
-      open
-      title={t("customers.newPortalUser")}
-      description={t("customers.newPortalUserHint")}
-      onClose={onClose}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
-          <Button type="submit" form="portal-form" loading={form.formState.isSubmitting}>
-            {t("common.create")}
-          </Button>
-        </>
-      }
-    >
-      <form id="portal-form" onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2" noValidate>
-        {formError ? (
-          <p className="rounded-md border border-bad-100 bg-bad-50 px-3 py-2 text-sm text-bad-700 sm:col-span-2" role="alert">
-            {formError}
-          </p>
-        ) : null}
-        <Input label={t("common.name")} required error={errors.fullName ? t("common.required") : undefined} {...form.register("fullName")} />
-        <Input label={t("auth.email")} type="email" required error={errors.email ? t("common.invalidEmail") : undefined} {...form.register("email")} />
-        <Input label={t("common.phone")} {...form.register("phone")} />
-        <Select label={t("common.language")} {...form.register("language")}>
-          <option value="fr">Français</option>
-          <option value="ar">العربية</option>
-        </Select>
-        <Input label={t("customers.temporaryPassword")} type="password" autoComplete="new-password" required hint={t("auth.passwordPolicy")} error={errors.password ? t("auth.passwordPolicy") : undefined} wrapperClassName="sm:col-span-2" {...form.register("password")} />
-      </form>
-    </Modal>
+      {section(t("customers.history.returns"), data.returns.map((r) => ({ id: r.id, number: r.number, status: r.status, date: r.date, amount: r.totalValue, caption: r.reason, to: `/retours?id=${r.id}` })), t("customers.history.noReturns"))}
+      {section(t("customers.history.payments"), data.payments.map((p) => ({ id: p.id, number: p.receiptNumber ?? p.number, status: p.status, date: p.date, amount: p.amount, caption: p.method, to: `/finance/paiements?id=${p.id}` })), t("customers.history.noPayments"))}
+      {section(t("customers.history.prescriptions"), data.prescriptions.map((p) => ({ id: p.id, number: p.number, status: p.status, date: p.date, amount: null, caption: `${p.doctorName ?? "—"} · ${t("customers.history.lines", { count: p.lines })}`, to: `/ordonnances?id=${p.id}` })), t("customers.history.noPrescriptions"))}
+    </div>
   );
 }

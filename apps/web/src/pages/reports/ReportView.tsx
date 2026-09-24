@@ -42,7 +42,7 @@ export function ReportView({ definition, filters }: { definition: ReportDefiniti
     enabled: Boolean(slug),
   });
 
-  const currency = report.data?.currency ?? user?.companyCurrency ?? "XAF";
+  const currency = report.data?.currency ?? user?.tenantCurrency ?? "XAF";
 
   /** Un libellé de colonne : la clé traduite, à défaut l'en-tête français que porte le fichier. */
   const header = (column: ReportColumn) => t(`reports.columns.${column.key}`, { defaultValue: column.label });
@@ -170,7 +170,7 @@ export function ReportView({ definition, filters }: { definition: ReportDefiniti
         )}
       </div>
 
-      <ReportPaper data={data} title={title} currency={currency} header={header} cell={cell} dir={i18n.dir()} company={{ name: user?.companyName ?? "", logoUrl: user?.companyLogoUrl ?? null }} />
+      <ReportPaper data={data} title={title} currency={currency} header={header} cell={cell} dir={i18n.dir()} company={{ name: user?.tenantName ?? "", logoUrl: user?.tenantLogoUrl ?? null }} />
     </div>
   );
 }

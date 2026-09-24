@@ -31,7 +31,7 @@ export function PurchaseReturnsPage() {
   const list = useListQuery();
   const [selected, setSelected] = useDetailParam();
   const [creating, setCreating] = useState(false);
-  const currency = user?.companyCurrency ?? "XAF";
+  const currency = user?.tenantCurrency ?? "XAF";
 
   const returns = useQuery({
     queryKey: ["procurement", "returns", list.page, list.pageSize, list.q, list.filters],
@@ -154,7 +154,7 @@ function ReturnDetailModal({ id, onClose }: { id: string; onClose: () => void })
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<"reject" | "cancel" | "close" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const currency = user?.companyCurrency ?? "XAF";
+  const currency = user?.tenantCurrency ?? "XAF";
   const row = useQuery({ queryKey: ["procurement", "return", id], queryFn: () => api<PurchaseReturnRow>(`/achats/retours/${id}`) });
   const act = useMutation({
     mutationFn: ({ action, body }: { action: string; body?: unknown }) => api<PurchaseReturnRow>(`/achats/retours/${id}/${action}`, { method: "POST", body }),
@@ -176,8 +176,8 @@ function ReturnDetailModal({ id, onClose }: { id: string; onClose: () => void })
         <div className="flex flex-col gap-5">
           <dl className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
             <Detail label={t("common.status")}><StatusBadge status={data.status} /></Detail>
-            <Detail label={t("procurement.requests.requestedBy")}>{data.requestedByName ?? "—"}</Detail>
-            <Detail label={t("procurement.requests.approvedBy")}>{data.approvedByName ? `${data.approvedByName} · ${formatDateTime(data.approvedAt)}` : "—"}</Detail>
+            <Detail label={t("procurement.returns.requestedBy")}>{data.requestedByName ?? "—"}</Detail>
+            <Detail label={t("procurement.returns.approvedBy")}>{data.approvedByName ? `${data.approvedByName} · ${formatDateTime(data.approvedAt)}` : "—"}</Detail>
             <Detail label={t("procurement.returns.shippedAt")}>{data.shippedAt ? formatDateTime(data.shippedAt) : "—"}</Detail>
             <Detail label={t("procurement.common.value")}>{formatMoney(data.totalValue, currency)}</Detail>
             <Detail label={t("procurement.returns.creditNoteRef")}>{data.creditNoteRef ?? "—"}</Detail>

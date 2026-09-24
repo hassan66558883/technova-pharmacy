@@ -3,49 +3,39 @@ import {
   ArrowLeftRight,
   Award,
   Banknote,
-  BookOpenCheck,
-  BookText,
   Boxes,
   Building2,
   CalendarClock,
   ChartColumn,
   ChevronDown,
   ClipboardCheck,
-  ClipboardList,
+  ClipboardPlus,
   Coins,
-  Container,
   CreditCard,
-  DatabaseBackup,
   FileUp,
   Factory,
-  FileText,
-  Gauge,
   Handshake,
-  HandCoins,
   Landmark,
   Layers,
   LayoutDashboard,
+  LifeBuoy,
   LogOut,
-  MapPin,
   Menu,
-  Navigation,
   Package,
   PackageOpen,
-  BadgePercent,
-  FileMinus,
   Receipt,
   RotateCcw,
   ScanLine,
   ScrollText,
   ShieldCheck,
+  ShoppingBag,
   ShoppingCart,
   SlidersHorizontal,
-  Stamp,
+  Sparkles,
   Store,
   Tags,
   Truck,
-  UserPlus,
-  UserRound,
+  Undo2,
   Users,
   Wallet,
   Warehouse,
@@ -56,15 +46,16 @@ import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { OfflineBadge } from "@/components/pwa/OfflineBadge";
 import { Avatar } from "@/components/ui/Cards";
+import { LicenseBanner } from "@/components/license/LicenseBanner";
 import { NotificationsBell } from "@/components/ui/NotificationsBell";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { useAuth } from "@/contexts/AuthContext";
 import { SUPPORTED_LANGUAGES, type LanguageCode } from "@/i18n";
 
 /**
- * L'enveloppe de l'application (§41). Bandeau vert TECHNOVA PHARMACY en haut, barre
- * latérale claire, contenu le plus sombre à l'écran. La barre ne liste que ce
- * que l'utilisateur connecté peut ouvrir : un lien qui apparaît fonctionne.
+ * L'enveloppe de l'application. Bandeau TECHNOVA PHARMACY en haut, barre
+ * latérale claire. La barre ne liste que ce que l'utilisateur peut ouvrir et
+ * que le plan de sa pharmacie inclut : un lien qui apparaît fonctionne.
  */
 
 interface NavItem {
@@ -73,6 +64,8 @@ interface NavItem {
   icon: typeof LayoutDashboard;
   permissions: string[];
   anyOf?: boolean;
+  /** Fonctionnalité du plan exigée (le lien disparaît sans elle). */
+  feature?: string;
   /** Présent dans la navigation dès qu'une phase le livre. */
   ready?: boolean;
 }
@@ -85,96 +78,76 @@ interface NavSection {
 export const NAV_SECTIONS: NavSection[] = [
   { items: [{ to: "/", labelKey: "nav.dashboard", icon: LayoutDashboard, permissions: [], ready: true }] },
   {
-    titleKey: "nav.catalogue",
+    titleKey: "nav.counter",
     items: [
-      { to: "/produits", labelKey: "nav.products", icon: Package, permissions: ["products.view"], ready: true },
-      { to: "/categories", labelKey: "nav.categories", icon: Tags, permissions: ["categories.view"], ready: true },
-      { to: "/marques", labelKey: "nav.brands", icon: Award, permissions: ["brands.view"], ready: true },
-      { to: "/fabricants", labelKey: "nav.manufacturers", icon: Factory, permissions: ["manufacturers.view"], ready: true },
-      { to: "/fournisseurs", labelKey: "nav.suppliers", icon: Handshake, permissions: ["suppliers.view"], ready: true },
-      { to: "/clients", labelKey: "nav.customers", icon: Store, permissions: ["customers.view"], ready: true },
+      { to: "/caisse", labelKey: "nav.pos", icon: ShoppingBag, permissions: ["pos.sell"], feature: "POS" },
+      { to: "/ventes", labelKey: "nav.sales", icon: Receipt, permissions: ["sales.view"], feature: "POS" },
+      { to: "/ordonnances", labelKey: "nav.prescriptions", icon: ClipboardPlus, permissions: ["prescriptions.view"], feature: "PRESCRIPTIONS" },
+      { to: "/retours", labelKey: "nav.customerReturns", icon: Undo2, permissions: ["customer_returns.view"], feature: "RETURNS" },
+      { to: "/clients", labelKey: "nav.customers", icon: Store, permissions: ["customers.view"], feature: "CUSTOMERS", ready: true },
+      { to: "/scan", labelKey: "nav.scan", icon: ScanLine, permissions: ["products.view"], feature: "PRODUCTS", ready: true },
     ],
   },
   {
-    titleKey: "nav.procurement",
+    titleKey: "nav.catalogue",
     items: [
-      { to: "/approvisionnement/demandes", labelKey: "nav.purchaseRequests", icon: ClipboardList, permissions: ["purchase_requests.view"], ready: true },
-      { to: "/approvisionnement/devis", labelKey: "nav.supplierQuotations", icon: FileText, permissions: ["supplier_quotations.view"], ready: true },
-      { to: "/approvisionnement/commandes", labelKey: "nav.purchaseOrders", icon: ShoppingCart, permissions: ["purchase_orders.view"], ready: true },
-      { to: "/approvisionnement/receptions", labelKey: "nav.receipts", icon: PackageOpen, permissions: ["goods_receipts.view"], ready: true },
-      { to: "/approvisionnement/importations", labelKey: "nav.imports", icon: Container, permissions: ["imports.view"], ready: true },
-      { to: "/approvisionnement/retours", labelKey: "nav.purchaseReturns", icon: RotateCcw, permissions: ["purchase_returns.view"], ready: true },
+      { to: "/produits", labelKey: "nav.products", icon: Package, permissions: ["products.view"], feature: "PRODUCTS", ready: true },
+      { to: "/categories", labelKey: "nav.categories", icon: Tags, permissions: ["categories.view"], feature: "PRODUCTS", ready: true },
+      { to: "/marques", labelKey: "nav.brands", icon: Award, permissions: ["brands.view"], feature: "PRODUCTS", ready: true },
+      { to: "/fabricants", labelKey: "nav.manufacturers", icon: Factory, permissions: ["manufacturers.view"], feature: "PRODUCTS", ready: true },
     ],
   },
   {
     titleKey: "nav.stock",
     items: [
-      { to: "/stocks", labelKey: "nav.stock", icon: Boxes, permissions: ["stock.view"], ready: true },
-      { to: "/stocks/mouvements", labelKey: "nav.movements", icon: ArrowLeftRight, permissions: ["stock.view"], ready: true },
-      { to: "/stocks/lots", labelKey: "nav.batches", icon: Layers, permissions: ["batches.view"], ready: true },
-      { to: "/stocks/transferts", labelKey: "nav.transfers", icon: Truck, permissions: ["stock.view"], ready: true },
-      { to: "/stocks/inventaires", labelKey: "nav.inventories", icon: ClipboardCheck, permissions: ["stock.view"], ready: true },
-      { to: "/stocks/ajustements", labelKey: "nav.adjustments", icon: SlidersHorizontal, permissions: ["stock.view"], ready: true },
-      { to: "/stocks/expiration", labelKey: "nav.expiry", icon: CalendarClock, permissions: ["expiry.view"], ready: true },
-      { to: "/entrepots", labelKey: "nav.warehouses", icon: Warehouse, permissions: ["warehouses.view"], ready: true },
+      { to: "/stocks", labelKey: "nav.stock", icon: Boxes, permissions: ["stock.view"], feature: "STOCK", ready: true },
+      { to: "/stocks/lots", labelKey: "nav.batches", icon: Layers, permissions: ["batches.view"], feature: "STOCK", ready: true },
+      { to: "/stocks/expiration", labelKey: "nav.expiry", icon: CalendarClock, permissions: ["expiry.view"], feature: "EXPIRY_MANAGEMENT", ready: true },
+      { to: "/stocks/mouvements", labelKey: "nav.movements", icon: ArrowLeftRight, permissions: ["stock.view"], feature: "STOCK", ready: true },
+      { to: "/stocks/transferts", labelKey: "nav.transfers", icon: Truck, permissions: ["stock.view"], feature: "ADVANCED_STOCK", ready: true },
+      { to: "/stocks/inventaires", labelKey: "nav.inventories", icon: ClipboardCheck, permissions: ["inventory.view"], feature: "STOCK", ready: true },
+      { to: "/stocks/ajustements", labelKey: "nav.adjustments", icon: SlidersHorizontal, permissions: ["stock.view"], feature: "STOCK", ready: true },
+      { to: "/entrepots", labelKey: "nav.warehouses", icon: Warehouse, permissions: ["warehouses.view"], feature: "STOCK", ready: true },
     ],
   },
   {
-    titleKey: "nav.sales",
+    titleKey: "nav.procurement",
     items: [
-      { to: "/ventes/devis", labelKey: "nav.quotations", icon: FileText, permissions: ["sales_quotations.view"], ready: true },
-      { to: "/ventes/commandes", labelKey: "nav.salesOrders", icon: ClipboardCheck, permissions: ["sales_orders.view"], ready: true },
-      { to: "/ventes/factures", labelKey: "nav.invoices", icon: Receipt, permissions: ["receivables.view"], ready: true },
-      { to: "/ventes/avoirs", labelKey: "nav.creditNotes", icon: FileMinus, permissions: ["receivables.view"], ready: true },
-      { to: "/ventes/retours", labelKey: "nav.returns", icon: RotateCcw, permissions: ["sales_returns.view"], ready: true },
-      { to: "/ventes/tarifs", labelKey: "nav.pricing", icon: BadgePercent, permissions: ["sales_orders.view"], ready: true },
-      { to: "/livraisons", labelKey: "nav.deliveries", icon: Truck, permissions: ["deliveries.view"], ready: true },
-      { to: "/commerciaux", labelKey: "nav.salesReps", icon: UserRound, permissions: ["sales_reps.manage"], ready: true },
-      { to: "/commerciaux/mon-espace", labelKey: "nav.mySpace", icon: Gauge, permissions: ["sales_reps.view"], ready: true },
-      { to: "/commerciaux/visites", labelKey: "nav.visits", icon: MapPin, permissions: ["sales_reps.view"], ready: true },
-      { to: "/commerciaux/prospects", labelKey: "nav.prospects", icon: UserPlus, permissions: ["sales_reps.view"], ready: true },
-    ],
-  },
-  {
-    titleKey: "nav.logistics",
-    items: [
-      { to: "/livraisons/tournee", labelKey: "nav.route", icon: Navigation, permissions: ["deliveries.view"], ready: true },
-      { to: "/scan", labelKey: "nav.scan", icon: ScanLine, permissions: ["products.view"], ready: true },
-      { to: "/logistique/chauffeurs", labelKey: "nav.drivers", icon: UserRound, permissions: ["deliveries.view"], ready: true },
-      { to: "/logistique/vehicules", labelKey: "nav.vehicles", icon: Truck, permissions: ["deliveries.view"], ready: true },
+      { to: "/fournisseurs", labelKey: "nav.suppliers", icon: Handshake, permissions: ["suppliers.view"], feature: "PURCHASES", ready: true },
+      { to: "/achats/commandes", labelKey: "nav.purchaseOrders", icon: ShoppingCart, permissions: ["purchase_orders.view"], feature: "PURCHASES", ready: true },
+      { to: "/achats/receptions", labelKey: "nav.receipts", icon: PackageOpen, permissions: ["goods_receipts.view"], feature: "PURCHASES", ready: true },
+      { to: "/achats/retours", labelKey: "nav.purchaseReturns", icon: RotateCcw, permissions: ["purchase_returns.view"], feature: "RETURNS", ready: true },
     ],
   },
   {
     titleKey: "nav.finance",
     items: [
-      { to: "/finance/creances", labelKey: "nav.receivables", icon: HandCoins, permissions: ["receivables.view"], ready: true },
-      { to: "/finance/dettes", labelKey: "nav.payables", icon: Wallet, permissions: ["payables.view"], ready: true },
       { to: "/finance/paiements", labelKey: "nav.payments", icon: Banknote, permissions: ["payments.view"], ready: true },
-      { to: "/finance/depenses", labelKey: "nav.expenses", icon: Receipt, permissions: ["expenses.view"], ready: true },
-      { to: "/finance/caisse", labelKey: "nav.cash", icon: Coins, permissions: ["cash.view"], ready: true },
-      { to: "/finance/banque", labelKey: "nav.bank", icon: Landmark, permissions: ["bank.view"], ready: true },
+      { to: "/finance/dettes", labelKey: "nav.payables", icon: Wallet, permissions: ["payables.view"], feature: "PURCHASES", ready: true },
+      { to: "/finance/depenses", labelKey: "nav.expenses", icon: Receipt, permissions: ["expenses.view"], feature: "EXPENSES", ready: true },
+      { to: "/finance/caisse", labelKey: "nav.cash", icon: Coins, permissions: ["cash.view"], feature: "EXPENSES", ready: true },
+      { to: "/finance/banque", labelKey: "nav.bank", icon: Landmark, permissions: ["bank.view"], feature: "EXPENSES", ready: true },
       { to: "/finance/modes-paiement", labelKey: "nav.paymentMethods", icon: CreditCard, permissions: ["settings.view", "payments.view"], anyOf: true, ready: true },
-      { to: "/finance/comptabilite", labelKey: "nav.accounting", icon: BookText, permissions: ["accounting.view"], ready: true },
-    ],
-  },
-  {
-    titleKey: "nav.compliance",
-    items: [
-      { to: "/reglementation", labelKey: "nav.regulatory", icon: BookOpenCheck, permissions: ["regulatory.view"], ready: true },
-      { to: "/approbations", labelKey: "nav.approvals", icon: Stamp, permissions: ["approvals.view"], ready: true },
-      { to: "/rapports", labelKey: "nav.reports", icon: ChartColumn, permissions: ["reports.view"], ready: true },
+      { to: "/rapports", labelKey: "nav.reports", icon: ChartColumn, permissions: ["reports.view"], feature: "BASIC_REPORTS", ready: true },
     ],
   },
   {
     titleKey: "nav.administration",
     items: [
       { to: "/societe", labelKey: "nav.company", icon: Building2, permissions: ["company.view"], ready: true },
+      { to: "/agences", labelKey: "nav.branches", icon: Store, permissions: ["branches.view"], ready: true },
       { to: "/utilisateurs", labelKey: "nav.users", icon: Users, permissions: ["users.view"], ready: true },
       { to: "/roles", labelKey: "nav.roles", icon: ShieldCheck, permissions: ["roles.view"], ready: true },
       { to: "/parametres", labelKey: "nav.settings", icon: SlidersHorizontal, permissions: ["settings.view"], ready: true },
-      { to: "/audit", labelKey: "nav.audit", icon: ScrollText, permissions: ["audit.view"], ready: true },
-      { to: "/importation", labelKey: "nav.dataImport", icon: FileUp, permissions: ["data_import.view"], ready: true },
-      { to: "/systeme", labelKey: "nav.system", icon: DatabaseBackup, permissions: ["backups.view"], ready: true },
+      { to: "/audit", labelKey: "nav.audit", icon: ScrollText, permissions: ["audit.view"], feature: "AUDIT_LOG", ready: true },
+      { to: "/importation", labelKey: "nav.dataImport", icon: FileUp, permissions: ["data_import.view"], feature: "DATA_IMPORT", ready: true },
+    ],
+  },
+  {
+    titleKey: "nav.account",
+    items: [
+      { to: "/abonnement", labelKey: "nav.subscription", icon: Sparkles, permissions: [], ready: true },
+      { to: "/support", labelKey: "nav.support", icon: LifeBuoy, permissions: [], ready: true },
     ],
   },
 ];
@@ -192,7 +165,7 @@ function readCollapsed(): boolean {
 
 export function AppLayout() {
   const { t, i18n } = useTranslation();
-  const { user, can, signOut, setLanguage } = useAuth();
+  const { user, can, hasFeature, signOut, setLanguage, switchBranch } = useAuth();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -223,7 +196,12 @@ export function AppLayout() {
 
   const visibleSections = NAV_SECTIONS.map((section) => ({
     ...section,
-    items: section.items.filter((item) => item.ready === true && (item.permissions.length === 0 ? true : item.anyOf ? item.permissions.some((p) => can(p)) : can(...item.permissions))),
+    items: section.items.filter(
+      (item) =>
+        item.ready === true &&
+        (!item.feature || hasFeature(item.feature)) &&
+        (item.permissions.length === 0 ? true : item.anyOf ? item.permissions.some((p) => can(p)) : can(...item.permissions)),
+    ),
   })).filter((section) => section.items.length > 0);
 
   const handleSignOut = async () => {
@@ -234,11 +212,11 @@ export function AppLayout() {
   const sidebar = (wide: boolean) => (
     <nav className="flex h-full flex-col gap-5 overflow-x-hidden overflow-y-auto px-3 py-4">
       <div className={`flex items-center ${wide ? "px-1.5" : "justify-center"}`}>
-        {user?.companyLogoUrl ? (
-          <img src={user.companyLogoUrl} alt={user.companyName ?? "Afrique Pharma"} className={wide ? "h-11 w-full object-contain object-left rtl:object-right" : "size-9 object-contain"} />
+        {user?.tenantLogoUrl ? (
+          <img src={user.tenantLogoUrl} alt={user.tenantName ?? "TECHNOVA PHARMACY"} className={wide ? "h-11 w-full object-contain object-left rtl:object-right" : "size-9 object-contain"} />
         ) : (
           <span className="flex items-center gap-2.5">
-            <img src="/brand/mark.png" alt={wide ? "" : "TECHNOVA PHARMACY"} className="size-10 shrink-0" />
+            <img src="/brand/mark.svg" alt={wide ? "" : "TECHNOVA PHARMACY"} className="size-10 shrink-0" />
             {wide ? (
               <span className="flex flex-col leading-tight">
                 <span className="text-brand-600 text-[17px] font-extrabold tracking-wide">TECHNOVA PHARMACY</span>
@@ -287,7 +265,23 @@ export function AppLayout() {
         <button type="button" className="rounded-md p-1.5 transition-colors hover:bg-white/15" onClick={() => (window.innerWidth < 1024 ? setMobileOpen((o) => !o) : setCollapsed((v) => !v))} aria-label={t("common.menu")}>
           {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>
-        <span className="hidden min-w-0 truncate text-sm font-semibold md:block">{[user?.companyName, user?.branchName].filter(Boolean).join(" — ")}</span>
+        <span className="hidden min-w-0 truncate text-sm font-semibold md:block">{user?.tenantName}</span>
+        {user && user.branches.length > 1 ? (
+          <select
+            value={user.branchId ?? ""}
+            onChange={(event) => void switchBranch(event.target.value)}
+            className="h-9 max-w-44 rounded-lg border border-white/25 bg-white/10 px-2 text-[13px] font-medium text-white transition-colors hover:bg-white/20 [&>option]:text-ink-900"
+            aria-label={t("nav.branch")}
+          >
+            {user.branches.map((branch) => (
+              <option key={branch.id} value={branch.id}>
+                {branch.name}
+              </option>
+            ))}
+          </select>
+        ) : user?.branchName ? (
+          <span className="hidden truncate text-[13px] opacity-90 lg:block">· {user.branchName}</span>
+        ) : null}
 
         <div className="ms-auto flex items-center gap-1.5">
           <OfflineBadge />
@@ -347,6 +341,7 @@ export function AppLayout() {
 
         <div className="flex min-w-0 flex-1 flex-col">
           <main className="min-w-0 flex-1 p-4 sm:p-6 print:p-0">
+            <LicenseBanner />
             <Outlet />
           </main>
           <footer className="border-ink-200/70 text-ink-400 border-t px-6 py-2.5 text-end text-[11px] print:hidden">

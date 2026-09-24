@@ -22,7 +22,6 @@ import { formatTemperatureRange, localizedName, zoneTone, type ZoneRow } from ".
 const zoneFormSchema = z.object({
   code: z.string().trim().min(1).max(40).regex(/^[A-Za-z0-9._\-/]+$/),
   name: z.string().trim().min(2).max(120),
-  nameAr: z.string().trim().max(120).optional(),
   zoneType: z.enum(WAREHOUSE_ZONE_TYPES),
   tempMin: z.string().trim().regex(/^(-?\d{1,3}(\.\d)?)?$/).optional(),
   tempMax: z.string().trim().regex(/^(-?\d{1,3}(\.\d)?)?$/).optional(),
@@ -99,7 +98,6 @@ export function WarehouseZonesTab({ warehouseId }: { warehouseId: string }) {
                 <Td className="font-mono text-xs">{zone.code}</Td>
                 <Td>
                   <span className="text-ink-900 font-semibold">{localizedName(zone, i18n.language)}</span>
-                  {i18n.language !== "ar" && zone.nameAr ? <span className="text-ink-500 block text-xs">{zone.nameAr}</span> : null}
                 </Td>
                 <Td>
                   <ZoneTypeBadge zone={zone} />
@@ -156,8 +154,8 @@ function ZoneModal({ warehouseId, zone, onClose, onSaved }: { warehouseId: strin
   const form = useForm<ZoneValues>({
     resolver: zodResolver(zoneFormSchema),
     defaultValues: zone
-      ? { code: zone.code, name: zone.name, nameAr: zone.nameAr ?? "", zoneType: zone.zoneType as ZoneValues["zoneType"], tempMin: zone.tempMin ?? "", tempMax: zone.tempMax ?? "", status: zone.status as "ACTIVE" | "INACTIVE" }
-      : { code: "", name: "", nameAr: "", zoneType: "STANDARD", tempMin: "", tempMax: "" },
+      ? { code: zone.code, name: zone.name, zoneType: zone.zoneType as ZoneValues["zoneType"], tempMin: zone.tempMin ?? "", tempMax: zone.tempMax ?? "", status: zone.status as "ACTIVE" | "INACTIVE" }
+      : { code: "", name: "", zoneType: "STANDARD", tempMin: "", tempMax: "" },
   });
   const errors = form.formState.errors as Record<string, { message?: string } | undefined>;
 
@@ -167,7 +165,6 @@ function ZoneModal({ warehouseId, zone, onClose, onSaved }: { warehouseId: strin
     const body = {
       code: values.code,
       name: values.name,
-      nameAr: values.nameAr || null,
       zoneType: values.zoneType,
       tempMin: values.tempMin || null,
       tempMax: values.tempMax || null,
@@ -215,7 +212,6 @@ function ZoneModal({ warehouseId, zone, onClose, onSaved }: { warehouseId: strin
           ))}
         </Select>
         <Input label={t("common.name")} required error={serverErrors.name ?? (errors.name ? t("common.required") : undefined)} {...form.register("name")} />
-        <Input label={t("warehouses.nameAr")} dir="rtl" error={serverErrors.nameAr} {...form.register("nameAr")} />
         <Input label={t("warehouses.zone.tempMin")} inputMode="decimal" placeholder="2.0" error={serverErrors.tempMin ?? (errors.tempMin ? t("errors.validation") : undefined)} {...form.register("tempMin")} />
         <Input label={t("warehouses.zone.tempMax")} inputMode="decimal" placeholder="8.0" error={serverErrors.tempMax ?? (errors.tempMax ? t("errors.validation") : undefined)} {...form.register("tempMax")} />
         {zone ? (

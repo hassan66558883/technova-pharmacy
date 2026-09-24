@@ -143,7 +143,6 @@ export function ManufacturersPage() {
 
 const text = (max: number) => z.string().trim().max(max).optional();
 const manufacturerForm = createManufacturerSchema.extend({
-  nameAr: text(160),
   country: text(80),
   address: text(300),
   phone: phoneSchema.or(z.literal("")).optional(),
@@ -166,7 +165,6 @@ function ManufacturerModal({ manufacturer, onClose, onSaved }: { manufacturer: M
       ? {
           code: m.code,
           name: m.name,
-          nameAr: m.nameAr ?? "",
           country: m.country ?? "",
           address: m.address ?? "",
           phone: m.phone ?? "",
@@ -176,7 +174,7 @@ function ManufacturerModal({ manufacturer, onClose, onSaved }: { manufacturer: M
           notes: m.notes ?? "",
           status: m.status as ManufacturerValues["status"],
         }
-      : { code: "", name: "", nameAr: "", country: "", address: "", phone: "", email: "", website: "", licenseNumber: "", notes: "", status: "ACTIVE" },
+      : { code: "", name: "", country: "", address: "", phone: "", email: "", website: "", licenseNumber: "", notes: "", status: "ACTIVE" },
   });
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
@@ -184,7 +182,6 @@ function ManufacturerModal({ manufacturer, onClose, onSaved }: { manufacturer: M
       const body = {
         code: values.code,
         name: values.name,
-        nameAr: nullable(values.nameAr),
         country: nullable(values.country),
         address: nullable(values.address),
         phone: nullable(values.phone),
@@ -225,7 +222,6 @@ function ManufacturerModal({ manufacturer, onClose, onSaved }: { manufacturer: M
         <Input label={t("common.code")} required error={errors.code ? t("catalogue.common.invalidCode") : undefined} {...form.register("code")} />
         <Input label={t("common.country")} {...form.register("country")} />
         <Input label={t("common.name")} required error={errors.name ? t("common.required") : undefined} {...form.register("name")} />
-        <Input label={t("catalogue.common.nameAr")} dir="rtl" {...form.register("nameAr")} />
         <Input label={t("common.address")} wrapperClassName="sm:col-span-2" {...form.register("address")} />
         <Input label={t("common.phone")} error={errors.phone ? t("common.invalidPhone") : undefined} {...form.register("phone")} />
         <Input label={t("auth.email")} type="email" error={errors.email ? t("common.invalidEmail") : undefined} {...form.register("email")} />

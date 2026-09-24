@@ -6,7 +6,6 @@ export interface WarehouseRow {
   id: string;
   code: string;
   name: string;
-  nameAr: string | null;
   address: string | null;
   city: string | null;
   phone: string | null;
@@ -28,7 +27,6 @@ export interface ZoneRow {
   warehouseId: string;
   code: string;
   name: string;
-  nameAr: string | null;
   zoneType: string;
   tempMin: string | null;
   tempMax: string | null;
@@ -47,7 +45,7 @@ export interface LocationRow {
   bin: string | null;
   barcode: string | null;
   status: string;
-  zone: { id: string; code: string; name: string; nameAr: string | null; zoneType: string } | null;
+  zone: { id: string; code: string; name: string; zoneType: string } | null;
 }
 
 export interface WarehouseSummary {
@@ -60,8 +58,8 @@ export interface WarehouseSummary {
 }
 
 export interface LabelSheet {
-  warehouse: { id: string; code: string; name: string; nameAr: string | null };
-  labels: Array<{ id: string; code: string; barcode: string; zone: { code: string; name: string; nameAr: string | null } | null }>;
+  warehouse: { id: string; code: string; name: string };
+  labels: Array<{ id: string; code: string; barcode: string; zone: { code: string; name: string } | null }>;
 }
 
 export interface ManagerCandidate {
@@ -85,9 +83,8 @@ export function zoneTone(zoneType: string): Tone {
 }
 
 /** Le nom dans la langue active, avec repli sur le français. */
-export function localizedName(item: { name: string; nameAr: string | null } | null | undefined, language: string): string {
-  if (!item) return "—";
-  return language === "ar" && item.nameAr ? item.nameAr : item.name;
+export function localizedName(item: { name: string } | null | undefined, _language?: string): string {
+  return item?.name ?? "—";
 }
 
 /** « 2 à 8 °C », ou rien. */

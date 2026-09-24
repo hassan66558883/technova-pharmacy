@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { Package, ScanLine, Tag, Truck } from "lucide-react";
+import { Package, ScanLine, Tag } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { BarcodeScanner, interpretScan } from "@/components/scan/BarcodeScanner";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -27,7 +27,6 @@ interface ProductHit {
   id: string;
   code: string;
   name: string;
-  nameAr: string | null;
   genericName: string | null;
   barcode: string | null;
   sku: string | null;
@@ -48,10 +47,10 @@ interface StockSummary {
 }
 
 export function ScanPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { user, can } = useAuth();
-  const currency = user?.companyCurrency ?? "XAF";
+  const currency = user?.tenantCurrency ?? "XAF";
   const [code, setCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -88,7 +87,7 @@ export function ScanPage() {
   };
 
   const hit = product.data;
-  const localName = i18n.language === "ar" && hit?.nameAr ? hit.nameAr : hit?.name;
+  const localName = hit?.name;
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-5">
@@ -236,12 +235,6 @@ export function ScanPage() {
         )
       ) : null}
 
-      {!code ? (
-        <p className="text-ink-500 text-center text-xs">
-          {t("scan.deliveryHint")} <Link to="/livraisons" className="text-brand-700 font-semibold hover:underline">{t("scan.deliveries")}</Link>
-          <Truck className="ms-1 inline size-3.5" aria-hidden />
-        </p>
-      ) : null}
     </div>
   );
 }

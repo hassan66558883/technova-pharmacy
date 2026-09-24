@@ -10,7 +10,7 @@ export function AuthLayout() {
       <div className="flex flex-1 items-center justify-center p-4">
         <div className="w-full max-w-sm">
           <div className="mb-6 flex flex-col items-center gap-3 text-center">
-            <img src="/brand/logo-full.png" alt="TECHNOVA PHARMACY" className="h-40 w-auto rounded-2xl bg-white p-3 shadow-sm" />
+            <img src="/brand/logo-full.svg" alt="TECHNOVA PHARMACY" className="h-40 w-auto rounded-2xl bg-white p-3 shadow-sm" />
             <p className="text-ink-500 text-sm">{t("common.productTagline")}</p>
           </div>
           <div className="card p-6">

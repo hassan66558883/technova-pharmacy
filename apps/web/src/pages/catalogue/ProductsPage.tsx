@@ -24,7 +24,7 @@ export function ProductsPage() {
   const navigate = useNavigate();
   const list = useListQuery();
   const refs = useCatalogueReferences();
-  const currency = user?.companyCurrency ?? "XAF";
+  const currency = user?.tenantCurrency ?? "XAF";
 
   const products = useQuery({
     queryKey: ["products", list.page, list.pageSize, list.q, list.filters],

@@ -1,0 +1,330 @@
+{
+  "reports": {
+    "title": "Reports",
+    "subtitle": "Sales, stock, finance and purchasing — filtered, traced, exported.",
+    "chooseReport": "Choose a report",
+    "reportCount_zero": "No reports",
+    "reportCount_one": "{{count}} report",
+    "reportCount_other": "{{count}} reports",
+    "groups": {
+      "ventes": {
+        "title": "Sales",
+        "description": "Revenue, margin and rankings by product, customer, cashier, category, branch and payment method."
+      },
+      "stocks": {
+        "title": "Stock",
+        "description": "Status, valuation, batches, expiry, stock-outs and turnover."
+      },
+      "finance": {
+        "title": "Finance",
+        "description": "Receivables, payables, collections, expenses, cash and results."
+      },
+      "achats": {
+        "title": "Purchasing",
+        "description": "Orders, products bought and supplier performance."
+      }
+    },
+    "list": {
+      "salesDaily": {
+        "title": "Daily sales",
+        "description": "Sales day by day, returns deducted."
+      },
+      "salesMonthly": {
+        "title": "Monthly sales",
+        "description": "The same view, month by month."
+      },
+      "salesByProduct": {
+        "title": "Sales by product",
+        "description": "Quantities sold, revenue, cost of the batches sold and margin."
+      },
+      "salesByCustomer": {
+        "title": "Sales by customer",
+        "description": "What each customer bought, paid and still owes."
+      },
+      "salesByCategory": {
+        "title": "Sales by category",
+        "description": "How revenue splits between product families."
+      },
+      "salesByCashier": {
+        "title": "Sales by cashier",
+        "description": "Receipts, average basket, discounts granted and credit share for each cashier."
+      },
+      "salesByBranch": {
+        "title": "Sales by branch",
+        "description": "Revenue of each pharmacy in the network, returns deducted."
+      },
+      "salesByPaymentMethod": {
+        "title": "Sales by payment method",
+        "description": "Cash, Mobile Money, card, insurance… and what went on credit."
+      },
+      "customerReturns": {
+        "title": "Customer returns",
+        "description": "Each returned line: batch, condition, value and reason."
+      },
+      "stockStatus": {
+        "title": "Stock status",
+        "description": "On hand, reserved, available and value, by product and warehouse."
+      },
+      "stockValuation": {
+        "title": "Stock valuation",
+        "description": "The value held, by warehouse and by category."
+      },
+      "stockMovements": {
+        "title": "Stock movements",
+        "description": "The journal of stock in and out over the period."
+      },
+      "stockBatches": {
+        "title": "Batches in stock",
+        "description": "Each batch with its status, expiry and quantity."
+      },
+      "stockExpiry": {
+        "title": "Batch expiry",
+        "description": "Expired batches and those expiring within 30, 60 or 90 days."
+      },
+      "stockLow": {
+        "title": "Low stock and stock-outs",
+        "description": "What is below the threshold or already out."
+      },
+      "stockSlowMoving": {
+        "title": "Slow moving",
+        "description": "Stock on hand but no sales within the configured period."
+      },
+      "stockDormant": {
+        "title": "Dormant stock",
+        "description": "No movement at all, in or out, within the chosen horizon."
+      },
+      "stockTurnover": {
+        "title": "Turnover rate",
+        "description": "Outflows over the period compared with average stock."
+      },
+      "receivables": {
+        "title": "Customer receivables",
+        "description": "What customers owe on credit sales, by age."
+      },
+      "payables": {
+        "title": "Supplier payables",
+        "description": "What the pharmacy owes, by age."
+      },
+      "collections": {
+        "title": "Collections",
+        "description": "Receivable settlements and advances received, by period and method."
+      },
+      "expenses": {
+        "title": "Expenses",
+        "description": "Approved or paid expenses, by category and by month."
+      },
+      "profitAndLoss": {
+        "title": "Profit and loss",
+        "description": "Net revenue, cost of sales, expenses and result."
+      },
+      "treasury": {
+        "title": "Cash position",
+        "description": "Cash and bank movements, and the resulting balance."
+      },
+      "margin": {
+        "title": "Gross margin",
+        "description": "What each product family really earns."
+      },
+      "purchaseOrders": {
+        "title": "Purchase orders",
+        "description": "The period's orders and their progress."
+      },
+      "purchasesBySupplier": {
+        "title": "Purchases by supplier",
+        "description": "Amount bought, number of orders and average lead time."
+      },
+      "purchasedProducts": {
+        "title": "Products purchased",
+        "description": "Quantities, weighted average cost and last price paid."
+      },
+      "supplierPerformance": {
+        "title": "Supplier performance",
+        "description": "Punctuality, completeness, rejection rate and rating."
+      }
+    },
+    "filters": {
+      "legend": "Filters",
+      "from": "From",
+      "to": "To",
+      "shortcuts": "Shortcuts",
+      "today": "Today",
+      "week": "This week",
+      "month": "This month",
+      "year": "This year",
+      "warehouse": "Warehouse",
+      "customer": "Customer",
+      "supplier": "Supplier",
+      "product": "Product",
+      "category": "Category",
+      "branch": "Branch",
+      "allBranches": "All branches",
+      "myBranches": "My branches",
+      "cashier": "Cashier",
+      "groupBy": "Grouping",
+      "days": "Days without movement",
+      "day": "By day",
+      "weekly": "By week",
+      "monthly": "By month",
+      "reset": "Reset",
+      "all": "All",
+      "applied": "Filters applied"
+    },
+    "actions": {
+      "exportCsv": "Export CSV",
+      "exportExcel": "Export Excel",
+      "print": "Print"
+    },
+    "table": {
+      "total": "Total",
+      "empty": "No data for these criteria",
+      "emptyHint": "Widen the period or remove a filter.",
+      "rows_zero": "No rows",
+      "rows_one": "{{count}} row",
+      "rows_other": "{{count}} rows",
+      "truncated": "Only the first {{count}} rows are shown; the export contains them all.",
+      "generatedAt": "Generated on {{date}}"
+    },
+    "chart": {
+      "empty": "Not enough data to draw a chart"
+    },
+    "cells": {
+      "OK": "Normal",
+      "LOW": "Low",
+      "OUT": "Out of stock",
+      "EXPIRED": "Expired",
+      "D30": "≤ 30 days",
+      "D60": "31 to 60 days",
+      "D90": "61 to 90 days",
+      "CREDIT": "Credit",
+      "RESALABLE": "Resalable",
+      "DAMAGED": "Damaged",
+      "INDIVIDUAL": "Individual",
+      "CORPORATE": "Company",
+      "INSTITUTION": "Institution"
+    },
+    "print": {
+      "period": "Period",
+      "filters": "Filters",
+      "printedAt": "Printed on {{date}}",
+      "currency": "Currency"
+    },
+    "columns": {
+      "a0_30": "0 to 30 days",
+      "a31_60": "31 to 60 days",
+      "a61_90": "61 to 90 days",
+      "a90_plus": "Over 90 days",
+      "amount": "Amount",
+      "available": "Available",
+      "average": "Average stock",
+      "averageBasket": "Average basket",
+      "averageCost": "Average cost",
+      "averageLeadTimeDays": "Average lead time (days)",
+      "averageOrder": "Average order",
+      "balance": "Amount due",
+      "balanceAfter": "Balance after",
+      "bankIn": "Bank — in",
+      "bankOut": "Bank — out",
+      "batchCount": "Batches",
+      "batchNumber": "Batch",
+      "branchCode": "Branch code",
+      "branchName": "Branch",
+      "bucket": "Horizon",
+      "cashIn": "Cash — in",
+      "cashOut": "Cash — out",
+      "cashierName": "Cashier",
+      "categoryName": "Category",
+      "city": "City",
+      "closing": "Closing stock",
+      "collected": "Collected",
+      "completeRate": "Completeness %",
+      "condition": "Condition",
+      "cost": "Cost of sales",
+      "createdAt": "Date",
+      "credit": "Of which on credit",
+      "credits": "Returns",
+      "currency": "Currency",
+      "customerCode": "Customer code",
+      "customerName": "Customer",
+      "customerType": "Type",
+      "date": "Date",
+      "daysLeft": "Days left",
+      "discounts": "Discounts",
+      "expectedAt": "Expected on",
+      "expenseCount": "Expenses",
+      "expenses": "Expenses",
+      "expiresAt": "Expiry",
+      "genericName": "Generic name",
+      "grossMargin": "Gross margin",
+      "idleDays": "Days without movement",
+      "invoiceCount": "Documents",
+      "kind": "Kind",
+      "lastDate": "Last purchase",
+      "lastMovementAt": "Last movement",
+      "lastPrice": "Last price",
+      "leadTimeDays": "Lead time (days)",
+      "level": "Level",
+      "lineCount": "Lines",
+      "margin": "Margin",
+      "marginPercent": "Margin %",
+      "method": "Payment method",
+      "minStock": "Minimum stock",
+      "movementCount": "Movements",
+      "net": "Net",
+      "netRevenue": "Net revenue",
+      "number": "Number",
+      "onHand": "On hand",
+      "onTimeRate": "On time %",
+      "opening": "Opening stock",
+      "orderCount": "Orders",
+      "orderDate": "Order date",
+      "ordered": "Quantity ordered",
+      "outflow": "Outflows",
+      "overdue": "Of which overdue",
+      "paid": "Paid",
+      "paymentCount": "Payments",
+      "period": "Period",
+      "productCode": "Product code",
+      "productCount": "Products",
+      "productName": "Product",
+      "purchased": "Amount bought",
+      "quantity": "Quantity",
+      "rating": "Record rating",
+      "reason": "Reason",
+      "received": "Quantity received",
+      "receivedOrders": "Orders received",
+      "reference": "Reference",
+      "rejectRate": "Rejection rate %",
+      "rejectedQuantity": "Quantity rejected",
+      "reorderPoint": "Reorder point",
+      "reserved": "Reserved",
+      "result": "Result",
+      "returned": "Returns",
+      "revenue": "Revenue",
+      "runningBalance": "Running balance",
+      "saleCount": "Sales",
+      "saleNumber": "Sale",
+      "score": "Computed score",
+      "status": "Status",
+      "subtotal": "Gross",
+      "supplierCode": "Supplier code",
+      "supplierName": "Supplier",
+      "tax": "Tax",
+      "taxable": "Total before tax",
+      "toOrder": "To order",
+      "total": "Total incl. tax",
+      "totalBase": "Total (pharmacy)",
+      "totalCost": "Movement value",
+      "totalCurrency": "Total (currency)",
+      "totalDue": "Total due",
+      "transactionType": "Type",
+      "turnover": "Turnover rate",
+      "unallocated": "Unallocated",
+      "unitCost": "Unit cost",
+      "unitSymbol": "Unit",
+      "userName": "User",
+      "value": "Value",
+      "warehouseCode": "Warehouse code",
+      "warehouseName": "Warehouse"
+    }
+  }
+}

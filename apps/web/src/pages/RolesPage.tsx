@@ -21,7 +21,6 @@ interface RoleRow {
   id: string;
   code: string;
   name: string;
-  nameAr: string | null;
   description: string | null;
   isSystem: boolean;
   permissionKeys: string[];
@@ -31,13 +30,12 @@ interface RoleRow {
 const schema = z.object({
   code: z.string().trim().min(2).max(40),
   name: z.string().trim().min(2).max(80),
-  nameAr: z.string().trim().max(80).optional(),
   description: z.string().trim().max(500).optional(),
 });
 type FormValues = z.infer<typeof schema>;
 
 export function RolesPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { can } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -117,7 +115,7 @@ export function RolesPage() {
                       className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm transition-colors ${active ? "bg-brand-50 text-brand-800" : "text-ink-700 hover:bg-ink-100"}`}
                     >
                       {role.isSystem ? <Lock className="text-ink-400 size-3.5 shrink-0" aria-hidden /> : <span className="size-3.5 shrink-0" />}
-                      <span className="min-w-0 flex-1 truncate font-medium">{i18n.language === "ar" && role.nameAr ? role.nameAr : role.name}</span>
+                      <span className="min-w-0 flex-1 truncate font-medium">{role.name}</span>
                       <span className="tabular text-ink-400 text-xs">{role.userCount}</span>
                     </button>
                   </li>
@@ -129,7 +127,7 @@ export function RolesPage() {
 
         {selected ? (
           <SectionCard
-            title={i18n.language === "ar" && selected.nameAr ? selected.nameAr : selected.name}
+            title={selected.name}
             subtitle={selected.description ?? selected.code}
             actions={
               <>
@@ -239,7 +237,6 @@ function CreateRoleModal({ onClose, onSaved }: { onClose: () => void; onSaved: (
         ) : null}
         <Input label={t("roles.code")} required hint={t("roles.codeHint")} error={formState.errors.code ? t("common.required") : undefined} {...register("code")} />
         <Input label={t("roles.name")} required error={formState.errors.name ? t("common.required") : undefined} {...register("name")} />
-        <Input label={t("roles.nameAr")} dir="rtl" {...register("nameAr")} />
         <Textarea label={t("common.description")} {...register("description")} />
       </form>
     </Modal>

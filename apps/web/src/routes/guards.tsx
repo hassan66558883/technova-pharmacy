@@ -2,10 +2,11 @@ import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { PageLoader } from "@/components/ui/Spinner";
 import { useAuth } from "@/contexts/AuthContext";
+import { FeatureLockedPage } from "@/pages/FeatureLockedPage";
 
 /**
  * Gardes de routes. Elles décident ce que l'interface *propose* ; l'API refuse
- * indépendamment tout ce que l'acteur n'a pas le droit de faire.
+ * indépendamment tout ce que l'acteur, son plan ou sa licence n'autorisent pas.
  */
 
 export function RequireAuth({ children }: { children: ReactNode }) {
@@ -17,28 +18,28 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/**
+ * Tant que l'assistant d'ouverture n'est pas terminé, l'utilisateur y est
+ * ramené : l'administrateur pour le remplir, les autres pour attendre.
+ */
+export function RequireOnboarded({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const location = useLocation();
+  if (user?.tenantStatus === "ONBOARDING" && location.pathname !== "/bienvenue") return <Navigate to="/bienvenue" replace />;
+  return <>{children}</>;
+}
+
 export function RequirePermission({ permissions, children, anyOf = false }: { permissions: string[]; children: ReactNode; anyOf?: boolean }) {
-  const { can } = useAuth();
-  const allowed = anyOf ? permissions.some((p) => can(p)) : can(...permissions);
+  const { can, canAny } = useAuth();
+  const allowed = anyOf ? canAny(...permissions) : can(...permissions);
   if (!allowed) return <Navigate to="/interdit" replace />;
   return <>{children}</>;
 }
 
-/**
- * Le portail et l'application ne se mélangent pas (§10, §27). Un compte
- * rattaché à un client n'ouvre que `/portail/*` ; un compte interne n'a rien à
- * y faire — l'API refuse les deux de son côté, ces gardes évitent seulement un
- * écran vide.
- */
-export function RequireInternal({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
-  if (user?.customerId) return <Navigate to="/portail" replace />;
-  return <>{children}</>;
-}
-
-export function RequirePortal({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
-  if (!user?.customerId) return <Navigate to="/" replace />;
+/** Une page d'un module que le plan n'inclut pas : on explique, on ne cache pas. */
+export function RequireFeature({ feature, children }: { feature: string; children: ReactNode }) {
+  const { hasFeature } = useAuth();
+  if (!hasFeature(feature)) return <FeatureLockedPage feature={feature} />;
   return <>{children}</>;
 }
 

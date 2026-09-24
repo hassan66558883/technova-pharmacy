@@ -1,4 +1,4 @@
-import { INVOICE_STATUSES } from "@technova/shared";
+import { SUPPLIER_INVOICE_STATUSES } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, Plus } from "lucide-react";
 import { useState } from "react";
@@ -15,7 +15,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { useListQuery } from "@/hooks/useListQuery";
 import { SupplierPicker } from "@/pages/procurement/shared";
-import { ReasonDialog, SearchBox, useCurrency, useDetailParam } from "@/pages/sales/shared";
+import { ReasonDialog, SearchBox, useCurrency, useDetailParam } from "@/components/common/ListHelpers";
 import { api, apiList } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
 import { formatDate, formatMoney } from "@/utils/format";
@@ -105,7 +105,7 @@ export function PayablesPage() {
             {tab === "invoices" ? (
               <Select label={t("common.status")} value={list.filters.status ?? ""} onChange={(e) => list.setFilter("status", e.target.value)} wrapperClassName="w-44">
                 <option value="">{t("common.all")}</option>
-                {INVOICE_STATUSES.map((status) => (
+                {SUPPLIER_INVOICE_STATUSES.map((status) => (
                   <option key={status} value={status}>{t(`status.${status}`)}</option>
                 ))}
               </Select>

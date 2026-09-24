@@ -3,9 +3,9 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Deux langues, pas une de plus (§3) ; chaque fichier français a son jumeau
- * arabe avec exactement les mêmes clés. Une clé présente en français et absente
- * en arabe afficherait du français à un lecteur arabophone — silencieusement.
+ * Deux langues : le français et l'anglais. Chaque fichier français a son
+ * jumeau anglais avec exactement les mêmes clés ; une clé absente en anglais
+ * afficherait du français à un lecteur anglophone — silencieusement.
  */
 
 const root = path.resolve(__dirname, "../locales");
@@ -22,26 +22,26 @@ function load(lang: string, file: string): Record<string, unknown> {
 
 describe("catalogues de traduction", () => {
   const frFiles = readdirSync(path.join(root, "fr")).filter((f) => f.endsWith(".json")).sort();
-  const arFiles = readdirSync(path.join(root, "ar")).filter((f) => f.endsWith(".json")).sort();
+  const enFiles = readdirSync(path.join(root, "en")).filter((f) => f.endsWith(".json")).sort();
 
-  it("n'a que deux langues : fr et ar", () => {
-    expect(readdirSync(root).sort()).toEqual(["ar", "fr"]);
+  it("n'a que deux langues : fr et en", () => {
+    expect(readdirSync(root).sort()).toEqual(["en", "fr"]);
   });
 
-  it("a un fichier arabe pour chaque fichier français, et réciproquement", () => {
-    expect(arFiles).toEqual(frFiles);
+  it("a un fichier anglais pour chaque fichier français, et réciproquement", () => {
+    expect(enFiles).toEqual(frFiles);
   });
 
   for (const file of frFiles) {
-    it(`${file} : mêmes clés en français et en arabe`, () => {
+    it(`${file} : mêmes clés en français et en anglais`, () => {
       const frKeys = flatten(load("fr", file)).map(([k]) => k).sort();
-      const arKeys = flatten(load("ar", file)).map(([k]) => k).sort();
-      expect(frKeys.filter((k) => !arKeys.includes(k)), "manquantes en arabe").toEqual([]);
-      expect(arKeys.filter((k) => !frKeys.includes(k)), "manquantes en français").toEqual([]);
+      const enKeys = flatten(load("en", file)).map(([k]) => k).sort();
+      expect(frKeys.filter((k) => !enKeys.includes(k)), "manquantes en anglais").toEqual([]);
+      expect(enKeys.filter((k) => !frKeys.includes(k)), "manquantes en français").toEqual([]);
     });
 
     it(`${file} : aucune valeur vide`, () => {
-      for (const lang of ["fr", "ar"]) {
+      for (const lang of ["fr", "en"]) {
         const empty = flatten(load(lang, file))
           .filter(([, value]) => typeof value !== "string" || value.trim() === "")
           .map(([key]) => key);

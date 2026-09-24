@@ -215,7 +215,7 @@ export const BATCH_TRANSITIONS: Record<string, string[]> = {
 };
 
 /** Les permissions que l'API exige pour chaque statut visé (voir StockService.assertTransitionPermission). */
-export function permissionsForTransition(from: string, to: string): string[] {
+export function permissionsForTransition(_from: string, to: string): string[] {
   switch (to) {
     case "RELEASED":
       return ["batches.release"];

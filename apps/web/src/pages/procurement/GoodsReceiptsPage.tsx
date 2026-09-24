@@ -22,7 +22,7 @@ import { apiErrorMessage } from "@/services/errors";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/utils/format";
 import { SearchBox, useDetailParam } from "../stock/shared";
 import { ProductCell, ReasonDialog, SupplierPicker } from "./shared";
-import type { GoodsReceiptRow, ImportShipmentRow, PurchaseOrderRow } from "./types";
+import type { GoodsReceiptRow, PurchaseOrderRow } from "./types";
 
 /** Réceptions (§14) : depuis une commande, un dossier d'importation ou libre ; lots créés à la réception, contrôle qualité ligne par ligne. */
 export function GoodsReceiptsPage() {
@@ -31,15 +31,15 @@ export function GoodsReceiptsPage() {
   const list = useListQuery();
   const [params, setParams] = useSearchParams();
   const [selected, setSelected] = useDetailParam();
-  const [creating, setCreating] = useState(Boolean(params.get("orderId") || params.get("shipmentId")));
-  const currency = user?.companyCurrency ?? "XAF";
+  const [creating, setCreating] = useState(Boolean(params.get("orderId")));
+  const currency = user?.tenantCurrency ?? "XAF";
 
   const receipts = useQuery({
     queryKey: ["procurement", "receipts", list.page, list.pageSize, list.q, list.filters],
     queryFn: () => apiList<GoodsReceiptRow>("/achats/receptions", { query: { page: list.page, pageSize: list.pageSize, q: list.q, status: list.filters.status, warehouseId: list.filters.warehouseId } }),
   });
   const rows = receipts.data?.data ?? [];
-  const clearSource = () => setParams((c) => { const n = new URLSearchParams(c); n.delete("orderId"); n.delete("shipmentId"); return n; });
+  const clearSource = () => setParams((c) => { const n = new URLSearchParams(c); n.delete("orderId"); return n; });
 
   return (
     <>
@@ -79,7 +79,7 @@ export function GoodsReceiptsPage() {
                 <Td className="text-ink-900 font-semibold">{row.number}</Td>
                 <Td>{row.supplier.name}</Td>
                 <Td>{row.warehouse.name}</Td>
-                <Td className="text-xs">{row.purchaseOrder?.number ?? row.importShipment?.number ?? t("procurement.receipts.free")}</Td>
+                <Td className="text-xs">{row.purchaseOrder?.number ?? t("procurement.receipts.free")}</Td>
                 <Td align="end" className="tabular">{row.items.length}</Td>
                 <Td align="end" className="tabular">{formatMoney(row.totalValue, currency)}</Td>
                 <Td><StatusBadge status={row.status} /></Td>
@@ -91,7 +91,7 @@ export function GoodsReceiptsPage() {
         </TableShell>
       )}
       {receipts.data ? <Pagination {...receipts.data.meta} onPageChange={list.setPage} /> : null}
-      {creating ? <ReceiptFormModal orderId={params.get("orderId")} shipmentId={params.get("shipmentId")} onClose={() => { setCreating(false); clearSource(); }} onCreated={(id) => { setCreating(false); clearSource(); setSelected(id); }} /> : null}
+      {creating ? <ReceiptFormModal orderId={params.get("orderId")} onClose={() => { setCreating(false); clearSource(); }} onCreated={(id) => { setCreating(false); clearSource(); setSelected(id); }} /> : null}
       {selected ? <ReceiptDetailModal id={selected} onClose={() => setSelected(null)} /> : null}
     </>
   );
@@ -113,13 +113,12 @@ interface FormLine {
 let lineKey = 1;
 const emptyLine = (): FormLine => ({ key: lineKey++, product: null, purchaseOrderItemId: null, expected: "", batchNumber: "", expiresAt: "", manufacturedAt: "", quantityReceived: "", unitCost: "", locationId: "" });
 
-function ReceiptFormModal({ orderId, shipmentId, onClose, onCreated }: { orderId: string | null; shipmentId: string | null; onClose: () => void; onCreated: (id: string) => void }) {
+function ReceiptFormModal({ orderId, onClose, onCreated }: { orderId: string | null; onClose: () => void; onCreated: (id: string) => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [source, setSource] = useState<"order" | "shipment" | "free">(shipmentId ? "shipment" : orderId ? "order" : "order");
+  const [source, setSource] = useState<"order" | "free">("order");
   const [purchaseOrderId, setPurchaseOrderId] = useState(orderId ?? "");
-  const [importShipmentId, setImportShipmentId] = useState(shipmentId ?? "");
   const [supplierId, setSupplierId] = useState("");
   const [warehouseId, setWarehouseId] = useState("");
   const [deliveryNoteRef, setDeliveryNoteRef] = useState("");
@@ -129,9 +128,7 @@ function ReceiptFormModal({ orderId, shipmentId, onClose, onCreated }: { orderId
   const [error, setError] = useState<string | null>(null);
 
   const orders = useQuery({ queryKey: ["procurement", "orders", "receivable"], queryFn: () => apiList<PurchaseOrderRow>("/achats/commandes", { query: { receivable: true, pageSize: 100 } }), enabled: source === "order" });
-  const shipments = useQuery({ queryKey: ["procurement", "shipments", "cleared"], queryFn: () => apiList<ImportShipmentRow>("/achats/importations", { query: { status: "CLEARED", pageSize: 100 } }), enabled: source === "shipment" });
   const order = useQuery({ queryKey: ["procurement", "order", purchaseOrderId], queryFn: () => api<PurchaseOrderRow>(`/achats/commandes/${purchaseOrderId}`), enabled: source === "order" && Boolean(purchaseOrderId) });
-  const shipment = useQuery({ queryKey: ["procurement", "shipment", importShipmentId], queryFn: () => api<ImportShipmentRow>(`/achats/importations/${importShipmentId}`), enabled: source === "shipment" && Boolean(importShipmentId) });
 
   useEffect(() => {
     if (source === "order" && order.data) {
@@ -139,12 +136,6 @@ function ReceiptFormModal({ orderId, shipmentId, onClose, onCreated }: { orderId
       setLines(order.data.items.filter((i) => Number(i.remainingQuantity) > 0).map((i) => ({ ...emptyLine(), product: { id: i.product.id, code: i.product.code, name: i.product.name }, purchaseOrderItemId: i.id, expected: i.remainingQuantity, quantityReceived: i.remainingQuantity, unitCost: i.unitCostBase })));
     }
   }, [source, order.data]);
-  useEffect(() => {
-    if (source === "shipment" && shipment.data) {
-      if (shipment.data.purchaseOrder) setWarehouseId(shipment.data.purchaseOrder.warehouseId);
-      setLines(shipment.data.items.map((i) => ({ ...emptyLine(), product: { id: i.product.id, code: i.product.code, name: i.product.name }, expected: i.quantity, quantityReceived: i.quantity, unitCost: i.landedUnitCost })));
-    }
-  }, [source, shipment.data]);
   const update = (key: number, patch: Partial<FormLine>) => setLines((c) => c.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
   const create = useMutation({
@@ -156,12 +147,12 @@ function ReceiptFormModal({ orderId, shipmentId, onClose, onCreated }: { orderId
     },
     onError: (err) => setError(apiErrorMessage(err, t)),
   });
-  const sourceOk = source === "order" ? Boolean(purchaseOrderId) : source === "shipment" ? Boolean(importShipmentId && warehouseId) : Boolean(supplierId && warehouseId);
+  const sourceOk = source === "order" ? Boolean(purchaseOrderId) : Boolean(supplierId && warehouseId);
   const valid = sourceOk && lines.length > 0 && lines.every((l) => l.product && l.batchNumber.trim() && l.expiresAt && Number(l.quantityReceived) > 0);
   const submit = () => {
     setError(null);
     create.mutate({
-      purchaseOrderId: source === "order" ? purchaseOrderId : null, importShipmentId: source === "shipment" ? importShipmentId : null, supplierId: source === "free" ? supplierId : null, warehouseId: source === "order" ? null : warehouseId || null,
+      purchaseOrderId: source === "order" ? purchaseOrderId : null, supplierId: source === "free" ? supplierId : null, warehouseId: source === "order" ? null : warehouseId || null,
       deliveryNoteRef: deliveryNoteRef.trim() || null, invoiceRef: invoiceRef.trim() || null, notes: notes.trim() || null,
       items: lines.map((l) => ({ productId: l.product?.id, purchaseOrderItemId: l.purchaseOrderItemId, batchNumber: l.batchNumber.trim(), expiresAt: l.expiresAt, manufacturedAt: l.manufacturedAt || null, quantityReceived: l.quantityReceived, locationId: l.locationId || null, unitCost: source === "free" && l.unitCost ? l.unitCost : undefined })),
     });
@@ -172,7 +163,6 @@ function ReceiptFormModal({ orderId, shipmentId, onClose, onCreated }: { orderId
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Select label={t("procurement.receipts.source")} value={source} onChange={(e) => { setSource(e.target.value as typeof source); setLines([emptyLine()]); }}>
             <option value="order">{t("procurement.receipts.fromOrder")}</option>
-            <option value="shipment">{t("procurement.receipts.fromShipment")}</option>
             <option value="free">{t("procurement.receipts.free")}</option>
           </Select>
           {source === "order" ? (
@@ -180,14 +170,6 @@ function ReceiptFormModal({ orderId, shipmentId, onClose, onCreated }: { orderId
               <option value="">{t("procurement.receipts.chooseOrder")}</option>
               {(orders.data?.data ?? []).map((o) => (
                 <option key={o.id} value={o.id}>{o.number} · {o.supplier.name} · {t(`status.${o.status}`)}</option>
-              ))}
-            </Select>
-          ) : null}
-          {source === "shipment" ? (
-            <Select label={t("procurement.imports.one")} value={importShipmentId} onChange={(e) => setImportShipmentId(e.target.value)} required wrapperClassName="lg:col-span-2">
-              <option value="">{t("procurement.receipts.chooseShipment")}</option>
-              {(shipments.data?.data ?? []).map((s) => (
-                <option key={s.id} value={s.id}>{s.number} · {s.supplier.name}</option>
               ))}
             </Select>
           ) : null}
@@ -207,7 +189,7 @@ function ReceiptFormModal({ orderId, shipmentId, onClose, onCreated }: { orderId
             {source === "free" ? <Input type="number" inputMode="decimal" min="0" step="0.01" label={t("procurement.common.unitCost")} value={line.unitCost} onChange={(e) => update(line.key, { unitCost: e.target.value })} /> : <p className="text-ink-500 self-end pb-2 text-xs">{t("procurement.common.unitCost")} : {line.unitCost || "—"}</p>}
           </div>
         ))}
-        <div><Button variant="secondary" size="sm" icon={<Plus className="size-4" aria-hidden />} onClick={() => setLines((c) => [...c, emptyLine()])} disabled={source === "shipment"}>{t("procurement.common.addLine")}</Button></div>
+        <div><Button variant="secondary" size="sm" icon={<Plus className="size-4" aria-hidden />} onClick={() => setLines((c) => [...c, emptyLine()])}>{t("procurement.common.addLine")}</Button></div>
         <Textarea label={t("procurement.common.notes")} value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
         {error ? <ErrorNotice message={error} /> : null}
       </div>
@@ -231,7 +213,7 @@ function ReceiptDetailModal({ id, onClose }: { id: string; onClose: () => void }
   const [qcNotes, setQcNotes] = useState("");
   const [createInvoice, setCreateInvoice] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const currency = user?.companyCurrency ?? "XAF";
+  const currency = user?.tenantCurrency ?? "XAF";
   const receipt = useQuery({ queryKey: ["procurement", "receipt", id], queryFn: () => api<GoodsReceiptRow>(`/achats/receptions/${id}`) });
   const act = useMutation({
     mutationFn: ({ action, body }: { action: string; body?: unknown }) => api<GoodsReceiptRow>(`/achats/receptions/${id}/${action}`, { method: "POST", body }),
@@ -258,9 +240,8 @@ function ReceiptDetailModal({ id, onClose }: { id: string; onClose: () => void }
             <Detail label={t("common.status")}><StatusBadge status={data.status} /></Detail>
             <Detail label={t("procurement.receipts.qc")}><StatusBadge status={data.qcStatus} /></Detail>
             <Detail label={t("procurement.receipts.source")}>
-              {data.purchaseOrder ? <Link to={`/approvisionnement/commandes?id=${data.purchaseOrder.id}`} className="text-brand-700 hover:underline">{data.purchaseOrder.number}</Link> : null}
-              {data.importShipment ? <Link to={`/approvisionnement/importations?id=${data.importShipment.id}`} className="text-brand-700 ms-1 hover:underline">{data.importShipment.number}</Link> : null}
-              {!data.purchaseOrder && !data.importShipment ? t("procurement.receipts.free") : null}
+              {data.purchaseOrder ? <Link to={`/achats/commandes?id=${data.purchaseOrder.id}`} className="text-brand-700 hover:underline">{data.purchaseOrder.number}</Link> : null}
+              {!data.purchaseOrder ? t("procurement.receipts.free") : null}
             </Detail>
             <Detail label={t("procurement.common.value")}>{formatMoney(data.totalValue, currency)}</Detail>
             <Detail label={t("procurement.receipts.receivedAt")}>{data.receivedAt ? `${formatDateTime(data.receivedAt)} · ${data.receivedByName ?? ""}` : "—"}</Detail>

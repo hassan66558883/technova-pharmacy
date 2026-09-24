@@ -1,0 +1,199 @@
+{
+  "license": {
+    "featureLockedTitle": "{{feature}} n'est pas dans votre abonnement",
+    "featureLocked": "Ce module n'est pas inclus dans le plan de votre pharmacie. Contactez TECHNOTCHAD pour l'ajouter.",
+    "seeSubscription": "Voir mon abonnement",
+    "readOnly": "Votre licence a expiré. La pharmacie est en lecture seule pendant le délai de grâce : renouvelez l'abonnement pour continuer à vendre.",
+    "blocked": "Votre licence n'est plus active. Contactez TECHNOTCHAD pour la rétablir.",
+    "trialEnding_one": "Votre période d'essai se termine demain.",
+    "trialEnding_other": "Votre période d'essai se termine dans {{count}} jours.",
+    "expiringSoon_one": "Votre licence expire demain.",
+    "expiringSoon_other": "Votre licence expire dans {{count}} jours."
+  },
+  "onboarding": {
+    "title": "Bienvenue sur TECHNOVA PHARMACY",
+    "subtitle": "Trois étapes pour ouvrir votre pharmacie : votre fiche, votre caisse, votre agence.",
+    "steps": "Étapes de l'ouverture",
+    "step": {
+      "company": "Votre pharmacie",
+      "configuration": "Caisse et documents",
+      "branch": "Agence principale"
+    },
+    "companyHelp": "Ces informations figurent sur vos tickets et vos factures.",
+    "licenseNumberHint": "Numéro d'autorisation d'exercice de l'officine.",
+    "taxes": "Taxes",
+    "taxesHelp": "Le taux appliqué par défaut aux produits qui n'en précisent pas.",
+    "defaultTaxRate": "Taux de taxe par défaut (%)",
+    "taxLabel": "Libellé de la taxe",
+    "pricesIncludeTax": "Les prix de vente sont TTC",
+    "numbering": "Numérotation",
+    "numberingHelp": "Les préfixes des tickets de caisse et des factures (2 à 8 lettres ou chiffres).",
+    "receiptPrefix": "Préfixe des tickets",
+    "invoicePrefix": "Préfixe des factures",
+    "alerts": "Alertes",
+    "expiryWarningDays": "Alerte d'expiration (jours avant)",
+    "lowStockThreshold": "Seuil de stock faible par défaut",
+    "paymentMethods": "Modes de paiement acceptés",
+    "paymentMethodsHelp": "Les modes proposés à la caisse ; les autres restent désactivés.",
+    "documents": "Tickets et factures",
+    "documentsHelp": "Textes imprimés en tête et en pied de vos documents.",
+    "receiptHeader": "En-tête du ticket",
+    "receiptFooter": "Pied du ticket",
+    "invoiceHeader": "En-tête de facture",
+    "invoiceFooter": "Pied de facture",
+    "branchHelp": "Votre officine principale : ses coordonnées et ses horaires.",
+    "finish": "Ouvrir ma pharmacie",
+    "done": "Votre pharmacie est ouverte. Bonne activité !",
+    "waitingTitle": "Ouverture en cours",
+    "waiting": "L'administrateur de {{pharmacy}} n'a pas encore terminé la configuration. Vous pourrez travailler dès qu'elle sera terminée.",
+    "checkAgain": "Vérifier à nouveau",
+    "errors": {
+      "alreadyDone": "Cette pharmacie est déjà ouverte."
+    }
+  },
+  "subscription": {
+    "title": "Abonnement et licence",
+    "subtitle": "Votre plan, vos fonctionnalités et vos règlements. Seul TECHNOTCHAD modifie un abonnement.",
+    "contactUs": "Changer de plan ? Contactez-nous",
+    "plan": "Votre plan",
+    "planName": "Plan",
+    "licenseStatus": "Licence",
+    "readOnly": "Lecture seule",
+    "expiresAt": "Échéance",
+    "daysLeft_one": "{{count}} jour restant",
+    "daysLeft_other": "{{count}} jours restants",
+    "billing": "Tarif",
+    "trialEndsAt": "Fin de l'essai",
+    "number": "N° d'abonnement",
+    "usageTitle": "Utilisation",
+    "usedOf": "{{used}} sur {{limit}}",
+    "usedUnlimited": "{{used}} (illimité)",
+    "usage": {
+      "users": "Utilisateurs",
+      "branches": "Agences",
+      "warehouses": "Entrepôts",
+      "products": "Produits"
+    },
+    "features": "Fonctionnalités",
+    "featuresHelp": "Celles de votre plan, avec les ajustements accordés à votre pharmacie.",
+    "payments": "Règlements",
+    "noPayments": "Aucun règlement enregistré.",
+    "paymentNumber": "N°",
+    "method": "Mode",
+    "coveredUntil": "Couvre jusqu'au",
+    "status": {
+      "TRIAL": "Essai",
+      "ACTIVE": "Active",
+      "SUSPENDED": "Suspendue",
+      "EXPIRED": "Expirée",
+      "CANCELLED": "Résiliée",
+      "PAST_DUE": "Impayée"
+    },
+    "cycle": {
+      "MONTHLY": "mois",
+      "QUARTERLY": "trimestre",
+      "ANNUAL": "an"
+    },
+    "paymentMethod": {
+      "CASH": "Espèces",
+      "BANK_TRANSFER": "Virement",
+      "MOBILE_MONEY": "Mobile Money",
+      "CARD": "Carte",
+      "CHEQUE": "Chèque",
+      "OTHER": "Autre"
+    }
+  },
+  "support": {
+    "title": "Support TECHNOVA",
+    "subtitle": "Une question, un incident ? L'équipe TECHNOTCHAD vous répond.",
+    "contact": "Nous contacter",
+    "hours": "Horaires du support : {{hours}}",
+    "newTicket": "Nouveau ticket",
+    "tickets": "Mes tickets",
+    "noTickets": "Aucun ticket",
+    "noTicketsHelp": "Ouvrez un ticket pour toute question ou tout incident.",
+    "number": "N°",
+    "subject": "Objet",
+    "category": "Catégorie",
+    "priority": "Priorité",
+    "message": "Message",
+    "reply": "Votre réponse",
+    "send": "Envoyer",
+    "created": "Ticket {{number}} ouvert.",
+    "updatedAt": "Dernière activité",
+    "technovaSupport": "Support TECHNOVA",
+    "categories": {
+      "TECHNICAL": "Technique",
+      "BILLING": "Facturation",
+      "TRAINING": "Formation",
+      "FEATURE_REQUEST": "Suggestion",
+      "OTHER": "Autre"
+    },
+    "priorities": {
+      "LOW": "Basse",
+      "NORMAL": "Normale",
+      "HIGH": "Haute",
+      "URGENT": "Urgente"
+    },
+    "statuses": {
+      "OPEN": "Ouvert",
+      "IN_PROGRESS": "En cours",
+      "WAITING_CUSTOMER": "En attente de votre réponse",
+      "RESOLVED": "Résolu",
+      "CLOSED": "Clos"
+    }
+  },
+  "branches": {
+    "title": "Agences",
+    "subtitle": "Vos officines. Chacune a son dépôt, sa caisse et ses horaires.",
+    "subtitleLimit": "{{count}} agence(s) sur {{limit}} permises par votre abonnement.",
+    "new": "Nouvelle agence",
+    "newHelp": "Une agence reçoit son dépôt, son tiroir-caisse et sa caisse à sa création.",
+    "none": "Aucune agence",
+    "limitReached": "Vous avez atteint le nombre d'agences de votre abonnement.",
+    "needsMultiBranch": "Plusieurs agences exigent la fonctionnalité multi-agences.",
+    "identity": "Identité",
+    "code": "Code",
+    "name": "Nom de l'agence",
+    "main": "Principale",
+    "isMain": "Agence principale",
+    "isMainHelp": "L'agence par défaut des nouveaux utilisateurs et des rapports.",
+    "active": "Agence active",
+    "saved": "Agence enregistrée.",
+    "created": "Agence créée, avec son dépôt et sa caisse.",
+    "warehouses_one": "{{count}} dépôt",
+    "warehouses_other": "{{count}} dépôts",
+    "users_one": "{{count}} utilisateur",
+    "users_other": "{{count}} utilisateurs",
+    "registers_one": "{{count}} caisse",
+    "registers_other": "{{count}} caisses",
+    "businessHours": "Horaires d'ouverture",
+    "opensAt": "Ouverture",
+    "closesAt": "Fermeture",
+    "closed": "Fermé",
+    "days": {
+      "mon": "Lundi",
+      "tue": "Mardi",
+      "wed": "Mercredi",
+      "thu": "Jeudi",
+      "fri": "Vendredi",
+      "sat": "Samedi",
+      "sun": "Dimanche"
+    },
+    "short": {
+      "mon": "lun.",
+      "tue": "mar.",
+      "wed": "mer.",
+      "thu": "jeu.",
+      "fri": "ven.",
+      "sat": "sam.",
+      "sun": "dim."
+    }
+  },
+  "sales": {
+    "pickers": {
+      "customerPlaceholder": "Rechercher un client (nom, code, téléphone)…",
+      "noCustomer": "Aucun client trouvé"
+    }
+  }
+}

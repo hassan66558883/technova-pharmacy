@@ -17,7 +17,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { useListQuery } from "@/hooks/useListQuery";
 import { SupplierPicker } from "@/pages/procurement/shared";
-import { ReasonDialog, SearchBox, useCurrency, useDetailParam } from "@/pages/sales/shared";
+import { ReasonDialog, SearchBox, useCurrency, useDetailParam } from "@/components/common/ListHelpers";
 import { api, apiDownload, apiList } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
 import { formatDate, formatDateTime, formatMoney } from "@/utils/format";
@@ -236,7 +236,7 @@ function PaymentForm({ direction, onClose, onSaved }: { direction: "IN" | "OUT";
               setError(null);
               const lines = drafts
                 .filter((draft) => Number(draft.amount) > 0)
-                .map((draft) => (direction === "IN" ? { invoiceId: draft.document.id, amount: Number(draft.amount).toFixed(2) } : { supplierInvoiceId: draft.document.id, amount: Number(draft.amount).toFixed(2) }));
+                .map((draft) => (direction === "IN" ? { saleId: draft.document.id, amount: Number(draft.amount).toFixed(2) } : { supplierInvoiceId: draft.document.id, amount: Number(draft.amount).toFixed(2) }));
               create.mutate({
                 ...(direction === "IN" ? { customerId: customer?.id } : { supplierId }),
                 paymentMethodId: methodId,

@@ -38,7 +38,8 @@ export function ReportGroupPage({ group, only }: { group: ReportGroup; only?: st
     supplierId: list.filters.supplierId,
     productId: list.filters.productId,
     categoryId: list.filters.categoryId,
-    salesRepId: list.filters.salesRepId,
+    branchId: list.filters.branchId,
+    cashierId: list.filters.cashierId,
     groupBy: list.filters.groupBy || "day",
     days: list.filters.days || "180",
   };
@@ -46,7 +47,7 @@ export function ReportGroupPage({ group, only }: { group: ReportGroup; only?: st
   const reset = () => {
     setCustomer(null);
     setProduct(null);
-    list.update({ ...periodShortcut("month"), warehouseId: null, customerId: null, supplierId: null, productId: null, categoryId: null, salesRepId: null, groupBy: null, days: null });
+    list.update({ ...periodShortcut("month"), warehouseId: null, customerId: null, supplierId: null, productId: null, categoryId: null, branchId: null, cashierId: null, groupBy: null, days: null });
   };
 
   const title = selected ? t(`reports.list.${selected.titleKey}.title`) : t(`reports.groups.${group}.title`);

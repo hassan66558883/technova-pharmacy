@@ -46,7 +46,7 @@ export function ExpiryPage() {
   const queryClient = useQueryClient();
   const list = useListQuery();
   const [bucket, setBucket] = useState<BucketKey>("expired");
-  const currency = user?.companyCurrency ?? "XAF";
+  const currency = user?.tenantCurrency ?? "XAF";
 
   const dashboard = useQuery({
     queryKey: ["stock", "expiry", list.filters.warehouseId ?? null],

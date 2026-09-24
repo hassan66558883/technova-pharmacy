@@ -26,7 +26,7 @@ export function BatchesPage() {
   const { user } = useAuth();
   const list = useListQuery();
   const [selected, setSelected] = useDetailParam();
-  const currency = user?.companyCurrency ?? "XAF";
+  const currency = user?.tenantCurrency ?? "XAF";
 
   const batches = useQuery({
     queryKey: ["stock", "batches", list.page, list.pageSize, list.q, list.filters],
@@ -115,7 +115,7 @@ function BatchDetailModal({ id, onClose }: { id: string; onClose: () => void }) 
   const [reason, setReason] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const currency = user?.companyCurrency ?? "XAF";
+  const currency = user?.tenantCurrency ?? "XAF";
 
   const batch = useQuery({ queryKey: ["stock", "batch", id], queryFn: () => api<BatchRow>(`/stocks/lots/${id}`) });
   const change = useMutation({

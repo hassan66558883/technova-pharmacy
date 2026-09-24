@@ -1,0 +1,88 @@
+{
+  "dataImport": {
+    "title": "Data import",
+    "subtitle": "Bring in your products, customers, suppliers, prices and opening stock from a file. Nothing is written until you confirm.",
+    "type": "Data type",
+    "restart": "Start again",
+    "downloadTemplate": "Download the template",
+    "dropHere": "Drop the file here",
+    "dropHint": "CSV (semicolon or comma) or XLSX, 5 MB and 5,000 rows at most.",
+    "chooseFile": "Choose a file",
+    "errorsOnly": "Errors only",
+    "skipInvalid": "Skip invalid rows",
+    "skipInvalidHint": "Without this box, a single row in error blocks the whole import.",
+    "blocked": "{{count}} invalid row(s): fix the file, or tick “Skip invalid rows” to import the rest.",
+    "confirm": "Confirm the import",
+    "types": {
+      "products": "Products",
+      "customers": "Customers",
+      "suppliers": "Suppliers",
+      "prices": "Prices",
+      "opening-stock": "Opening stock"
+    },
+    "hints": {
+      "products": "The product code is generated: do not put it in the file. Categories, brands, manufacturers, units and taxes are referred to by their code.",
+      "customers": "The customer code is generated on creation; fill it in to update an existing record.",
+      "suppliers": "The supplier code is generated on creation; fill it in to update an existing record.",
+      "prices": "Updates a product's sale and purchase price, found by its code, internal reference or barcode.",
+      "opening-stock": "Creates one released batch and its stock-in movement per row. Meant for the system's start-up only."
+    },
+    "step1": {
+      "title": "1 · The template",
+      "subtitle": "Choose the data type and start from the template: its headers are the ones the analysis recognises."
+    },
+    "step2": {
+      "title": "2 · The file",
+      "subtitle": "Drop the completed file. It is read and checked, but nothing is saved at this step."
+    },
+    "step3": {
+      "title": "3 · The preview",
+      "subtitle": "Here is exactly what will be written, row by row. Check before confirming."
+    },
+    "counters": {
+      "total": "Rows read",
+      "valid": "To create",
+      "invalid": "In error",
+      "duplicates": "Duplicates"
+    },
+    "rowStatus": {
+      "ok": "To create",
+      "error": "Error",
+      "duplicate": "Duplicate",
+      "update": "Already exists"
+    },
+    "preview": {
+      "line": "Row",
+      "empty": "No row to show with this filter.",
+      "truncated": "{{shown}} rows shown out of {{total}}. The confirmation covers the whole file."
+    },
+    "mode": {
+      "label": "Write mode",
+      "createOnly": "Create only",
+      "upsert": "Create and update",
+      "create-onlyHint": "Rows that match an existing record are skipped.",
+      "upsertHint": "Rows that match an existing record update it, only for the columns present in the file. An import never changes a status."
+    },
+    "result": {
+      "title": "Result",
+      "created": "Created",
+      "updated": "Updated",
+      "skipped": "Skipped",
+      "rejected": "Rejected rows",
+      "atLine": "Row {{line}}",
+      "done": "{{created}} record(s) created, {{updated}} updated."
+    },
+    "history": {
+      "title": "History",
+      "subtitle": "Every import leaves a trace in the audit log.",
+      "when": "When",
+      "summary": "Summary",
+      "who": "By",
+      "empty": "No imports yet.",
+      "emptyHint": "Confirmed imports will appear here."
+    },
+    "errors": {
+      "invalidRows": "{{count}} invalid row(s): fix the file or agree to skip them."
+    }
+  }
+}

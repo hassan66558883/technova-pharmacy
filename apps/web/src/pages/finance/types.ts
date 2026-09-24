@@ -63,7 +63,6 @@ export interface PaymentMethodRow {
   id: string;
   code: string;
   name: string;
-  nameAr: string | null;
   kind: string;
   providerName: string | null;
   providerConfig: Record<string, unknown> | null;
@@ -79,7 +78,7 @@ export interface PaymentMethodRow {
 export interface PaymentAllocationRow {
   id: string;
   amount: string;
-  invoiceId: string | null;
+  saleId: string | null;
   supplierInvoiceId: string | null;
   documentNumber: string | null;
   supplierDocumentNumber: string | null;
@@ -110,7 +109,7 @@ export interface PaymentRow {
   partyName: string | null;
   customer: { id: string; code: string; name: string; legalName: string | null; address: string | null; city: string | null; country: string | null; phone: string | null; email: string | null; taxNumber: string | null } | null;
   supplier: { id: string; code: string; name: string } | null;
-  paymentMethod: { id: string; code: string; name: string; nameAr: string | null; kind: string; requiresReference: boolean };
+  paymentMethod: { id: string; code: string; name: string; kind: string; requiresReference: boolean };
   cashAccount: { id: string; code: string; name: string } | null;
   bankAccount: { id: string; code: string; name: string } | null;
   createdByName: string | null;
@@ -222,7 +221,6 @@ export interface ExpenseCategoryRow {
   id: string;
   code: string;
   name: string;
-  nameAr: string | null;
   accountId: string | null;
   status: string;
 }
@@ -239,7 +237,7 @@ export interface ExpenseRow {
   amountBase: string;
   receiptUrl: string | null;
   notes: string | null;
-  category: { id: string; code: string; name: string; nameAr: string | null } | null;
+  category: { id: string; code: string; name: string } | null;
   supplier: { id: string; code: string; name: string } | null;
   paymentMethod: { id: string; code: string; name: string; kind: string } | null;
   cashAccount: { id: string; code: string; name: string } | null;
@@ -314,7 +312,6 @@ export interface AccountRow {
   id: string;
   code: string;
   name: string;
-  nameAr: string | null;
   type: string;
   isHeader: boolean;
   isSystem: boolean;

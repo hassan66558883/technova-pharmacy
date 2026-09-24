@@ -6,9 +6,11 @@ import { api, onUnauthenticated, refreshSession, setAccessToken } from "@/servic
 /**
  * État de session du client.
  *
- * `can()` cache les contrôles que l'utilisateur ne peut pas utiliser — ce
- * n'est jamais la frontière de sécurité : l'API refuse la même action de son
- * côté. La langue du profil est appliquée dès que la session est connue (§4).
+ * `can()` cache les contrôles que l'utilisateur ne peut pas utiliser ;
+ * `hasFeature()` ceux que le plan de la pharmacie n'inclut pas ; `canWrite`
+ * est faux quand la licence est en lecture seule. Ce n'est jamais la frontière
+ * de sécurité : l'API refuse la même action de son côté. La langue du profil
+ * est appliquée dès que la session est connue.
  */
 
 interface SessionPayload {
@@ -25,11 +27,16 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   can: (...permissions: string[]) => boolean;
   canAny: (...permissions: string[]) => boolean;
+  hasFeature: (...features: string[]) => boolean;
+  /** Faux quand la licence est en lecture seule (délai de grâce) ou bloquée. */
+  canWrite: boolean;
+  /** Change l'agence de travail ; le jeton est réémis pour elle. */
+  switchBranch: (branchId: string) => Promise<void>;
   signIn: (email: string, password: string) => Promise<LoginOutcome>;
   verifyMfa: (challengeToken: string, code: string) => Promise<AuthenticatedUser>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
-  setLanguage: (language: "fr" | "ar") => Promise<void>;
+  setLanguage: (language: "fr" | "en") => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -100,7 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setLanguage = useCallback(
-    async (language: "fr" | "ar") => {
+    async (language: "fr" | "en") => {
       await changeLanguage(language);
       if (user) {
         await api("/auth/preferences", { method: "POST", body: { language } });
@@ -110,22 +117,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user],
   );
 
+  const switchBranch = useCallback(async (branchId: string) => {
+    const result = await api<SessionPayload>("/auth/branch", { method: "POST", body: { branchId } });
+    setAccessToken(result.accessToken);
+    setUser(result.user);
+  }, []);
+
   const value = useMemo<AuthContextValue>(() => {
     const permissions = new Set(user?.permissions ?? []);
-    const isSuperAdmin = user?.isSuperAdmin ?? false;
+    const features = new Set(user?.features ?? []);
+    const isTenantAdmin = user?.isTenantAdmin ?? false;
     return {
       user,
       isLoading,
       isAuthenticated: user !== null,
-      can: (...required: string[]) => isSuperAdmin || required.every((key) => permissions.has(key)),
-      canAny: (...required: string[]) => isSuperAdmin || required.some((key) => permissions.has(key)),
+      can: (...required: string[]) => isTenantAdmin || required.every((key) => permissions.has(key)),
+      canAny: (...required: string[]) => isTenantAdmin || required.some((key) => permissions.has(key)),
+      hasFeature: (...required: string[]) => required.every((code) => features.has(code)),
+      canWrite: (user?.license?.access ?? "FULL") === "FULL",
+      switchBranch,
       signIn,
       verifyMfa,
       signOut,
       refreshUser,
       setLanguage,
     };
-  }, [user, isLoading, signIn, verifyMfa, signOut, refreshUser, setLanguage]);
+  }, [user, isLoading, signIn, verifyMfa, signOut, refreshUser, setLanguage, switchBranch]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

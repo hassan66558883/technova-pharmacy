@@ -193,6 +193,8 @@ export const PLATFORM_SETTING_DEFAULTS = {
   "support.whatsapp": "",
   "support.hours": "Lun–Ven 08:00–18:00",
   "trial.defaultPlan": "PROFESSIONAL",
+  /** Inscription libre d'une pharmacie en essai depuis la page publique. Fermée par défaut. */
+  "signup.enabled": false,
   "license.defaultGraceDays": 7,
   "license.expiryWarningDays": 15,
 } as const;

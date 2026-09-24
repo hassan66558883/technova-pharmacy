@@ -5,7 +5,7 @@
       "name": "db",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "db:dev"],
-      "port": 5449,
+      "port": 5450,
       "autoPort": false
     },
     {

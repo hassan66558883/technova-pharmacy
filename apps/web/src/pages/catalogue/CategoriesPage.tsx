@@ -155,7 +155,6 @@ export function CategoriesPage() {
 }
 
 const categoryForm = createCategorySchema.extend({
-  nameAr: z.string().trim().max(120).optional(),
   description: z.string().trim().max(1000).optional(),
   parentId: z.string().optional(),
   status: z.enum(["ACTIVE", "INACTIVE"]),
@@ -170,13 +169,13 @@ function CategoryModal({ category, parentId, all, onClose, onSaved }: { category
   const form = useForm<CategoryValues>({
     resolver: zodResolver(categoryForm),
     defaultValues: category
-      ? { code: category.code, name: category.name, nameAr: category.nameAr ?? "", description: category.description ?? "", parentId: category.parentId ?? "", status: category.status as CategoryValues["status"] }
-      : { code: "", name: "", nameAr: "", description: "", parentId: parentId ?? "", status: "ACTIVE" },
+      ? { code: category.code, name: category.name, description: category.description ?? "", parentId: category.parentId ?? "", status: category.status as CategoryValues["status"] }
+      : { code: "", name: "", description: "", parentId: parentId ?? "", status: "ACTIVE" },
   });
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
     try {
-      const body = { code: values.code, name: values.name, nameAr: nullable(values.nameAr), description: nullable(values.description), parentId: nullable(values.parentId), status: values.status };
+      const body = { code: values.code, name: values.name, description: nullable(values.description), parentId: nullable(values.parentId), status: values.status };
       if (category) await api(`/categories/${category.id}`, { method: "PATCH", body });
       else await api("/categories", { method: "POST", body });
       toast.success(t("catalogue.categories.saved"));
@@ -216,7 +215,6 @@ function CategoryModal({ category, parentId, all, onClose, onSaved }: { category
             ))}
         </Select>
         <Input label={t("common.name")} required error={errors.name ? t("common.required") : undefined} {...form.register("name")} />
-        <Input label={t("catalogue.common.nameAr")} dir="rtl" {...form.register("nameAr")} />
         <Textarea label={t("common.description")} wrapperClassName="sm:col-span-2" rows={2} {...form.register("description")} />
         {category ? (
           <Select label={t("common.status")} {...form.register("status")}>

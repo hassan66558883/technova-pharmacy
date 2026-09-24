@@ -122,7 +122,6 @@ export interface PurchaseOrderRow {
   orderDate: string | null;
   expectedAt: string | null;
   supplierReference: string | null;
-  isImport: boolean;
   paymentTermDays: number;
   currency: string;
   exchangeRate: string;
@@ -145,10 +144,7 @@ export interface PurchaseOrderRow {
   createdAt: string;
   supplier: { id: string; code: string; name: string; currency: string; paymentTermDays: number; address: string | null; city: string | null; country: string | null; phone: string | null; email: string | null; contactName: string | null };
   warehouse: { id: string; code: string; name: string; address: string | null };
-  purchaseRequest: { id: string; number: string } | null;
-  supplierQuotation: { id: string; number: string } | null;
   receipts: Array<{ id: string; number: string; status: string; receivedAt: string | null }>;
-  shipments: Array<{ id: string; number: string; status: string }>;
   items: PurchaseOrderItemRow[];
 }
 
@@ -201,7 +197,6 @@ export interface GoodsReceiptRow {
   supplier: { id: string; code: string; name: string; currency: string };
   warehouse: { id: string; code: string; name: string };
   purchaseOrder: { id: string; number: string; status: string; currency: string; exchangeRate: string } | null;
-  importShipment: { id: string; number: string; status: string } | null;
   supplierInvoices: Array<{ id: string; number: string; status: string; total: string; currency: string; dueDate: string | null }>;
   items: GoodsReceiptItemRow[];
 }

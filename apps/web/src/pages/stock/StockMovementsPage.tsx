@@ -33,7 +33,7 @@ export function StockMovementsPage() {
   const toast = useToast();
   const list = useListQuery();
   const [exporting, setExporting] = useState(false);
-  const currency = user?.companyCurrency ?? "XAF";
+  const currency = user?.tenantCurrency ?? "XAF";
   const query = { q: list.q, warehouseId: list.filters.warehouseId, transactionType: list.filters.transactionType, from: list.filters.from, to: list.filters.to, productId: list.filters.productId, batchId: list.filters.batchId };
 
   const movements = useQuery({

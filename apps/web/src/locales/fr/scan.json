@@ -1,7 +1,7 @@
 {
   "scan": {
     "title": "Scanner",
-    "subtitle": "Scannez un code-barres produit ou le QR d'une livraison.",
+    "subtitle": "Scannez un code-barres produit pour retrouver sa fiche, son prix et son stock.",
     "scanner": "Lecteur",
     "startCamera": "Ouvrir la caméra",
     "stopCamera": "Fermer la caméra",
@@ -9,7 +9,7 @@
     "cameraLabel": "Aperçu de la caméra",
     "notSupported": "Ce navigateur ne sait pas lire un code-barres. Saisissez le code à la main.",
     "codeLabel": "Code",
-    "codePlaceholder": "Code-barres, SKU ou code produit",
+    "codePlaceholder": "Code-barres, référence interne ou code produit",
     "lookup": "Rechercher",
     "scanButton": "Scanner un code-barres",
     "pickerTitle": "Scanner un produit",
@@ -19,7 +19,7 @@
     "openProduct": "Ouvrir la fiche",
     "label": "Étiquette",
     "barcode": "Code-barres",
-    "sku": "SKU",
+    "sku": "Référence interne",
     "salePrice": "Prix de vente",
     "stock": "Stock",
     "onHand": "En stock",
@@ -31,8 +31,6 @@
     "expiresAt": "Expiration",
     "notFound": "Aucun produit ne porte le code {{code}}.",
     "scanAgain": "Scanner un autre code",
-    "deliveryHint": "Le QR d'un bon de livraison ouvre directement sa page de vérification.",
-    "deliveries": "Livraisons",
     "errors": {
       "cameraDenied": "Accès à la caméra refusé. Autorisez-le dans le navigateur, ou saisissez le code à la main.",
       "unreadable": "Ce code n'a pas pu être interprété.",

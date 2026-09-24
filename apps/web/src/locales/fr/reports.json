@@ -5,44 +5,142 @@
     "chooseReport": "Choisir un rapport",
     "reportCount_zero": "Aucun rapport",
     "reportCount_one": "{{count}} rapport",
-    "reportCount_two": "{{count}} rapports",
-    "reportCount_few": "{{count}} rapports",
-    "reportCount_many": "{{count}} rapports",
     "reportCount_other": "{{count}} rapports",
     "groups": {
-      "ventes": { "title": "Ventes", "description": "Chiffre d'affaires, marge et classements par produit, client, commercial, catégorie et entrepôt." },
-      "stocks": { "title": "Stocks", "description": "État, valorisation, lots, expiration, ruptures et rotation des articles." },
-      "finance": { "title": "Finance", "description": "Créances, dettes, encaissements, dépenses, trésorerie et résultat." },
-      "achats": { "title": "Achats", "description": "Commandes, produits achetés et performance des fournisseurs." }
+      "ventes": {
+        "title": "Ventes",
+        "description": "Chiffre d'affaires, marge et classements par produit, client, caissier, catégorie, agence et mode de paiement."
+      },
+      "stocks": {
+        "title": "Stocks",
+        "description": "État, valorisation, lots, expiration, ruptures et rotation des articles."
+      },
+      "finance": {
+        "title": "Finance",
+        "description": "Créances, dettes, encaissements, dépenses, trésorerie et résultat."
+      },
+      "achats": {
+        "title": "Achats",
+        "description": "Commandes, produits achetés et performance des fournisseurs."
+      }
     },
     "list": {
-      "salesDaily": { "title": "Ventes journalières", "description": "Le chiffre facturé jour par jour, avoirs déduits." },
-      "salesMonthly": { "title": "Ventes mensuelles", "description": "La même lecture, mois par mois." },
-      "salesByProduct": { "title": "Ventes par produit", "description": "Quantités vendues, chiffre d'affaires, coût et marge." },
-      "salesByCustomer": { "title": "Ventes par client", "description": "Ce que chaque client a acheté, réglé et doit encore." },
-      "salesByRep": { "title": "Ventes par commercial", "description": "Chiffre, commandes, encaissements et objectif de chaque commercial." },
-      "salesByCategory": { "title": "Ventes par catégorie", "description": "La répartition du chiffre entre les familles de produits." },
-      "salesByWarehouse": { "title": "Ventes par entrepôt", "description": "Le chiffre rapporté à l'entrepôt qui a servi la commande." },
-      "stockStatus": { "title": "État du stock", "description": "En main, réservé, disponible et valeur, par produit et entrepôt." },
-      "stockValuation": { "title": "Valorisation du stock", "description": "La valeur immobilisée, par entrepôt et par catégorie." },
-      "stockMovements": { "title": "Mouvements de stock", "description": "Le journal des entrées et sorties sur la période." },
-      "stockBatches": { "title": "Lots en stock", "description": "Chaque lot avec son statut, son expiration et sa quantité." },
-      "stockExpiry": { "title": "Expiration des lots", "description": "Les lots expirés et ceux qui le seront sous 30, 60 ou 90 jours." },
-      "stockLow": { "title": "Stock faible et ruptures", "description": "Ce qui est sous le seuil ou déjà épuisé." },
-      "stockSlowMoving": { "title": "Rotation lente", "description": "Du stock en main, mais plus aucune sortie depuis le délai paramétré." },
-      "stockDormant": { "title": "Stock dormant", "description": "Aucun mouvement, ni entrée ni sortie, depuis l'horizon choisi." },
-      "stockTurnover": { "title": "Taux de rotation", "description": "Les sorties de la période rapportées au stock moyen." },
-      "receivables": { "title": "Créances clients", "description": "Ce que les clients doivent, classé par ancienneté." },
-      "payables": { "title": "Dettes fournisseurs", "description": "Ce que la société doit, classé par ancienneté." },
-      "collections": { "title": "Encaissements", "description": "Les règlements reçus, par période, mode et commercial." },
-      "expenses": { "title": "Dépenses", "description": "Les dépenses approuvées ou payées, par catégorie et par mois." },
-      "profitAndLoss": { "title": "Compte de résultat", "description": "Chiffre d'affaires net, coût des ventes, dépenses et résultat." },
-      "treasury": { "title": "Trésorerie", "description": "Les mouvements de caisse et de banque, et le solde qui en découle." },
-      "margin": { "title": "Marge brute", "description": "Ce que chaque famille de produits rapporte réellement." },
-      "purchaseOrders": { "title": "Commandes fournisseurs", "description": "Les commandes de la période et leur avancement." },
-      "purchasesBySupplier": { "title": "Achats par fournisseur", "description": "Volume acheté, nombre de commandes et délai moyen." },
-      "purchasedProducts": { "title": "Produits achetés", "description": "Quantités, coût moyen pondéré et dernier prix payé." },
-      "supplierPerformance": { "title": "Performance des fournisseurs", "description": "Ponctualité, complétude, taux de rejet et note." }
+      "salesDaily": {
+        "title": "Ventes journalières",
+        "description": "Les ventes jour par jour, retours déduits."
+      },
+      "salesMonthly": {
+        "title": "Ventes mensuelles",
+        "description": "La même lecture, mois par mois."
+      },
+      "salesByProduct": {
+        "title": "Ventes par produit",
+        "description": "Quantités vendues, chiffre d'affaires, coût des lots vendus et marge."
+      },
+      "salesByCustomer": {
+        "title": "Ventes par client",
+        "description": "Ce que chaque client a acheté, réglé et doit encore."
+      },
+      "salesByCategory": {
+        "title": "Ventes par catégorie",
+        "description": "La répartition du chiffre entre les familles de produits."
+      },
+      "stockStatus": {
+        "title": "État du stock",
+        "description": "En main, réservé, disponible et valeur, par produit et entrepôt."
+      },
+      "stockValuation": {
+        "title": "Valorisation du stock",
+        "description": "La valeur immobilisée, par entrepôt et par catégorie."
+      },
+      "stockMovements": {
+        "title": "Mouvements de stock",
+        "description": "Le journal des entrées et sorties sur la période."
+      },
+      "stockBatches": {
+        "title": "Lots en stock",
+        "description": "Chaque lot avec son statut, son expiration et sa quantité."
+      },
+      "stockExpiry": {
+        "title": "Expiration des lots",
+        "description": "Les lots expirés et ceux qui le seront sous 30, 60 ou 90 jours."
+      },
+      "stockLow": {
+        "title": "Stock faible et ruptures",
+        "description": "Ce qui est sous le seuil ou déjà épuisé."
+      },
+      "stockSlowMoving": {
+        "title": "Rotation lente",
+        "description": "Du stock en main, mais plus aucune sortie depuis le délai paramétré."
+      },
+      "stockDormant": {
+        "title": "Stock dormant",
+        "description": "Aucun mouvement, ni entrée ni sortie, depuis l'horizon choisi."
+      },
+      "stockTurnover": {
+        "title": "Taux de rotation",
+        "description": "Les sorties de la période rapportées au stock moyen."
+      },
+      "receivables": {
+        "title": "Créances clients",
+        "description": "Ce que les clients doivent sur leurs ventes à crédit, par ancienneté."
+      },
+      "payables": {
+        "title": "Dettes fournisseurs",
+        "description": "Ce que la pharmacie doit, classé par ancienneté."
+      },
+      "collections": {
+        "title": "Encaissements",
+        "description": "Les règlements de créances et les avances reçus, par période et mode."
+      },
+      "expenses": {
+        "title": "Dépenses",
+        "description": "Les dépenses approuvées ou payées, par catégorie et par mois."
+      },
+      "profitAndLoss": {
+        "title": "Compte de résultat",
+        "description": "Chiffre d'affaires net, coût des ventes, dépenses et résultat."
+      },
+      "treasury": {
+        "title": "Trésorerie",
+        "description": "Les mouvements de caisse et de banque, et le solde qui en découle."
+      },
+      "margin": {
+        "title": "Marge brute",
+        "description": "Ce que chaque famille de produits rapporte réellement."
+      },
+      "purchaseOrders": {
+        "title": "Commandes fournisseurs",
+        "description": "Les commandes de la période et leur avancement."
+      },
+      "purchasesBySupplier": {
+        "title": "Achats par fournisseur",
+        "description": "Volume acheté, nombre de commandes et délai moyen."
+      },
+      "purchasedProducts": {
+        "title": "Produits achetés",
+        "description": "Quantités, coût moyen pondéré et dernier prix payé."
+      },
+      "supplierPerformance": {
+        "title": "Performance des fournisseurs",
+        "description": "Ponctualité, complétude, taux de rejet et note."
+      },
+      "salesByCashier": {
+        "title": "Ventes par caissier",
+        "description": "Tickets, panier moyen, remises accordées et part à crédit de chaque caissier."
+      },
+      "salesByBranch": {
+        "title": "Ventes par agence",
+        "description": "Le chiffre de chaque officine du réseau, retours déduits."
+      },
+      "salesByPaymentMethod": {
+        "title": "Ventes par mode de paiement",
+        "description": "Espèces, Mobile Money, carte, assurance… et ce qui est parti à crédit."
+      },
+      "customerReturns": {
+        "title": "Retours clients",
+        "description": "Chaque ligne retournée : lot, état, valeur et motif."
+      }
     },
     "filters": {
       "legend": "Filtres",
@@ -58,7 +156,6 @@
       "supplier": "Fournisseur",
       "product": "Produit",
       "category": "Catégorie",
-      "salesRep": "Commercial",
       "groupBy": "Regroupement",
       "days": "Jours sans mouvement",
       "day": "Par jour",
@@ -66,7 +163,11 @@
       "monthly": "Par mois",
       "reset": "Réinitialiser",
       "all": "Tous",
-      "applied": "Filtres appliqués"
+      "applied": "Filtres appliqués",
+      "branch": "Agence",
+      "allBranches": "Toutes les agences",
+      "myBranches": "Mes agences",
+      "cashier": "Caissier"
     },
     "actions": {
       "exportCsv": "Export CSV",
@@ -79,9 +180,6 @@
       "emptyHint": "Élargissez la période ou retirez un filtre.",
       "rows_zero": "Aucune ligne",
       "rows_one": "{{count}} ligne",
-      "rows_two": "{{count}} lignes",
-      "rows_few": "{{count}} lignes",
-      "rows_many": "{{count}} lignes",
       "rows_other": "{{count}} lignes",
       "truncated": "Seules les {{count}} premières lignes sont affichées ; l'export les contient toutes.",
       "generatedAt": "Généré le {{date}}"
@@ -96,7 +194,13 @@
       "EXPIRED": "Expiré",
       "D30": "≤ 30 jours",
       "D60": "31 à 60 jours",
-      "D90": "61 à 90 jours"
+      "D90": "61 à 90 jours",
+      "CREDIT": "Crédit",
+      "RESALABLE": "Revendable",
+      "DAMAGED": "Endommagé",
+      "INDIVIDUAL": "Particulier",
+      "CORPORATE": "Entreprise",
+      "INSTITUTION": "Institution"
     },
     "print": {
       "period": "Période",
@@ -104,20 +208,11 @@
       "printedAt": "Imprimé le {{date}}",
       "currency": "Devise"
     },
-    "dashboard": {
-      "topProducts": "Meilleures ventes du mois",
-      "topProductsSubtitle": "Chiffre d'affaires par produit",
-      "stockByCategory": "Répartition du stock par catégorie",
-      "stockByCategorySubtitle": "Valeur immobilisée",
-      "receivablesAging": "Créances par ancienneté",
-      "receivablesAgingSubtitle": "Jours écoulés depuis l'échéance"
-    },
     "columns": {
       "a0_30": "0 à 30 jours",
       "a31_60": "31 à 60 jours",
       "a61_90": "61 à 90 jours",
       "a90_plus": "Plus de 90 jours",
-      "achievementPercent": "Réalisation %",
       "amount": "Montant",
       "available": "Disponible",
       "average": "Stock moyen",
@@ -140,7 +235,7 @@
       "completeRate": "Complétude %",
       "cost": "Coût des ventes",
       "createdAt": "Date",
-      "credits": "Avoirs",
+      "credits": "Retours",
       "currency": "Devise",
       "customerCode": "Code client",
       "customerName": "Client",
@@ -152,7 +247,7 @@
       "expiresAt": "Expiration",
       "grossMargin": "Marge brute",
       "idleDays": "Jours sans mouvement",
-      "invoiceCount": "Nb factures",
+      "invoiceCount": "Nb pièces",
       "lastDate": "Dernier achat",
       "lastMovementAt": "Dernier mouvement",
       "lastPrice": "Dernier prix",
@@ -166,7 +261,7 @@
       "movementCount": "Nb mouvements",
       "net": "Net",
       "netRevenue": "Chiffre d'affaires net",
-      "number": "N° commande",
+      "number": "Numéro",
       "onHand": "En main",
       "onTimeRate": "Ponctualité %",
       "opening": "Stock d'ouverture",
@@ -190,7 +285,6 @@
       "rejectRate": "Taux de rejet %",
       "rejectedQuantity": "Quantité refusée",
       "reorderPoint": "Seuil de réappro.",
-      "repName": "Commercial",
       "reserved": "Réservé",
       "result": "Résultat",
       "revenue": "Chiffre d'affaires",
@@ -200,12 +294,11 @@
       "subtotal": "Brut HT",
       "supplierCode": "Code fournisseur",
       "supplierName": "Fournisseur",
-      "target": "Objectif",
       "tax": "Taxe",
       "taxable": "Total HT",
       "toOrder": "À commander",
       "total": "Total TTC",
-      "totalBase": "Total (société)",
+      "totalBase": "Total (pharmacie)",
       "totalCost": "Valeur du mouvement",
       "totalCurrency": "Total (devise)",
       "totalDue": "Total dû",
@@ -217,7 +310,21 @@
       "userName": "Utilisateur",
       "value": "Valeur",
       "warehouseCode": "Code entrepôt",
-      "warehouseName": "Entrepôt"
+      "warehouseName": "Entrepôt",
+      "averageBasket": "Panier moyen",
+      "branchCode": "Code agence",
+      "branchName": "Agence",
+      "cashierName": "Caissier",
+      "condition": "État",
+      "credit": "Dont à crédit",
+      "customerType": "Type",
+      "date": "Date",
+      "genericName": "DCI",
+      "kind": "Nature",
+      "reason": "Motif",
+      "returned": "Retours",
+      "saleCount": "Nb ventes",
+      "saleNumber": "Vente"
     }
   }
 }
