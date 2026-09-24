@@ -1,9 +1,8 @@
 @import "tailwindcss";
 @import "@fontsource-variable/plus-jakarta-sans";
-@import "@fontsource-variable/noto-sans-arabic";
 
 /*
- * Jetons de design Afrique Pharma.
+ * Jetons de design TECHNOVA PHARMACY.
  *
  * LE VERT PRINCIPAL TECHNOVA PHARMACY : le logo porte brand-500 (#009c3c) ; brand-600
  * (#007f31), la même teinte assombrie pour qu'un texte blanc y reste lisible (AA),. Il porte l'action
@@ -14,7 +13,7 @@
  * vif que le vert de marque.
  *
  * Les polices sont embarquées : un entrepôt ne dépend pas d'internet pour
- * afficher son interface. L'arabe bascule sur Noto Sans Arabic.
+ * afficher son interface.
  */
 @theme {
   --color-brand-50: #eafaf0;
@@ -62,8 +61,7 @@
   --color-surface: #ffffff;
   --color-surface-sunken: #f4f7f5;
 
-  --font-sans: "Plus Jakarta Sans Variable", "Noto Sans Arabic Variable", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
-  --font-arabic: "Noto Sans Arabic Variable", "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
 
   --radius-card: 0.875rem;
 
@@ -80,16 +78,6 @@
   body {
     @apply bg-ink-50 text-ink-800 antialiased;
     font-family: var(--font-sans);
-  }
-
-  /* L'arabe passe toute la mise en page de droite à gauche (§4). */
-  [dir="rtl"] {
-    direction: rtl;
-    font-family: var(--font-arabic);
-  }
-
-  [dir="rtl"] body {
-    font-family: var(--font-arabic);
   }
 
   :focus-visible {

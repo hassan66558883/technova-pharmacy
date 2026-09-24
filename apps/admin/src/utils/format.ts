@@ -1,0 +1,71 @@
+import { CURRENCY_DECIMALS } from "@technova/shared";
+import { intlLocale } from "@/i18n";
+
+/** Formats d'affichage dans la langue courante. Jamais réinjectés dans un calcul. */
+
+export function formatDate(value: string | Date | null | undefined, options: Intl.DateTimeFormatOptions = {}): string {
+  if (!value) return "—";
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat(intlLocale(), { day: "2-digit", month: "2-digit", year: "numeric", ...options }).format(date);
+}
+
+export function formatDateTime(value: string | Date | null | undefined): string {
+  return formatDate(value, { hour: "2-digit", minute: "2-digit" });
+}
+
+export function formatNumber(value: string | number | null | undefined, decimals = 0): string {
+  if (value === null || value === undefined || value === "") return "—";
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  return new Intl.NumberFormat(intlLocale(), { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(n);
+}
+
+export function formatQuantity(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "—";
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  return new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 3 }).format(n);
+}
+
+export function formatMoney(value: string | number | null | undefined, currency = "XAF"): string {
+  if (value === null || value === undefined || value === "") return "—";
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  const decimals = CURRENCY_DECIMALS[currency] ?? 2;
+  const formatted = new Intl.NumberFormat(intlLocale(), { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(n);
+  const symbol = currency === "XAF" ? "FCFA" : currency;
+  return `${formatted} ${symbol}`;
+}
+
+export function formatPercent(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "—";
+  return `${formatNumber(value, 2)} %`;
+}
+
+export function formatBytes(bytes: number | string | null | undefined): string {
+  if (bytes === null || bytes === undefined) return "—";
+  const n = Number(bytes);
+  if (n < 1024) return `${n} o`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} Ko`;
+  if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} Mo`;
+  return `${(n / 1024 / 1024 / 1024).toFixed(2)} Go`;
+}
+
+/** "il y a 3 h", dans la langue courante. */
+export function formatRelative(value: string | Date | null | undefined): string {
+  if (!value) return "—";
+  const date = typeof value === "string" ? new Date(value) : value;
+  const diff = (date.getTime() - Date.now()) / 1000;
+  const rtf = new Intl.RelativeTimeFormat(intlLocale(), { numeric: "auto" });
+  const abs = Math.abs(diff);
+  if (abs < 60) return rtf.format(Math.round(diff), "second");
+  if (abs < 3600) return rtf.format(Math.round(diff / 60), "minute");
+  if (abs < 86400) return rtf.format(Math.round(diff / 3600), "hour");
+  if (abs < 86400 * 30) return rtf.format(Math.round(diff / 86400), "day");
+  return formatDate(date);
+}
+
+export function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}

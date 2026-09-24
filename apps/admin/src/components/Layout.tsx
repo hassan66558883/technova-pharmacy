@@ -1,0 +1,112 @@
+import { Building2, CreditCard, FileClock, Gauge, Layers, LifeBuoy, LogOut, Megaphone, Settings, ShieldCheck, Users } from "lucide-react";
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { NavLink, Outlet } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
+import { changeLanguage, currentLanguage, SUPPORTED_LANGUAGES, type LanguageCode } from "@/i18n";
+
+interface NavItem {
+  to: string;
+  labelKey: string;
+  icon: typeof Gauge;
+  permission?: string;
+}
+
+const NAV: NavItem[] = [
+  { to: "/", labelKey: "nav.dashboard", icon: Gauge, permission: "monitoring.view" },
+  { to: "/pharmacies", labelKey: "nav.tenants", icon: Building2, permission: "tenants.view" },
+  { to: "/abonnements", labelKey: "nav.subscriptions", icon: CreditCard, permission: "subscriptions.view" },
+  { to: "/plans", labelKey: "nav.plans", icon: Layers, permission: "tenants.view" },
+  { to: "/support", labelKey: "nav.support", icon: LifeBuoy, permission: "support.view" },
+  { to: "/annonces", labelKey: "nav.announcements", icon: Megaphone, permission: "announcements.manage" },
+  { to: "/comptes", labelKey: "nav.users", icon: Users, permission: "platform_users.manage" },
+  { to: "/parametres", labelKey: "nav.settings", icon: Settings, permission: "tenants.view" },
+  { to: "/journal", labelKey: "nav.audit", icon: FileClock, permission: "audit.view" },
+  { to: "/securite", labelKey: "nav.security", icon: ShieldCheck },
+];
+
+/** La coquille de l'administration : rail de navigation filtré par les droits du compte. */
+export function Layout() {
+  const { t } = useTranslation();
+  const { user, can, logout } = useAuth();
+  const items = NAV.filter((item) => !item.permission || can(item.permission));
+  return (
+    <div className="flex min-h-dvh">
+      <aside className="bg-brand-900 hidden w-64 shrink-0 flex-col text-white lg:flex">
+        <div className="flex items-center gap-3 px-5 py-5">
+          <img src="/favicon.svg" alt="" className="size-10" />
+          <div className="leading-tight">
+            <p className="text-sm font-extrabold tracking-wide">TECHNOVA</p>
+            <p className="text-[11px] text-white/70">{t("app.console")}</p>
+          </div>
+        </div>
+        <nav className="flex flex-1 flex-col gap-0.5 px-3" aria-label={t("app.navigation")}>
+          {items.map((item) => (
+            <NavItemLink key={item.to} item={item}>{t(item.labelKey)}</NavItemLink>
+          ))}
+        </nav>
+        <p className="px-5 py-4 text-[11px] text-white/50">{t("app.tagline")}</p>
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="border-ink-200 bg-surface flex h-14 items-center justify-between gap-3 border-b px-4 lg:px-6">
+          <nav className="flex gap-1 overflow-x-auto lg:hidden" aria-label={t("app.navigation")}>
+            {items.map((item) => (
+              <NavLink key={item.to} to={item.to} end={item.to === "/"} className={({ isActive }) => `rounded-lg p-2 ${isActive ? "bg-brand-50 text-brand-700" : "text-ink-600"}`} title={t(item.labelKey)}>
+                <item.icon className="size-5" aria-hidden />
+              </NavLink>
+            ))}
+          </nav>
+          <span className="hidden lg:block" />
+          <div className="flex items-center gap-3">
+            <select
+              value={currentLanguage()}
+              onChange={(e) => void changeLanguage(e.target.value as LanguageCode)}
+              className="border-ink-200 h-9 rounded-lg border bg-transparent px-2 text-sm"
+              aria-label={t("app.language")}
+            >
+              {SUPPORTED_LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>{l.label}</option>
+              ))}
+            </select>
+            <div className="hidden text-end leading-tight sm:block">
+              <p className="text-ink-900 text-sm font-semibold">{user?.fullName}</p>
+              <p className="text-ink-500 text-xs">{t(`roles.${user?.role ?? ""}`, { defaultValue: user?.role ?? "" })}</p>
+            </div>
+            <button type="button" onClick={() => void logout()} className="text-ink-600 hover:bg-ink-100 rounded-lg p-2" title={t("app.logout")} aria-label={t("app.logout")}>
+              <LogOut className="size-5" aria-hidden />
+            </button>
+          </div>
+        </header>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 lg:px-6">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function NavItemLink({ item, children }: { item: NavItem; children: ReactNode }) {
+  return (
+    <NavLink
+      to={item.to}
+      end={item.to === "/"}
+      className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${isActive ? "bg-white/15 text-white" : "text-white/75 hover:bg-white/10 hover:text-white"}`}
+    >
+      <item.icon className="size-4.5 shrink-0" aria-hidden />
+      {children}
+    </NavLink>
+  );
+}
+
+export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
+  return (
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0">
+        <h1 className="text-ink-900 text-xl font-bold tracking-tight">{title}</h1>
+        {subtitle ? <p className="text-ink-500 mt-0.5 text-sm">{subtitle}</p> : null}
+      </div>
+      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+    </div>
+  );
+}
+

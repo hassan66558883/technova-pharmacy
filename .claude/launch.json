@@ -4,23 +4,41 @@
     {
       "name": "db",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "db:dev"],
+      "runtimeArgs": [
+        "run",
+        "db:dev"
+      ],
       "port": 5450,
       "autoPort": false
     },
     {
       "name": "api",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev:api"],
+      "runtimeArgs": [
+        "run",
+        "dev:api"
+      ],
       "port": 4300,
       "autoPort": false
     },
     {
       "name": "web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev:web"],
+      "runtimeArgs": [
+        "run",
+        "dev:web"
+      ],
       "port": 5190,
       "autoPort": false
+    },
+    {
+      "name": "admin",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:admin"
+      ],
+      "port": 5191
     }
   ]
 }
