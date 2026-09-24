@@ -1,7 +1,7 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { INestApplication } from "@nestjs/common";
-import { prisma } from "../../src/core/db.js";
+import { owner as prisma } from "../fixtures/company.js";
 import { closeTestApp, hasDatabase, seedTestCompany, testApp, tokenFor, type TestFixture } from "../fixtures/company.js";
 import { dateIn, seedBatchWithStock, seedStockFixture, type StockFixture } from "../fixtures/stock.js";
 
@@ -28,11 +28,11 @@ describeDb("stock : lots, FEFO, mouvements, transferts, ajustements, inventaires
   beforeAll(async () => {
     app = await testApp();
     fixture = await seedTestCompany();
-    stock = await seedStockFixture(fixture.companyId);
+    stock = await seedStockFixture(fixture.tenantId, fixture.branchId);
     admin = await tokenFor(app, fixture.admin.email);
-    manager = await tokenFor(app, fixture.warehouse.email);
+    manager = await tokenFor(app, fixture.manager.email);
     keeper = await tokenFor(app, fixture.storekeeper.email);
-    rep = await tokenFor(app, fixture.salesRep.email);
+    rep = await tokenFor(app, fixture.cashier.email);
   });
   afterAll(closeTestApp);
 
@@ -56,11 +56,11 @@ describeDb("stock : lots, FEFO, mouvements, transferts, ajustements, inventaires
     expect(response.body.data.totalValue).toBe("16000.00");
     for (const line of response.body.data.lines as Array<{ batchNumber: string; batchId: string }>) batches[line.batchNumber] = line.batchId;
 
-    const created = await prisma.inventoryBatch.findMany({ where: { companyId: fixture.companyId }, orderBy: { batchNumber: "asc" } });
+    const created = await prisma.inventoryBatch.findMany({ where: { tenantId: fixture.tenantId }, orderBy: { batchNumber: "asc" } });
     expect(created.map((b) => b.status)).toEqual(["RELEASED", "RELEASED", "RELEASED"]);
     expect(created.every((b) => b.releasedAt !== null && b.releasedById === fixture.storekeeper.id && b.sourceType === "OPENING_STOCK")).toBe(true);
 
-    const movements = await prisma.inventoryTransaction.findMany({ where: { companyId: fixture.companyId, transactionType: "OPENING_STOCK" } });
+    const movements = await prisma.inventoryTransaction.findMany({ where: { tenantId: fixture.tenantId, transactionType: "OPENING_STOCK" } });
     expect(movements).toHaveLength(3);
     expect(movements.every((m) => Number(m.quantity) > 0 && m.balanceAfter !== null)).toBe(true);
     expect((await levelOf(stock.warehouseA.id, stock.productA.id, batches.L1!)).onHand).toBe(100);
@@ -78,7 +78,7 @@ describeDb("stock : lots, FEFO, mouvements, transferts, ajustements, inventaires
       ["L1", "100.000", "Fournisseur Test"],
     ]);
 
-    const audit = await prisma.auditLog.findFirst({ where: { companyId: fixture.companyId, action: "STOCK_MOVE", entityType: "opening_stock" } });
+    const audit = await prisma.auditLog.findFirst({ where: { tenantId: fixture.tenantId, action: "STOCK_MOVE", entityType: "opening_stock" } });
     expect(audit?.summary).toContain("3 lot(s)");
   });
 
@@ -104,9 +104,9 @@ describeDb("stock : lots, FEFO, mouvements, transferts, ajustements, inventaires
 
   it("refuse en SQL un stock négatif et toute modification du journal", async () => {
     await expect(prisma.$executeRawUnsafe(`UPDATE stock_levels SET quantity_on_hand = -1 WHERE warehouse_id = '${stock.warehouseA.id}'`)).rejects.toThrow(/stock_levels_negative_refused/);
-    await expect(prisma.$executeRawUnsafe(`UPDATE inventory_transactions SET quantity = 999 WHERE company_id = '${fixture.companyId}'`)).rejects.toThrow(/append-only/);
-    await expect(prisma.$executeRawUnsafe(`DELETE FROM inventory_transactions WHERE company_id = '${fixture.companyId}'`)).rejects.toThrow(/append-only/);
-    expect(await prisma.inventoryTransaction.count({ where: { companyId: fixture.companyId } })).toBe(3);
+    await expect(prisma.$executeRawUnsafe(`UPDATE inventory_transactions SET quantity = 999 WHERE tenant_id = '${fixture.tenantId}'`)).rejects.toThrow(/append-only/);
+    await expect(prisma.$executeRawUnsafe(`DELETE FROM inventory_transactions WHERE tenant_id = '${fixture.tenantId}'`)).rejects.toThrow(/append-only/);
+    expect(await prisma.inventoryTransaction.count({ where: { tenantId: fixture.tenantId } })).toBe(3);
   });
 
   // ---------------------------------------------------------------------------
@@ -115,11 +115,14 @@ describeDb("stock : lots, FEFO, mouvements, transferts, ajustements, inventaires
 
   it("FEFO : le lot qui expire en premier, sans les lots bloqués, en quarantaine, expirés ou trop courts, avec le manque", async () => {
     const seed = (batchNumber: string, expiresAt: string, quantity: string, status?: string) =>
-      seedBatchWithStock({ companyId: fixture.companyId, productId: stock.productA.id, warehouseId: stock.warehouseA.id, batchNumber, expiresAt, quantity, status });
+      seedBatchWithStock({ tenantId: fixture.tenantId, productId: stock.productA.id, warehouseId: stock.warehouseA.id, batchNumber, expiresAt, quantity, status });
     batches.SHORT = await seed("SHORT", dateIn(10), "10");
     batches.BLOCKED = await seed("BLOCKED", dateIn(45), "40", "BLOCKED");
     batches.QUAR = await seed("QUAR", dateIn(20), "40", "QUARANTINE");
     batches.GONE = await seed("GONE", dateIn(-5), "7", "EXPIRED");
+    // Une officine peut exiger une durée de vie restante minimale (0 par défaut) : 30 jours ici.
+    const setting = await request(server()).patch("/api/v1/settings").set(as(admin)).send({ values: { "stock.minSellableShelfLifeDays": 30 } });
+    expect(setting.status).toBe(200);
 
     const simulate = (quantity: string, minShelfLifeDays?: number) =>
       request(server()).post("/api/v1/stocks/fefo/simuler").set(as(rep)).send({ warehouseId: stock.warehouseA.id, productId: stock.productA.id, quantity, minShelfLifeDays });
@@ -154,7 +157,7 @@ describeDb("stock : lots, FEFO, mouvements, transferts, ajustements, inventaires
       .set(as(keeper))
       .send({ fromWarehouseId: stock.warehouseA.id, toWarehouseId: stock.warehouseB.id, items: [{ productId: stock.productA.id, batchId: batches.L1, quantity: "500" }] });
     expect(created.status).toBe(201);
-    expect(created.body.data.number).toMatch(/^MED-TRF-\d{4}-\d{6}$/);
+    expect(created.body.data.number).toMatch(/^TRF-\d{4}-\d{6}$/);
     const approved = await request(server()).post(`/api/v1/stocks/transferts/${created.body.data.id}/approuver`).set(as(manager));
     expect(approved.status).toBe(200);
     const shipped = await request(server()).post(`/api/v1/stocks/transferts/${created.body.data.id}/expedier`).set(as(keeper));
@@ -242,7 +245,7 @@ describeDb("stock : lots, FEFO, mouvements, transferts, ajustements, inventaires
       .send({ warehouseId: stock.warehouseB.id, reasonCode: "DAMAGE", reason: "deux boîtes écrasées", items: [{ productId: stock.productB.id, batchId: batches.B1, quantityAfter: "18" }] });
     expect(response.status).toBe(201);
     expect(response.body.data).toMatchObject({ status: "APPROVED", totalValue: "100.00", approvedById: fixture.storekeeper.id });
-    expect(response.body.data.number).toMatch(/^MED-AJU-/);
+    expect(response.body.data.number).toMatch(/^AJU-/);
     expect(response.body.data.items[0]).toMatchObject({ quantityBefore: "20.000", quantityAfter: "18.000", difference: "-2.000" });
     expect((await levelOf(stock.warehouseB.id, stock.productB.id, batches.B1!)).onHand).toBe(18);
     const movement = await prisma.inventoryTransaction.findFirst({ where: { referenceId: response.body.data.id } });
@@ -264,7 +267,7 @@ describeDb("stock : lots, FEFO, mouvements, transferts, ajustements, inventaires
     const id = pending.body.data.id as string;
     expect((await levelOf(stock.warehouseA.id, stock.productA.id, batches.L1!)).onHand).toBe(80);
 
-    const notification = await prisma.notification.findFirst({ where: { companyId: fixture.companyId, type: "APPROVAL_PENDING", entityId: id, userId: fixture.warehouse.id } });
+    const notification = await prisma.notification.findFirst({ where: { tenantId: fixture.tenantId, type: "APPROVAL_PENDING", entityId: id, userId: fixture.manager.id } });
     expect(notification?.title).toContain(pending.body.data.number);
     expect(await prisma.notification.count({ where: { type: "APPROVAL_PENDING", entityId: id, userId: fixture.storekeeper.id } })).toBe(0);
 
@@ -284,7 +287,7 @@ describeDb("stock : lots, FEFO, mouvements, transferts, ajustements, inventaires
 
     const approved = await request(server()).post(`/api/v1/stocks/ajustements/${id}/approuver`).set(as(manager));
     expect(approved.status).toBe(200);
-    expect(approved.body.data).toMatchObject({ status: "APPROVED", approvedById: fixture.warehouse.id });
+    expect(approved.body.data).toMatchObject({ status: "APPROVED", approvedById: fixture.manager.id });
     expect((await levelOf(stock.warehouseA.id, stock.productA.id, batches.L1!)).onHand).toBe(2080);
     await expect(prisma.$executeRawUnsafe(`UPDATE stock_adjustments SET reason = 'autre' WHERE id = '${id}'`)).rejects.toThrow(/final/);
   });
@@ -307,7 +310,7 @@ describeDb("stock : lots, FEFO, mouvements, transferts, ajustements, inventaires
   it("inventaire : lignes préremplies, comptage, clôture, approbation avec ajustement lié", async () => {
     const created = await request(server()).post("/api/v1/stocks/inventaires").set(as(keeper)).send({ warehouseId: stock.warehouseB.id });
     expect(created.status).toBe(201);
-    expect(created.body.data.number).toMatch(/^MED-INV-/);
+    expect(created.body.data.number).toMatch(/^INV-/);
     expect(created.body.data.status).toBe("IN_PROGRESS");
     const items = created.body.data.items as Array<{ id: string; batchId: string; expectedQuantity: string }>;
     expect(items.map((i) => [i.batchId, i.expectedQuantity]).sort()).toEqual([[batches.B1, "18.000"], [batches.L1, "18.000"]].sort());
@@ -373,7 +376,7 @@ describeDb("stock : lots, FEFO, mouvements, transferts, ajustements, inventaires
     expect(released.status).toBe(200);
     const row = await prisma.inventoryBatch.findUnique({ where: { id: batches.L2 } });
     expect(row?.status).toBe("RELEASED");
-    expect(row?.releasedById).toBe(fixture.warehouse.id);
+    expect(row?.releasedById).toBe(fixture.manager.id);
     expect(row?.releasedAt).toBeTruthy();
     expect(await prisma.auditLog.count({ where: { entityId: batches.L2, action: "STATUS_CHANGE" } })).toBe(2);
 
@@ -399,7 +402,7 @@ describeDb("stock : lots, FEFO, mouvements, transferts, ajustements, inventaires
   // ---------------------------------------------------------------------------
 
   it("passe d'expiration : lot périmé → EXPIRED, alertes dédoublonnées, stock faible et rupture", async () => {
-    batches.E1 = await seedBatchWithStock({ companyId: fixture.companyId, productId: stock.productA.id, warehouseId: stock.warehouseA.id, batchNumber: "E1", expiresAt: dateIn(-2), quantity: "5" });
+    batches.E1 = await seedBatchWithStock({ tenantId: fixture.tenantId, productId: stock.productA.id, warehouseId: stock.warehouseA.id, batchNumber: "E1", expiresAt: dateIn(-2), quantity: "5" });
     expect((await request(server()).post("/api/v1/stocks/expiration/rafraichir").set(as(keeper))).status).toBe(403);
 
     const first = await request(server()).post("/api/v1/stocks/expiration/rafraichir").set(as(manager));
@@ -414,15 +417,15 @@ describeDb("stock : lots, FEFO, mouvements, transferts, ajustements, inventaires
     expect((await levelOf(stock.warehouseA.id, stock.productA.id, batches.E1!)).onHand).toBe(5);
     expect(await prisma.auditLog.count({ where: { entityId: batches.E1, action: "STATUS_CHANGE" } })).toBe(1);
 
-    const forManager = await prisma.notification.findMany({ where: { companyId: fixture.companyId, type: "EXPIRED", entityId: batches.E1, userId: fixture.warehouse.id } });
+    const forManager = await prisma.notification.findMany({ where: { tenantId: fixture.tenantId, type: "EXPIRED", entityId: batches.E1, userId: fixture.manager.id } });
     expect(forManager).toHaveLength(1);
-    expect(await prisma.notification.count({ where: { type: "OUT_OF_STOCK", entityId: stock.productC.id, userId: fixture.warehouse.id } })).toBe(1);
-    expect(await prisma.notification.count({ where: { type: "LOW_STOCK", entityId: stock.productB.id, userId: fixture.warehouse.id } })).toBe(1);
+    expect(await prisma.notification.count({ where: { type: "OUT_OF_STOCK", entityId: stock.productC.id, userId: fixture.manager.id } })).toBe(1);
+    expect(await prisma.notification.count({ where: { type: "LOW_STOCK", entityId: stock.productB.id, userId: fixture.manager.id } })).toBe(1);
 
     const second = await request(server()).post("/api/v1/stocks/expiration/rafraichir").set(as(manager));
     expect(second.body.data.expiredMarked).toBe(0);
     expect(second.body.data.notifications).toEqual({ expired: 0, expiring: 0, lowStock: 0, outOfStock: 0 });
-    expect(await prisma.notification.count({ where: { type: "EXPIRED", entityId: batches.E1, userId: fixture.warehouse.id } })).toBe(1);
+    expect(await prisma.notification.count({ where: { type: "EXPIRED", entityId: batches.E1, userId: fixture.manager.id } })).toBe(1);
 
     expect((await request(server()).get("/api/v1/stocks/expiration").set(as(rep))).status).toBe(403);
     const dashboard = await request(server()).get("/api/v1/stocks/expiration").set(as(manager));
@@ -451,7 +454,7 @@ describeDb("stock : lots, FEFO, mouvements, transferts, ajustements, inventaires
     expect(csv.status).toBe(200);
     expect(csv.headers["content-type"]).toContain("text/csv");
     expect(csv.text).toContain("OPENING_STOCK");
-    expect(await prisma.auditLog.count({ where: { companyId: fixture.companyId, action: "EXPORT", module: "stock" } })).toBe(1);
+    expect(await prisma.auditLog.count({ where: { tenantId: fixture.tenantId, action: "EXPORT", module: "stock" } })).toBe(1);
 
     const low = await request(server()).get("/api/v1/stocks").set(as(rep)).query({ lowOnly: true });
     expect(low.body.data.map((r: { productId: string; level: string }) => [r.productId, r.level])).toContainEqual([stock.productB.id, "LOW"]);
@@ -460,6 +463,6 @@ describeDb("stock : lots, FEFO, mouvements, transferts, ajustements, inventaires
     expect(dashboard.status).toBe(200);
     expect(dashboard.body.data.stock).toMatchObject({ productCount: 2, lowStock: 1, outOfStock: 1, expired: 2, expiring30: 2, expiring60: 4, expiring90: 4, slowMoving: 0 });
     expect(Number(dashboard.body.data.stock.totalValue)).toBeGreaterThan(200000);
-    expect(dashboard.body.data.operations.transfers).toBe(2);
+    expect(dashboard.body.data.operations.activeTransfers).toBe(2);
   });
 });

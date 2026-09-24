@@ -1,4 +1,4 @@
-import { EXPENSE_STATUSES } from "@medpharma/shared";
+import { EXPENSE_STATUSES } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Paperclip, Plus, Tags } from "lucide-react";
 import { useState } from "react";

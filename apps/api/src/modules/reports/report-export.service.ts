@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import type { ReportColumn, ReportColumnType, ReportPayload, ReportRow } from "@medpharma/shared";
+import type { ReportColumn, ReportColumnType, ReportPayload, ReportRow } from "@technova/shared";
 import ExcelJS from "exceljs";
 import { PDF_CONTENT_TYPE, renderTablePdf, type PdfCellType } from "../../core/pdf/table-pdf.js";
 
@@ -113,7 +113,7 @@ export class ReportExportService {
 
   private async xlsx(report: ReportPayload, stem: string): Promise<ReportFile> {
     const workbook = new ExcelJS.Workbook();
-    workbook.creator = "Afrique Pharma ERP";
+    workbook.creator = "TECHNOVA PHARMACY";
     workbook.created = new Date();
     const sheet = workbook.addWorksheet(sheetName(report.title));
 

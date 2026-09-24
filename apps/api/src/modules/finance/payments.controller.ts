@@ -19,7 +19,7 @@ import {
   type ListPaymentMethodsQuery,
   type ListPaymentsQuery,
   type UpdatePaymentMethodInput,
-} from "@medpharma/shared";
+} from "@technova/shared";
 import type { Response } from "express";
 import { z } from "zod";
 import type { AuditActor } from "../../core/audit.js";

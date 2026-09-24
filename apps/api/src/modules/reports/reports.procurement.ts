@@ -1,7 +1,7 @@
-import { money, quantity, type ReportQuery, type ReportRow } from "@medpharma/shared";
+import { money, quantity, type ReportRow } from "@technova/shared";
 import { prisma } from "../../core/db.js";
 import { Prisma } from "../../generated/prisma/client.js";
-import { allOf, chart, col, dateOnly, isoDate, m, measure, n, percent, productFilters, q, uuidEq } from "./reports.common.js";
+import { allOf, chart, col, dateOnly, isoDate, m, measure, n, percent, productFilters, q, uuidEq, warehouseScope, type ScopedQuery } from "./reports.common.js";
 import type { ReportBody } from "./reports.types.js";
 
 /**
@@ -12,19 +12,20 @@ import type { ReportBody } from "./reports.types.js";
  * n'aurait aucun sens autrement.
  */
 
-function orderFilters(companyId: string, query: ReportQuery): Prisma.Sql[] {
+function orderFilters(tenantId: string, query: ScopedQuery): Prisma.Sql[] {
   return [
-    Prisma.sql`po.company_id = ${companyId}::uuid`,
+    Prisma.sql`po.tenant_id = ${tenantId}::uuid`,
     Prisma.sql`po.order_date >= ${dateOnly(query.from)}::date`,
     Prisma.sql`po.order_date <= ${dateOnly(query.to)}::date`,
     ...uuidEq(Prisma.sql`po.supplier_id`, query.supplierId),
     ...uuidEq(Prisma.sql`po.warehouse_id`, query.warehouseId),
+    ...warehouseScope(Prisma.sql`po.warehouse_id`, query),
   ];
 }
 
 /** Commandes fournisseurs de la période, avec leur état d'avancement. */
-export async function purchaseOrders(companyId: string, query: ReportQuery): Promise<ReportBody> {
-  const where = allOf(orderFilters(companyId, query));
+export async function purchaseOrders(tenantId: string, query: ScopedQuery): Promise<ReportBody> {
+  const where = allOf(orderFilters(tenantId, query));
   const rows = await prisma.$queryRaw<
     Array<{ number: string; order_date: Date; expected_at: Date | null; supplier_name: string; warehouse_name: string; status: string; currency: string; total: string; total_base: string; line_count: number; ordered: string; received: string; first_receipt: Date | null }>
   >`
@@ -79,8 +80,8 @@ export async function purchaseOrders(companyId: string, query: ReportQuery): Pro
 }
 
 /** Achats par fournisseur : volume, nombre de commandes et délai moyen de livraison. */
-export async function purchasesBySupplier(companyId: string, query: ReportQuery): Promise<ReportBody> {
-  const where = allOf([...orderFilters(companyId, query), Prisma.sql`po.status <> 'CANCELLED'`]);
+export async function purchasesBySupplier(tenantId: string, query: ScopedQuery): Promise<ReportBody> {
+  const where = allOf([...orderFilters(tenantId, query), Prisma.sql`po.status <> 'CANCELLED'`]);
   const rows = await prisma.$queryRaw<Array<{ code: string; name: string; order_count: number; total_base: string; received_orders: number; avg_lead: string | null }>>`
     SELECT s.code, s.name,
            COUNT(*)::int AS order_count,
@@ -127,8 +128,8 @@ export async function purchasesBySupplier(companyId: string, query: ReportQuery)
 }
 
 /** Produits achetés : quantité commandée, coût moyen pondéré et dernier prix payé. */
-export async function purchasedProducts(companyId: string, query: ReportQuery): Promise<ReportBody> {
-  const where = allOf([...orderFilters(companyId, query), Prisma.sql`po.status <> 'CANCELLED'`, ...productFilters(query), ...uuidEq(Prisma.sql`poi.product_id`, query.productId)]);
+export async function purchasedProducts(tenantId: string, query: ScopedQuery): Promise<ReportBody> {
+  const where = allOf([...orderFilters(tenantId, query), Prisma.sql`po.status <> 'CANCELLED'`, ...productFilters(query), ...uuidEq(Prisma.sql`poi.product_id`, query.productId)]);
   const rows = await prisma.$queryRaw<Array<{ code: string; name: string; category_name: string | null; order_count: number; ordered: string; received: string; amount: string; last_price: string; last_date: Date }>>`
     SELECT p.code, p.name, c.name AS category_name,
            COUNT(DISTINCT po.id)::int AS order_count,
@@ -188,9 +189,9 @@ export async function purchasedProducts(companyId: string, query: ReportQuery): 
  * La note globale du rapport combine les trois taux — ponctualité, qualité,
  * complétude — et vaut 100 pour un fournisseur parfait.
  */
-export async function supplierPerformance(companyId: string, query: ReportQuery): Promise<ReportBody> {
+export async function supplierPerformance(tenantId: string, query: ScopedQuery): Promise<ReportBody> {
   const window = [
-    Prisma.sql`po.company_id = ${companyId}::uuid`,
+    Prisma.sql`po.tenant_id = ${tenantId}::uuid`,
     Prisma.sql`po.status <> 'CANCELLED'`,
     Prisma.sql`po.order_date >= ${dateOnly(query.from)}::date`,
     Prisma.sql`po.order_date <= ${dateOnly(query.to)}::date`,
@@ -228,7 +229,7 @@ export async function supplierPerformance(companyId: string, query: ReportQuery)
              COALESCE(SUM(gri.quantity_rejected), 0)::text AS rejected_qty
       FROM goods_receipt_items gri
       JOIN goods_receipts gr ON gr.id = gri.receipt_id
-      WHERE gr.company_id = ${companyId}::uuid
+      WHERE gr.tenant_id = ${tenantId}::uuid
         AND gr.status = 'COMPLETED'
         AND gr.received_at >= ${dateOnly(query.from)}
         AND gr.received_at < ${new Date(dateOnly(query.to).getTime() + 86_400_000)}

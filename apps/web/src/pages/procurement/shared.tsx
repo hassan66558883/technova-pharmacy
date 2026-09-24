@@ -1,4 +1,4 @@
-import { CURRENCIES } from "@medpharma/shared";
+import { CURRENCIES } from "@technova/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";

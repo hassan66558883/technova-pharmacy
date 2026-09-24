@@ -4,18 +4,18 @@ import { env } from "../config/env.js";
 import { UnauthenticatedError } from "./errors.js";
 
 /**
- * Jetons d'accès : JWT de courte durée. Jetons de rafraîchissement : chaînes
+ * Jetons d'accès des pharmacies : JWT de courte durée. Jetons de rafraîchissement : chaînes
  * aléatoires opaques, stockées hachées, tournées à chaque usage.
  */
 
 const accessKey = new TextEncoder().encode(env.JWT_SECRET);
 const challengeKey = new TextEncoder().encode(env.JWT_REFRESH_SECRET);
-const ISSUER = "medpharma-mdms";
-const AUDIENCE = "medpharma-api";
+const ISSUER = "technova-pharmacy";
+const AUDIENCE = "technova-pharmacy-api";
 
 export interface AccessTokenPayload {
   sub: string;
-  companyId: string;
+  tenantId: string;
   branchId: string | null;
   roles: string[];
   /** Famille de session, pour relier un jeton à sa chaîne de rafraîchissement. */
@@ -37,6 +37,7 @@ export async function signAccessToken(claims: AccessTokenPayload): Promise<strin
 export async function verifyAccessToken(token: string): Promise<AccessTokenClaims> {
   try {
     const { payload } = await jwtVerify(token, accessKey, { issuer: ISSUER, audience: AUDIENCE, algorithms: ["HS256"] });
+    if (payload.realm === "PLATFORM") throw new Error("mauvais espace");
     return payload as AccessTokenClaims;
   } catch (error) {
     const expired = error instanceof Error && error.name === "JWTExpired";
@@ -48,20 +49,59 @@ export async function verifyAccessToken(token: string): Promise<AccessTokenClaim
   }
 }
 
+/**
+ * Jetons de l'administration TECHNOVA : même algorithme, autre audience. Un jeton
+ * de pharmacie est refusé par la garde de la plateforme, et inversement.
+ */
+const PLATFORM_AUDIENCE = "technova-platform-api";
+
+export interface PlatformAccessTokenPayload {
+  sub: string;
+  role: string;
+  sid: string;
+}
+
+export async function signPlatformAccessToken(claims: PlatformAccessTokenPayload): Promise<string> {
+  return new SignJWT({ ...claims, realm: "PLATFORM" })
+    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
+    .setIssuedAt()
+    .setIssuer(ISSUER)
+    .setAudience(PLATFORM_AUDIENCE)
+    .setExpirationTime(env.ACCESS_TOKEN_TTL)
+    .sign(accessKey);
+}
+
+export async function verifyPlatformAccessToken(token: string): Promise<PlatformAccessTokenPayload & JWTPayload> {
+  try {
+    const { payload } = await jwtVerify(token, accessKey, { issuer: ISSUER, audience: PLATFORM_AUDIENCE, algorithms: ["HS256"] });
+    if (payload.realm !== "PLATFORM") throw new Error("mauvais espace");
+    return payload as PlatformAccessTokenPayload & JWTPayload;
+  } catch (error) {
+    const expired = error instanceof Error && error.name === "JWTExpired";
+    throw new UnauthenticatedError(
+      expired ? "Votre session a expiré. Reconnectez-vous." : "Jeton de session invalide.",
+      expired ? "TOKEN_EXPIRED" : "TOKEN_INVALID",
+      expired ? "errors.sessionExpired" : "errors.sessionInvalid",
+    );
+  }
+}
+
+export type MfaRealm = "tenant" | "platform";
+
 /** Jeton éphémère entre le mot de passe accepté et le code TOTP (5 minutes). */
-export async function signMfaChallenge(userId: string): Promise<string> {
+export async function signMfaChallenge(userId: string, realm: MfaRealm = "tenant"): Promise<string> {
   return new SignJWT({ sub: userId, purpose: "mfa" })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setIssuedAt()
     .setIssuer(ISSUER)
-    .setAudience("medpharma-mfa")
+    .setAudience(`technova-${realm}-mfa`)
     .setExpirationTime("5m")
     .sign(challengeKey);
 }
 
-export async function verifyMfaChallenge(token: string): Promise<string> {
+export async function verifyMfaChallenge(token: string, realm: MfaRealm = "tenant"): Promise<string> {
   try {
-    const { payload } = await jwtVerify(token, challengeKey, { issuer: ISSUER, audience: "medpharma-mfa", algorithms: ["HS256"] });
+    const { payload } = await jwtVerify(token, challengeKey, { issuer: ISSUER, audience: `technova-${realm}-mfa`, algorithms: ["HS256"] });
     if (payload.purpose !== "mfa" || typeof payload.sub !== "string") throw new Error("mauvais usage");
     return payload.sub;
   } catch {

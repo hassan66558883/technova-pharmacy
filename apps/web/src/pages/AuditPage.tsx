@@ -1,4 +1,4 @@
-import { AUDIT_ACTIONS } from "@medpharma/shared";
+import { AUDIT_ACTIONS } from "@technova/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Search, ShieldCheck, ShieldAlert } from "lucide-react";
 import { useState } from "react";

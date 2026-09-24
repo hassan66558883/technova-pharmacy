@@ -1,4 +1,4 @@
-import type { ImportType } from "@medpharma/shared";
+import type { ImportType } from "@technova/shared";
 import ExcelJS from "exceljs";
 import { IMPORT_COLUMNS, IMPORT_LABELS } from "./columns.js";
 
@@ -22,7 +22,7 @@ const REQUIRED_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor
 export async function buildTemplate(type: ImportType, references: ReferenceGroup[]): Promise<Buffer> {
   const columns = IMPORT_COLUMNS[type];
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "Afrique Pharma ERP";
+  workbook.creator = "TECHNOVA PHARMACY";
   workbook.created = new Date();
 
   const sheet = workbook.addWorksheet(IMPORT_LABELS[type]);

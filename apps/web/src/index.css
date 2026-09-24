@@ -5,7 +5,7 @@
 /*
  * Jetons de design Afrique Pharma.
  *
- * LE VERT PRINCIPAL AFRIQUE PHARMA : le logo porte brand-500 (#009c3c) ; brand-600
+ * LE VERT PRINCIPAL TECHNOVA PHARMACY : le logo porte brand-500 (#009c3c) ; brand-600
  * (#007f31), la même teinte assombrie pour qu'un texte blanc y reste lisible (AA),. Il porte l'action
  * (boutons, liens, rail actif, bandeau) et n'est jamais remplacé. Le bleu-cyan
  * accent est réservé aux séries secondaires des graphiques, pour qu'elles se
@@ -142,7 +142,7 @@
     transform: translateY(-2px);
   }
 
-  /* Le bandeau du tableau de bord : vert AFRIQUE PHARMA profond, halos discrets, tuiles en verre. */
+  /* Le bandeau du tableau de bord : vert TECHNOVA PHARMACY profond, halos discrets, tuiles en verre. */
   .hero {
     position: relative;
     overflow: hidden;
@@ -230,8 +230,8 @@
 
 /*
  * Mode sombre. La gamme ink est reconstruite pour que ink-50 soit le fond le
- * plus sombre et ink-900 le texte le plus clair. Le vert AFRIQUE PHARMA reste le
- * vert AFRIQUE PHARMA : seul son survol s'éclaircit au lieu de s'assombrir.
+ * plus sombre et ink-900 le texte le plus clair. Le vert TECHNOVA PHARMACY reste le
+ * vert TECHNOVA PHARMACY : seul son survol s'éclaircit au lieu de s'assombrir.
  */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {

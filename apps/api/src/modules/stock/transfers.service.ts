@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { money, quantity, type CreateTransferInput, type ListTransfersQuery, type ReceiveTransferInput } from "@medpharma/shared";
+import { money, quantity, type CreateTransferInput, type ListTransfersQuery, type ReceiveTransferInput } from "@technova/shared";
 import { recordAudit, type AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { prisma, transaction, type DbClient, type TxClient } from "../../core/db.js";
@@ -73,8 +73,8 @@ function shape(row: TransferRow) {
 export class TransfersService {
   constructor(private readonly stock: StockService) {}
 
-  private async load(db: DbClient, companyId: string, id: string): Promise<TransferRow> {
-    const row = await db.stockTransfer.findFirst({ where: { id, companyId }, select: transferSelect });
+  private async load(db: DbClient, tenantId: string, id: string): Promise<TransferRow> {
+    const row = await db.stockTransfer.findFirst({ where: { id, tenantId }, select: transferSelect });
     if (!row) throw new NotFoundError("Transfert");
     return row;
   }
@@ -87,7 +87,7 @@ export class TransfersService {
 
   async list(actor: RequestActor, query: ListTransfersQuery) {
     const where: Prisma.StockTransferWhereInput = {
-      companyId: actor.companyId,
+      tenantId: actor.tenantId,
       ...(query.status ? { status: query.status } : {}),
       ...(query.warehouseId ? { OR: [{ fromWarehouseId: query.warehouseId }, { toWarehouseId: query.warehouseId }] } : {}),
       ...(query.q ? { number: { contains: query.q, mode: "insensitive" } } : {}),
@@ -100,20 +100,20 @@ export class TransfersService {
   }
 
   async get(actor: RequestActor, id: string) {
-    return shape(await this.load(prisma, actor.companyId, id));
+    return shape(await this.load(prisma, actor.tenantId, id));
   }
 
   async create(actor: RequestActor, input: CreateTransferInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const warehouses = await tx.warehouse.findMany({ where: { id: { in: [input.fromWarehouseId, input.toWarehouseId] }, companyId: actor.companyId, deletedAt: null, status: "ACTIVE" }, select: { id: true } });
+      const warehouses = await tx.warehouse.findMany({ where: { id: { in: [input.fromWarehouseId, input.toWarehouseId] }, tenantId: actor.tenantId, deletedAt: null, status: "ACTIVE" }, select: { id: true } });
       if (warehouses.length !== 2) throw new NotFoundError("Entrepôt");
       const items: Prisma.StockTransferItemCreateWithoutTransferInput[] = [];
       for (const item of input.items) {
-        const product = await tx.product.findFirst({ where: { id: item.productId, companyId: actor.companyId, deletedAt: null }, select: { id: true, purchasePrice: true } });
+        const product = await tx.product.findFirst({ where: { id: item.productId, tenantId: actor.tenantId, deletedAt: null }, select: { id: true, purchasePrice: true } });
         if (!product) throw new NotFoundError("Produit");
         let unitCost = money.normalize(String(product.purchasePrice));
         if (item.batchId) {
-          const batch = await tx.inventoryBatch.findFirst({ where: { id: item.batchId, companyId: actor.companyId }, select: { productId: true, unitCost: true, status: true, batchNumber: true } });
+          const batch = await tx.inventoryBatch.findFirst({ where: { id: item.batchId, tenantId: actor.tenantId }, select: { productId: true, unitCost: true, status: true, batchNumber: true } });
           if (!batch) throw new NotFoundError("Lot");
           if (batch.productId !== item.productId) throw new BusinessRuleError("Ce lot n'appartient pas à ce produit", "BUSINESS_RULE", { messageKey: "errors.batchProductMismatch" });
           if (batch.status === "DESTROYED") throw new BusinessRuleError(`Le lot ${batch.batchNumber} est détruit`, "BLOCKED_STOCK", { messageKey: "errors.batchDestroyed" });
@@ -121,9 +121,9 @@ export class TransfersService {
         }
         items.push({ product: { connect: { id: item.productId } }, ...(item.batchId ? { batch: { connect: { id: item.batchId } } } : {}), quantity: quantity.normalize(item.quantity), unitCost });
       }
-      const number = await nextDocumentNumber(tx, actor.companyId, "TRANSFER");
+      const number = await nextDocumentNumber(tx, actor.tenantId, "TRANSFER");
       const created = await tx.stockTransfer.create({
-        data: { companyId: actor.companyId, fromWarehouseId: input.fromWarehouseId, toWarehouseId: input.toWarehouseId, number, status: "DRAFT", notes: input.notes ?? null, requestedById: actor.id, items: { create: items } },
+        data: { tenantId: actor.tenantId, fromWarehouseId: input.fromWarehouseId, toWarehouseId: input.toWarehouseId, number, status: "DRAFT", notes: input.notes ?? null, requestedById: actor.id, items: { create: items } },
         select: transferSelect,
       });
       await recordAudit(tx, auditor, {
@@ -137,7 +137,7 @@ export class TransfersService {
 
   async approve(actor: RequestActor, id: string, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const row = await this.load(tx, actor.companyId, id);
+      const row = await this.load(tx, actor.tenantId, id);
       this.expectStatus(row, ["DRAFT", "PENDING_APPROVAL"]);
       const updated = await tx.stockTransfer.update({ where: { id }, data: { status: "APPROVED", approvedById: actor.id, approvedAt: new Date() }, select: transferSelect });
       await recordAudit(tx, auditor, { action: "APPROVE", module: "stock", entityType: "stock_transfer", entityId: id, summary: `Transfert ${row.number} approuvé`, before: { status: row.status }, after: { status: "APPROVED" } });
@@ -151,7 +151,7 @@ export class TransfersService {
    */
   async ship(actor: RequestActor, id: string, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const row = await this.load(tx, actor.companyId, id);
+      const row = await this.load(tx, actor.tenantId, id);
       this.expectStatus(row, ["APPROVED"]);
       const movements: Array<{ productId: string; batchId: string | null; quantity: string }> = [];
       for (const item of row.items) {
@@ -160,7 +160,7 @@ export class TransfersService {
           movements.push({ productId: item.productId, batchId: item.batchId, quantity: q(item.quantity) });
           continue;
         }
-        const plan = await this.stock.allocateFefo(tx, { companyId: actor.companyId, warehouseId: row.fromWarehouse.id, productId: item.productId, quantity: q(item.quantity) });
+        const plan = await this.stock.allocateFefo(tx, { tenantId: actor.tenantId, warehouseId: row.fromWarehouse.id, productId: item.productId, quantity: q(item.quantity) });
         if (quantity.isPositive(plan.shortfall)) {
           throw new BusinessRuleError(`Stock insuffisant pour ${item.product.name} dans ${row.fromWarehouse.name} : manque ${plan.shortfall}`, "INSUFFICIENT_STOCK", {
             messageKey: "errors.insufficientStock", messageParams: { product: item.product.name, available: quantity.subtract(q(item.quantity), plan.shortfall), requested: q(item.quantity) },
@@ -169,7 +169,7 @@ export class TransfersService {
         await tx.stockTransferItem.delete({ where: { id: item.id } });
         for (const allocation of plan.allocations) {
           await this.stock.applyMovement(tx, {
-            companyId: actor.companyId, userId: actor.id, warehouseId: row.fromWarehouse.id, productId: item.productId, batchId: allocation.batchId, locationId: allocation.locationId,
+            tenantId: actor.tenantId, userId: actor.id, warehouseId: row.fromWarehouse.id, productId: item.productId, batchId: allocation.batchId, locationId: allocation.locationId,
             transactionType: "TRANSFER_OUT", quantity: quantity.subtract(quantity.zero, allocation.quantity), unitCost: allocation.unitCost, referenceType: "TRANSFER", referenceId: row.id, referenceNumber: row.number,
           });
           await tx.stockTransferItem.create({ data: { transferId: row.id, productId: item.productId, batchId: allocation.batchId, quantity: allocation.quantity, unitCost: allocation.unitCost } });
@@ -188,7 +188,7 @@ export class TransfersService {
 
   /** Sort la quantité d'un lot sur les lignes de stock de l'origine (tous emplacements), la plus fournie d'abord. */
   private async drain(tx: TxClient, actor: RequestActor, row: TransferRow, productId: string, batchId: string, needed: string): Promise<void> {
-    const lines = await tx.stockLevel.findMany({ where: { companyId: actor.companyId, warehouseId: row.fromWarehouse.id, productId, batchId, quantityOnHand: { gt: 0 } }, select: { locationId: true, quantityOnHand: true, quantityReserved: true }, orderBy: { quantityOnHand: "desc" } });
+    const lines = await tx.stockLevel.findMany({ where: { tenantId: actor.tenantId, warehouseId: row.fromWarehouse.id, productId, batchId, quantityOnHand: { gt: 0 } }, select: { locationId: true, quantityOnHand: true, quantityReserved: true }, orderBy: { quantityOnHand: "desc" } });
     let remaining = needed;
     for (const line of lines) {
       if (!quantity.isPositive(remaining)) break;
@@ -196,7 +196,7 @@ export class TransfersService {
       if (!quantity.isPositive(available)) continue;
       const take = quantity.min(available, remaining);
       await this.stock.applyMovement(tx, {
-        companyId: actor.companyId, userId: actor.id, warehouseId: row.fromWarehouse.id, productId, batchId, locationId: line.locationId,
+        tenantId: actor.tenantId, userId: actor.id, warehouseId: row.fromWarehouse.id, productId, batchId, locationId: line.locationId,
         transactionType: "TRANSFER_OUT", quantity: quantity.subtract(quantity.zero, take), referenceType: "TRANSFER", referenceId: row.id, referenceNumber: row.number,
       });
       remaining = quantity.subtract(remaining, take);
@@ -204,7 +204,7 @@ export class TransfersService {
     // Ce qui reste n'est pas disponible : le service de stock tranche (refus, ou négatif si l'entrepôt et le paramètre l'autorisent).
     if (quantity.isPositive(remaining)) {
       await this.stock.applyMovement(tx, {
-        companyId: actor.companyId, userId: actor.id, warehouseId: row.fromWarehouse.id, productId, batchId, locationId: lines[0]?.locationId ?? null,
+        tenantId: actor.tenantId, userId: actor.id, warehouseId: row.fromWarehouse.id, productId, batchId, locationId: lines[0]?.locationId ?? null,
         transactionType: "TRANSFER_OUT", quantity: quantity.subtract(quantity.zero, remaining), referenceType: "TRANSFER", referenceId: row.id, referenceNumber: row.number,
       });
     }
@@ -212,7 +212,7 @@ export class TransfersService {
 
   async receive(actor: RequestActor, id: string, input: ReceiveTransferInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const row = await this.load(tx, actor.companyId, id);
+      const row = await this.load(tx, actor.tenantId, id);
       this.expectStatus(row, ["IN_TRANSIT"]);
       const received = new Map(input.items.map((i) => [i.itemId, quantity.normalize(i.receivedQuantity)]));
       for (const itemId of received.keys()) if (!row.items.some((i) => i.id === itemId)) throw new NotFoundError("Ligne de transfert");
@@ -223,7 +223,7 @@ export class TransfersService {
         if (quantity.compare(got, shipped) > 0) throw new BusinessRuleError(`Quantité reçue supérieure à la quantité expédiée pour ${item.product.name}`, "BUSINESS_RULE", { messageKey: "errors.receivedExceedsShipped" });
         if (quantity.isPositive(got)) {
           await this.stock.applyMovement(tx, {
-            companyId: actor.companyId, userId: actor.id, warehouseId: row.toWarehouse.id, productId: item.productId, batchId: item.batchId, transactionType: "TRANSFER_IN", quantity: got,
+            tenantId: actor.tenantId, userId: actor.id, warehouseId: row.toWarehouse.id, productId: item.productId, batchId: item.batchId, transactionType: "TRANSFER_IN", quantity: got,
             unitCost: money.normalize(String(item.unitCost)), referenceType: "TRANSFER", referenceId: row.id, referenceNumber: row.number, notes: input.notes ?? null,
           });
         }
@@ -245,7 +245,7 @@ export class TransfersService {
 
   async cancel(actor: RequestActor, id: string, reason: string, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const row = await this.load(tx, actor.companyId, id);
+      const row = await this.load(tx, actor.tenantId, id);
       this.expectStatus(row, ["DRAFT", "PENDING_APPROVAL", "APPROVED"]);
       const updated = await tx.stockTransfer.update({ where: { id }, data: { status: "CANCELLED", cancelledAt: new Date(), cancelReason: reason }, select: transferSelect });
       await recordAudit(tx, auditor, { action: "CANCEL", module: "stock", entityType: "stock_transfer", entityId: id, summary: `Transfert ${row.number} annulé : ${reason}`, before: { status: row.status }, after: { status: "CANCELLED", reason } });

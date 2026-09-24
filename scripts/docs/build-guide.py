@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Guide utilisateur Afrique Pharma ERP en PDF, construit depuis docs/USER_GUIDE.md (partie française)."""
+"""Guide utilisateur TECHNOVA PHARMACY en PDF, construit depuis docs/USER_GUIDE.md (partie française)."""
 import re
 from pathlib import Path
 
@@ -150,7 +150,7 @@ class Guide(BaseDocTemplate):
         canv.circle(PAGE_W * 0.92, PAGE_H * 0.95, 55 * mm, fill=1, stroke=0)
         canv.setFillColor(TEAL)
         canv.circle(PAGE_W * 0.12, PAGE_H * 0.44, 28 * mm, fill=1, stroke=0)
-        # Logo : l'emblème AFRIQUE PHARMA sur sa tuile blanche.
+        # Logo : l'emblème TECHNOVA PHARMACY sur sa tuile blanche.
         x0, y0 = MARGIN, PAGE_H - 48 * mm
         d = 30 * mm
         canv.setFillColor(colors.white)
@@ -158,14 +158,14 @@ class Guide(BaseDocTemplate):
         canv.drawImage(str(ROOT / "apps" / "web" / "public" / "brand" / "mark.png"), x0, y0 - d / 2, d, d, mask="auto")
         canv.setFillColor(colors.white)
         canv.setFont("Arial-Bold", 15)
-        canv.drawString(x0 + d + 6 * mm, y0 - 5, "AFRIQUE PHARMA")
+        canv.drawString(x0 + d + 6 * mm, y0 - 5, "TECHNOVA PHARMACY")
         canv.restoreState()
 
     def draw_chrome(self, canv, doc):
         canv.saveState()
         canv.setFont("Arial", 8.5)
         canv.setFillColor(MUTED)
-        canv.drawString(MARGIN, PAGE_H - 14 * mm, "Afrique Pharma ERP — Guide utilisateur")
+        canv.drawString(MARGIN, PAGE_H - 14 * mm, "TECHNOVA PHARMACY — Guide utilisateur")
         canv.drawRightString(PAGE_W - MARGIN, PAGE_H - 14 * mm, "Version 1.0 · 2026")
         canv.setStrokeColor(LINE)
         canv.setLineWidth(0.6)
@@ -249,7 +249,7 @@ def build():
     # À propos
     story.append(Paragraph("À propos de ce guide", styles["h1"]))
     story.append(Paragraph(
-        "Afrique Pharma ERP couvre toute la chaîne d'un distributeur médical : du bon de commande fournisseur jusqu'à "
+        "TECHNOVA PHARMACY couvre toute la chaîne d'un distributeur médical : du bon de commande fournisseur jusqu'à "
         "l'encaissement client, en passant par la réception en quarantaine, le contrôle qualité, la réservation "
         "des lots qui expirent en premier (FEFO), la livraison avec preuve et la comptabilité générée automatiquement.",
         styles["lead"]))
@@ -335,7 +335,7 @@ def build():
         "l'administrateur du système. Indiquez l'écran concerné, le numéro du document et l'heure : le journal d'audit "
         "permet de retrouver chaque action.", styles["body"]))
 
-    doc = Guide(str(OUT), title="Afrique Pharma ERP — Guide utilisateur", author="Afrique Pharma", subject="Guide utilisateur", lang="fr")
+    doc = Guide(str(OUT), title="TECHNOVA PHARMACY — Guide utilisateur", author="Afrique Pharma", subject="Guide utilisateur", lang="fr")
     doc.multiBuild(story)
     print("écrit :", OUT, OUT.stat().st_size, "octets")
 

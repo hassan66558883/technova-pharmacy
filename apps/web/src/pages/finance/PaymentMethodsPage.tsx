@@ -1,4 +1,4 @@
-import { PAYMENT_METHOD_KINDS } from "@medpharma/shared";
+import { PAYMENT_METHOD_KINDS } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";

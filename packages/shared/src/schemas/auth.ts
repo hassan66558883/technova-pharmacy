@@ -53,3 +53,6 @@ export const updatePreferencesSchema = z.object({
   language: languageSchema,
 });
 export type UpdatePreferencesInput = z.infer<typeof updatePreferencesSchema>;
+
+export const switchBranchSchema = z.object({ branchId: z.uuid({ message: "Agence invalide" }) });
+export type SwitchBranchInput = z.infer<typeof switchBranchSchema>;

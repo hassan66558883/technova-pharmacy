@@ -17,7 +17,7 @@ import {
   type ListStockMovementsQuery,
   type OpeningStockInput,
   type SetBatchStatusInput,
-} from "@medpharma/shared";
+} from "@technova/shared";
 import type { Response } from "express";
 import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
@@ -45,7 +45,7 @@ export class StockController {
   @Get("produits/:id/resume")
   @Permissions("stock.view")
   summary(@Actor() actor: RequestActor, @ZParams(idParamSchema) { id }: { id: string }) {
-    return this.stock.productSummary(actor.companyId, id);
+    return this.stock.productSummary(actor.tenantId, id);
   }
 
   /** Déclarée avant toute route paramétrée : « export » n'est pas un identifiant. */
@@ -82,7 +82,7 @@ export class StockController {
   /** La permission exacte dépend du statut visé ; le service la vérifie. */
   @HttpCode(200)
   @Post("lots/:id/statut")
-  @AnyPermission("batches.update", "batches.release", "batches.block", "quality.release", "quality.block", "quality.update", "stock.adjust", "expiry.update")
+  @AnyPermission("batches.update", "batches.release", "batches.block", "stock.adjust", "expiry.update")
   async setBatchStatus(@Actor() actor: RequestActor, @ZParams(idParamSchema) { id }: { id: string }, @ZBody(setBatchStatusSchema) body: SetBatchStatusInput, @Auditor() auditor: AuditActor) {
     const batch = await this.stock.setBatchStatusHttp(actor, id, body, auditor);
     return withMessage(batch, `Lot ${batch.batchNumber} : ${batch.status}`);
@@ -98,14 +98,14 @@ export class StockController {
   @Get("expiration")
   @Permissions("expiry.view")
   expiryDashboard(@Actor() actor: RequestActor, @ZQuery(expiryDashboardSchema) query: ExpiryDashboardQuery) {
-    return this.expiry.dashboard(actor.companyId, query.warehouseId);
+    return this.expiry.dashboard(actor.tenantId, query.warehouseId);
   }
 
   @HttpCode(200)
   @Post("expiration/rafraichir")
   @Permissions("expiry.update")
   async refreshExpiry(@Actor() actor: RequestActor, @Auditor() auditor: AuditActor) {
-    const result = await this.expiry.runPass(actor.companyId, auditor);
+    const result = await this.expiry.runPass(actor.tenantId, auditor);
     return withMessage(result, `${result.expiredMarked} lot(s) passé(s) en expiré`);
   }
 
@@ -113,6 +113,6 @@ export class StockController {
   @Post("fefo/simuler")
   @Permissions("stock.view")
   simulateFefo(@Actor() actor: RequestActor, @ZBody(fefoSimulateSchema) body: FefoSimulateInput) {
-    return this.stock.allocateFefo(prisma, { companyId: actor.companyId, warehouseId: body.warehouseId, productId: body.productId, quantity: body.quantity, minShelfLifeDays: body.minShelfLifeDays });
+    return this.stock.allocateFefo(prisma, { tenantId: actor.tenantId, warehouseId: body.warehouseId, productId: body.productId, quantity: body.quantity, minShelfLifeDays: body.minShelfLifeDays });
   }
 }

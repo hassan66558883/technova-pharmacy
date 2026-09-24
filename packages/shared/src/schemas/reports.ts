@@ -3,8 +3,8 @@ import { dateOnlySchema, uuidSchema } from "./common.js";
 
 /**
  * Rapports (§33, §34). Un seul jeu de filtres pour tous les rapports : la
- * période, puis les dimensions (entrepôt, client, fournisseur, produit,
- * catégorie, commercial). Le catalogue dit, pour chaque rapport, lesquels de
+ * période, puis les dimensions (agence, entrepôt, client, fournisseur,
+ * produit, catégorie, caissier). Le catalogue dit, pour chaque rapport, lesquels de
  * ces filtres ont un sens — le client n'affiche que ceux-là.
  *
  * La période par défaut est le mois courant : un rapport ouvert sans rien
@@ -14,7 +14,7 @@ import { dateOnlySchema, uuidSchema } from "./common.js";
 export const REPORT_GROUPS = ["ventes", "stocks", "finance", "achats"] as const;
 export type ReportGroup = (typeof REPORT_GROUPS)[number];
 
-export const REPORT_FILTER_KEYS = ["from", "to", "warehouseId", "customerId", "supplierId", "productId", "categoryId", "salesRepId", "groupBy", "days"] as const;
+export const REPORT_FILTER_KEYS = ["from", "to", "branchId", "warehouseId", "customerId", "supplierId", "productId", "categoryId", "cashierId", "groupBy", "days"] as const;
 export type ReportFilterKey = (typeof REPORT_FILTER_KEYS)[number];
 
 export const REPORT_GROUP_BY = ["day", "week", "month"] as const;
@@ -67,35 +67,37 @@ function def(slug: string, titleKey: string, filters: ReportFilterKey[], chart: 
 const PERIOD: ReportFilterKey[] = ["from", "to"];
 
 export const REPORT_CATALOGUE: ReportDefinition[] = [
-  def("ventes/journalieres", "salesDaily", [...PERIOD, "groupBy", "warehouseId", "customerId", "salesRepId"], "line"),
-  def("ventes/mensuelles", "salesMonthly", [...PERIOD, "warehouseId", "customerId", "salesRepId"], "line"),
-  def("ventes/par-produit", "salesByProduct", [...PERIOD, "warehouseId", "customerId", "categoryId", "productId", "salesRepId"], "bar"),
-  def("ventes/par-client", "salesByCustomer", [...PERIOD, "warehouseId", "customerId", "salesRepId"], "bar"),
-  def("ventes/par-commercial", "salesByRep", [...PERIOD, "salesRepId"], "bar"),
-  def("ventes/par-categorie", "salesByCategory", [...PERIOD, "warehouseId", "customerId", "categoryId"], "donut"),
-  def("ventes/par-entrepot", "salesByWarehouse", [...PERIOD, "warehouseId", "customerId"], "donut"),
+  def("ventes/journalieres", "salesDaily", [...PERIOD, "groupBy", "branchId", "customerId", "cashierId"], "line"),
+  def("ventes/mensuelles", "salesMonthly", [...PERIOD, "branchId", "customerId", "cashierId"], "line"),
+  def("ventes/par-produit", "salesByProduct", [...PERIOD, "branchId", "customerId", "categoryId", "productId", "cashierId"], "bar"),
+  def("ventes/par-client", "salesByCustomer", [...PERIOD, "branchId", "customerId"], "bar"),
+  def("ventes/par-caissier", "salesByCashier", [...PERIOD, "branchId", "cashierId"], "bar"),
+  def("ventes/par-categorie", "salesByCategory", [...PERIOD, "branchId", "customerId", "categoryId"], "donut"),
+  def("ventes/par-agence", "salesByBranch", [...PERIOD, "branchId"], "donut"),
+  def("ventes/par-mode-paiement", "salesByPaymentMethod", [...PERIOD, "branchId", "cashierId"], "donut"),
+  def("ventes/retours", "customerReturns", [...PERIOD, "branchId", "customerId", "productId"], "none"),
 
-  def("stocks/etat", "stockStatus", ["warehouseId", "categoryId", "productId"], "none"),
-  def("stocks/valorisation", "stockValuation", ["warehouseId", "categoryId"], "donut"),
-  def("stocks/mouvements", "stockMovements", [...PERIOD, "warehouseId", "productId", "categoryId"], "none"),
-  def("stocks/lots", "stockBatches", ["warehouseId", "productId", "categoryId", "supplierId"], "none"),
-  def("stocks/expiration", "stockExpiry", ["warehouseId", "categoryId", "productId"], "bar"),
-  def("stocks/faible", "stockLow", ["warehouseId", "categoryId"], "bar"),
-  def("stocks/rotation-lente", "stockSlowMoving", ["warehouseId", "categoryId"], "none"),
-  def("stocks/dormant", "stockDormant", ["warehouseId", "categoryId", "days"], "none"),
-  def("stocks/rotation", "stockTurnover", [...PERIOD, "warehouseId", "categoryId", "productId"], "bar"),
+  def("stocks/etat", "stockStatus", ["branchId", "warehouseId", "categoryId", "productId"], "none"),
+  def("stocks/valorisation", "stockValuation", ["branchId", "warehouseId", "categoryId"], "donut"),
+  def("stocks/mouvements", "stockMovements", [...PERIOD, "branchId", "warehouseId", "productId", "categoryId"], "none"),
+  def("stocks/lots", "stockBatches", ["branchId", "warehouseId", "productId", "categoryId", "supplierId"], "none"),
+  def("stocks/expiration", "stockExpiry", ["branchId", "warehouseId", "categoryId", "productId"], "bar"),
+  def("stocks/faible", "stockLow", ["branchId", "warehouseId", "categoryId"], "bar"),
+  def("stocks/rotation-lente", "stockSlowMoving", ["branchId", "warehouseId", "categoryId"], "none"),
+  def("stocks/dormant", "stockDormant", ["branchId", "warehouseId", "categoryId", "days"], "none"),
+  def("stocks/rotation", "stockTurnover", [...PERIOD, "branchId", "warehouseId", "categoryId", "productId"], "bar"),
 
-  def("finance/creances", "receivables", ["customerId", "salesRepId"], "bar"),
+  def("finance/creances", "receivables", ["branchId", "customerId"], "bar"),
   def("finance/dettes", "payables", ["supplierId"], "bar"),
-  def("finance/encaissements", "collections", [...PERIOD, "groupBy", "customerId", "salesRepId"], "line"),
-  def("finance/depenses", "expenses", [...PERIOD, "supplierId"], "bar"),
-  def("finance/resultat", "profitAndLoss", [...PERIOD], "line"),
+  def("finance/encaissements", "collections", [...PERIOD, "groupBy", "customerId"], "line"),
+  def("finance/depenses", "expenses", [...PERIOD, "branchId", "supplierId"], "bar"),
+  def("finance/resultat", "profitAndLoss", [...PERIOD, "branchId"], "line"),
   def("finance/tresorerie", "treasury", [...PERIOD], "line"),
-  def("finance/marge", "margin", [...PERIOD, "warehouseId", "customerId", "categoryId", "salesRepId"], "bar"),
+  def("finance/marge", "margin", [...PERIOD, "branchId", "customerId", "categoryId", "cashierId"], "bar"),
 
-  def("achats/commandes", "purchaseOrders", [...PERIOD, "supplierId", "warehouseId"], "none"),
-  def("achats/par-fournisseur", "purchasesBySupplier", [...PERIOD, "supplierId"], "bar"),
-  def("achats/produits-achetes", "purchasedProducts", [...PERIOD, "supplierId", "categoryId", "productId"], "bar"),
+  def("achats/commandes", "purchaseOrders", [...PERIOD, "branchId", "supplierId", "warehouseId"], "none"),
+  def("achats/par-fournisseur", "purchasesBySupplier", [...PERIOD, "branchId", "supplierId"], "bar"),
+  def("achats/produits-achetes", "purchasedProducts", [...PERIOD, "branchId", "supplierId", "categoryId", "productId"], "bar"),
   def("achats/performance-fournisseurs", "supplierPerformance", [...PERIOD, "supplierId"], "bar"),
 ];
 
@@ -122,12 +124,14 @@ export function currentMonthEnd(now = new Date()): string {
 const baseReportQuery = z.object({
   from: dateOnlySchema.default(() => currentMonthStart()),
   to: dateOnlySchema.default(() => currentMonthEnd()),
+  branchId: uuidSchema.optional(),
   warehouseId: uuidSchema.optional(),
   customerId: uuidSchema.optional(),
   supplierId: uuidSchema.optional(),
   productId: uuidSchema.optional(),
   categoryId: uuidSchema.optional(),
-  salesRepId: uuidSchema.optional(),
+  /** Le caissier (vendeur) d'une vente. */
+  cashierId: uuidSchema.optional(),
   groupBy: z.enum(REPORT_GROUP_BY).default("day"),
   /** Horizon du rapport « dormant » : nombre de jours sans aucun mouvement. */
   days: z.coerce.number().int().min(1).max(3650).default(180),

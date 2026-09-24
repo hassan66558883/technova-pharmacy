@@ -2,7 +2,8 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { INestApplication } from "@nestjs/common";
 import { verifyChain } from "../../src/core/audit.js";
-import { prisma } from "../../src/core/db.js";
+import { asSystem } from "../../src/core/db.js";
+import { owner as prisma } from "../fixtures/company.js";
 import { closeTestApp, hasDatabase, seedTestCompany, testApp, tokenFor, type TestFixture } from "../fixtures/company.js";
 
 const describeDb = hasDatabase ? describe : describe.skip;
@@ -20,11 +21,16 @@ describeDb("permissions, rôles, utilisateurs et audit", () => {
   afterAll(closeTestApp);
 
   it("refuse et audite un accès sans la permission requise", async () => {
-    const driver = await tokenFor(app, fixture.driver.email);
+    const driver = await tokenFor(app, fixture.storekeeper.email);
     const response = await request(server()).get("/api/v1/users").set(as(driver));
     expect(response.status).toBe(403);
     expect(response.body.error.code).toBe("FORBIDDEN");
-    const denied = await prisma.auditLog.findFirst({ where: { action: "PERMISSION_DENIED", userId: fixture.driver.id } });
+    // L'entrée de refus est écrite hors de la requête : on lui laisse le temps d'arriver.
+    let denied = null;
+    for (let i = 0; i < 20 && !denied; i += 1) {
+      denied = await prisma.auditLog.findFirst({ where: { action: "PERMISSION_DENIED", userId: fixture.storekeeper.id } });
+      if (!denied) await new Promise((resolve) => setTimeout(resolve, 50));
+    }
     expect(denied?.summary).toContain("users.view");
   });
 
@@ -32,11 +38,11 @@ describeDb("permissions, rôles, utilisateurs et audit", () => {
     const admin = await tokenFor(app, fixture.admin.email);
     const users = await request(server()).get("/api/v1/users").set(as(admin));
     expect(users.status).toBe(200);
-    expect(users.body.meta.total).toBe(13);
+    expect(users.body.meta.total).toBe(9);
     const manager = await tokenFor(app, fixture.manager.email);
     const roles = await request(server()).get("/api/v1/roles").set(as(manager));
     expect(roles.status).toBe(200);
-    expect(roles.body.data).toHaveLength(13);
+    expect(roles.body.data).toHaveLength(6);
     const createUser = await request(server()).post("/api/v1/users").set(as(manager)).send({});
     expect(createUser.status).toBe(403);
   });
@@ -66,18 +72,18 @@ describeDb("permissions, rôles, utilisateurs et audit", () => {
     await request(server())
       .patch(`/api/v1/users/${created.body.data.id}`)
       .set(as(admin))
-      .send({ roleIds: [fixture.roleIdByCode.get("GENERAL_MANAGER")] });
+      .send({ roleIds: [fixture.roleIdByCode.get("MANAGER")] });
     const after = await request(server()).get("/api/v1/roles").set(as(token));
     expect(after.status).toBe(200);
   });
 
-  it("refuse la modification du rôle super administrateur et la suppression d'un rôle système", async () => {
+  it("refuse la modification du rôle administrateur de la pharmacie et la suppression d'un rôle système", async () => {
     const admin = await tokenFor(app, fixture.admin.email);
-    const superId = fixture.roleIdByCode.get("SUPER_ADMIN");
+    const superId = fixture.roleIdByCode.get("TENANT_ADMIN");
     const edit = await request(server()).patch(`/api/v1/roles/${superId}`).set(as(admin)).send({ name: "Autre" });
     expect(edit.status).toBe(409);
     expect(edit.body.error.code).toBe("IMMUTABLE_RECORD");
-    const del = await request(server()).delete(`/api/v1/roles/${fixture.roleIdByCode.get("DRIVER")}`).set(as(admin));
+    const del = await request(server()).delete(`/api/v1/roles/${fixture.roleIdByCode.get("CASHIER")}`).set(as(admin));
     expect(del.status).toBe(409);
   });
 
@@ -95,9 +101,9 @@ describeDb("permissions, rôles, utilisateurs et audit", () => {
 
   it("désactive un compte et ferme ses sessions immédiatement", async () => {
     const admin = await tokenFor(app, fixture.admin.email);
-    const victim = await tokenFor(app, fixture.salesManager.email);
+    const victim = await tokenFor(app, fixture.pharmacist.email);
     expect((await request(server()).get("/api/v1/auth/me").set(as(victim))).status).toBe(200);
-    const off = await request(server()).post(`/api/v1/users/${fixture.salesManager.id}/status`).set(as(admin)).send({ status: "INACTIVE", reason: "départ" });
+    const off = await request(server()).post(`/api/v1/users/${fixture.pharmacist.id}/status`).set(as(admin)).send({ status: "INACTIVE", reason: "départ" });
     expect(off.status).toBe(201);
     const me = await request(server()).get("/api/v1/auth/me").set(as(victim));
     expect(me.status).toBe(401);
@@ -127,14 +133,14 @@ describeDb("permissions, rôles, utilisateurs et audit", () => {
     expect(verify.body.data.checked).toBeGreaterThan(5);
 
     // Le déclencheur refuse la modification directe…
-    await expect(prisma.$executeRawUnsafe(`UPDATE audit_logs SET summary = 'falsifié' WHERE company_id = '${fixture.companyId}'`)).rejects.toThrow();
-    await expect(prisma.$executeRawUnsafe(`DELETE FROM audit_logs WHERE company_id = '${fixture.companyId}'`)).rejects.toThrow();
+    await expect(prisma.$executeRawUnsafe(`UPDATE audit_logs SET summary = 'falsifié' WHERE tenant_id = '${fixture.tenantId}'`)).rejects.toThrow();
+    await expect(prisma.$executeRawUnsafe(`DELETE FROM audit_logs WHERE tenant_id = '${fixture.tenantId}'`)).rejects.toThrow();
 
     // …et si quelqu'un le retire, la chaîne le voit.
     await prisma.$executeRawUnsafe(`ALTER TABLE audit_logs DISABLE TRIGGER audit_logs_append_only`);
     try {
-      await prisma.$executeRawUnsafe(`UPDATE audit_logs SET summary = 'falsifié' WHERE id = (SELECT id FROM audit_logs WHERE company_id = '${fixture.companyId}' ORDER BY sequence LIMIT 1)`);
-      const report = await verifyChain(fixture.companyId);
+      await prisma.$executeRawUnsafe(`UPDATE audit_logs SET summary = 'falsifié' WHERE id = (SELECT id FROM audit_logs WHERE tenant_id = '${fixture.tenantId}' ORDER BY sequence LIMIT 1)`);
+      const report = await asSystem(() => verifyChain(fixture.tenantId));
       expect(report.intact).toBe(false);
       expect(report.brokenAt?.reason).toBe("HASH_MISMATCH");
     } finally {
@@ -146,22 +152,22 @@ describeDb("permissions, rôles, utilisateurs et audit", () => {
     const admin = await tokenFor(app, fixture.admin.email);
     const before = await request(server()).get("/api/v1/settings").set(as(admin));
     expect(before.body.data.values["stock.expiryWarningDays"]).toBe(90);
-    const set = await request(server()).patch("/api/v1/settings").set(as(admin)).send({ values: { "stock.expiryWarningDays": 120, "sales.taxLabel": "TVA 19,25 %" } });
+    const set = await request(server()).patch("/api/v1/settings").set(as(admin)).send({ values: { "stock.expiryWarningDays": 120, "pos.taxLabel": "TVA 19,25 %" } });
     expect(set.status).toBe(200);
     expect(set.body.data.values["stock.expiryWarningDays"]).toBe(120);
     const bad = await request(server()).patch("/api/v1/settings").set(as(admin)).send({ values: { "nope.key": 1 } });
     expect(bad.status).toBe(400);
     const range = await request(server()).patch("/api/v1/settings").set(as(admin)).send({ values: { "stock.expiryWarningDays": 9999 } });
     expect(range.status).toBe(400);
-    const audit = await prisma.auditLog.findFirst({ where: { action: "CONFIG_CHANGE", companyId: fixture.companyId } });
+    const audit = await prisma.auditLog.findFirst({ where: { action: "CONFIG_CHANGE", tenantId: fixture.tenantId } });
     expect(audit?.summary).toContain("stock.expiryWarningDays");
   });
 
   it("gère la société et ses agences", async () => {
     const admin = await tokenFor(app, fixture.admin.email);
-    const company = await request(server()).patch("/api/v1/company").set(as(admin)).send({ name: "Afrique Pharma SARL", city: "N'Djamena", currency: "XAF" });
+    const company = await request(server()).patch("/api/v1/company").set(as(admin)).send({ name: "Pharmacie Test SARL", city: "N'Djamena", currency: "XAF" });
     expect(company.status).toBe(200);
-    expect(company.body.data.name).toBe("Afrique Pharma SARL");
+    expect(company.body.data.name).toBe("Pharmacie Test SARL");
     const branch = await request(server()).post("/api/v1/branches").set(as(admin)).send({ code: "moundou", name: "Agence de Moundou", city: "Moundou" });
     expect(branch.status).toBe(201);
     expect(branch.body.data.code).toBe("MOUNDOU");
@@ -176,7 +182,7 @@ describeDb("permissions, rôles, utilisateurs et audit", () => {
     const { NotificationsService } = await import("../../src/modules/notifications/notifications.service.js");
     const service = app.get(NotificationsService);
     const created = await service.notify(prisma, {
-      companyId: fixture.companyId,
+      tenantId: fixture.tenantId,
       permission: "stock.view",
       type: "LOW_STOCK",
       severity: "warning",
@@ -184,7 +190,7 @@ describeDb("permissions, rôles, utilisateurs et audit", () => {
       dedupKey: "low-stock:test:2026-09-16",
     });
     expect(created).toBeGreaterThan(0);
-    const again = await service.notify(prisma, { companyId: fixture.companyId, permission: "stock.view", type: "LOW_STOCK", title: "doublon", dedupKey: "low-stock:test:2026-09-16" });
+    const again = await service.notify(prisma, { tenantId: fixture.tenantId, permission: "stock.view", type: "LOW_STOCK", title: "doublon", dedupKey: "low-stock:test:2026-09-16" });
     expect(again).toBe(0);
     const token = await tokenFor(app, fixture.storekeeper.email);
     const list = await request(server()).get("/api/v1/notifications").set(as(token));

@@ -10,7 +10,7 @@ RUN npm ci --workspaces --include-workspace-root --ignore-scripts
 
 COPY packages/shared packages/shared
 COPY apps/api apps/api
-RUN npm run build --workspace @medpharma/shared \
+RUN npm run build --workspace @technova/shared \
  && npx --workspace apps/api prisma generate \
  && npx --workspace apps/api tsc -p tsconfig.json
 

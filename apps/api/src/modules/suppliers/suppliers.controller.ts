@@ -20,7 +20,7 @@ import {
   type SupplierDocumentInput,
   type UpdateSupplierContactInput,
   type UpdateSupplierInput,
-} from "@medpharma/shared";
+} from "@technova/shared";
 import type { Response } from "express";
 import { z } from "zod";
 import type { AuditActor } from "../../core/audit.js";

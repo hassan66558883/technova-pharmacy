@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { WAREHOUSE_ZONE_TYPES } from "@medpharma/shared";
+import { WAREHOUSE_ZONE_TYPES } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";

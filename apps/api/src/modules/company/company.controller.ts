@@ -8,12 +8,12 @@ import {
   type CreateBranchInput,
   type UpdateBranchInput,
   type UpdateCompanyInput,
-} from "@medpharma/shared";
+} from "@technova/shared";
 import { z } from "zod";
 import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { ValidationError } from "../../core/errors.js";
-import { Actor, Auditor, Permissions, ZBody, ZParams, ZQuery } from "../../core/http/decorators.js";
+import { Actor, AnyPermission, Auditor, Permissions, ZBody, ZParams, ZQuery } from "../../core/http/decorators.js";
 import { storeUpload } from "../../core/storage.js";
 import { CompanyService } from "./company.service.js";
 
@@ -45,19 +45,25 @@ export class CompanyController {
   }
 
   @Get("branches")
-  @Permissions("company.view")
+  @AnyPermission("branches.view", "company.view")
   branches(@Actor() actor: RequestActor, @ZQuery(branchQuery) query: { status?: string }) {
     return this.company.listBranches(actor, query.status);
   }
 
+  @Get("branches/:id")
+  @AnyPermission("branches.view", "company.view")
+  branch(@Actor() actor: RequestActor, @ZParams(idParamSchema) { id }: { id: string }) {
+    return this.company.getBranch(actor, id);
+  }
+
   @Post("branches")
-  @Permissions("company.manage")
+  @Permissions("branches.create")
   createBranch(@Actor() actor: RequestActor, @ZBody(createBranchSchema) body: CreateBranchInput, @Auditor() auditor: AuditActor) {
     return this.company.createBranch(actor, body, auditor);
   }
 
   @Patch("branches/:id")
-  @Permissions("company.manage")
+  @Permissions("branches.update")
   updateBranch(@Actor() actor: RequestActor, @ZParams(idParamSchema) { id }: { id: string }, @ZBody(updateBranchSchema) body: UpdateBranchInput, @Auditor() auditor: AuditActor) {
     return this.company.updateBranch(actor, id, body, auditor);
   }

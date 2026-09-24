@@ -1,5 +1,5 @@
 import { Controller, Get, HttpCode, Patch, Post } from "@nestjs/common";
-import { createPurchaseOrderSchema, idParamSchema, listPurchaseOrdersSchema, procurementReasonSchema, updatePurchaseOrderSchema, type CreatePurchaseOrderInput, type ListPurchaseOrdersQuery, type ProcurementReasonInput, type UpdatePurchaseOrderInput } from "@medpharma/shared";
+import { createPurchaseOrderSchema, idParamSchema, listPurchaseOrdersSchema, procurementReasonSchema, updatePurchaseOrderSchema, type CreatePurchaseOrderInput, type ListPurchaseOrdersQuery, type ProcurementReasonInput, type UpdatePurchaseOrderInput } from "@technova/shared";
 import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { Actor, Auditor, Permissions, ZBody, ZParams, ZQuery } from "../../core/http/decorators.js";

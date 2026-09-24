@@ -1,4 +1,4 @@
-import { STOCK_ADJUSTMENT_REASON_CODES, STOCK_ADJUSTMENT_STATUSES } from "@medpharma/shared";
+import { STOCK_ADJUSTMENT_REASON_CODES, STOCK_ADJUSTMENT_STATUSES } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";

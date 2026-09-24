@@ -2,7 +2,7 @@
  * Base de données de développement.
  *
  * Démarre un cluster PostgreSQL embarqué dans ./.pgdata (ignoré par git) sur le
- * port lu dans DATABASE_URL (5449 par défaut), avec deux bases : la base de
+ * port lu dans DATABASE_URL (5450 par défaut), avec deux bases : la base de
  * travail et la base jetable des tests d'intégration. La production utilise un
  * serveur PostgreSQL ordinaire — voir docs/DEPLOYMENT.md.
  *
@@ -33,10 +33,10 @@ function parse(url: string | undefined) {
 async function main() {
   const main = parse(process.env.DATABASE_URL);
   const test = parse(process.env.TEST_DATABASE_URL);
-  const user = main?.user || "medpharma_app";
-  const password = main?.password || "medpharma_dev_password";
-  const port = main?.port || 5449;
-  const databases = [main?.database || "medpharma", test?.database || "medpharma_test"];
+  const user = main?.user || "technova_owner";
+  const password = main?.password || "technova_dev_password";
+  const port = main?.port || 5450;
+  const databases = [main?.database || "technova_pharmacy", test?.database || "technova_pharmacy_test"];
 
   const pg = new EmbeddedPostgres({
     databaseDir: DATA_DIR,

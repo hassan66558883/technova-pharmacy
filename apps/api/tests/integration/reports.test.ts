@@ -1,28 +1,18 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { INestApplication } from "@nestjs/common";
-import { prisma, transaction } from "../../src/core/db.js";
-import { StockService } from "../../src/modules/stock/stock.service.js";
+import { owner as prisma } from "../fixtures/company.js";
 import { closeTestApp, hasDatabase, seedTestCompany, testApp, tokenFor, type TestFixture } from "../fixtures/company.js";
-import { dateIn, seedStockFixture, type StockFixture } from "../fixtures/stock.js";
+import { dateIn, seedBatchWithStock, seedStockFixture, type StockFixture } from "../fixtures/stock.js";
 
 const describeDb = hasDatabase ? describe : describe.skip;
 
-/** AAAA-MM-JJ à `days` jours d'aujourd'hui (UTC), comme la fixture de stock. */
-const day = (days: number) => dateIn(days);
-
-interface ReportColumn {
-  key: string;
-  label: string;
-  type: string;
-  total?: boolean;
-}
 interface ReportPayload {
   slug: string;
   title: string;
   period: { from: string; to: string };
   appliedFilters: Array<{ key: string; label: string }>;
-  columns: ReportColumn[];
+  columns: Array<{ key: string; label: string; type: string; total?: boolean }>;
   rows: Array<Record<string, string | number | null>>;
   totals: Record<string, string | number | null> | null;
   chart: { kind: string; labelKey: string; valueKey: string } | null;
@@ -30,29 +20,44 @@ interface ReportPayload {
   rowCount: number;
 }
 
-describeDb("rapports : ventes, stocks, finance, achats, exports et permissions", () => {
+/**
+ * Rapports d'une pharmacie, sur un scénario dont chaque chiffre se calcule à la main.
+ *
+ * Agence principale :
+ *   · vente comptant V1 (il y a 10 j) : 10 × A à 1 000 (coût 600), payée en espèces,
+ *     dont 1 boîte retournée (retour approuvé, 1 000) ;
+ *   · vente à crédit V2 (il y a 3 j) : 5 × A à 1 000 + 4 × B à 500 = 7 000 (coût 3 800), échéance +20 j ;
+ *   · vente à crédit V3 (il y a 45 j, hors période) : 2 × A = 2 000, échue depuis 45 j ;
+ *   · une dépense approuvée de 1 500.
+ * Seconde agence : V4 (il y a 2 j) : 1 × B à 500, payée en espèces.
+ */
+describeDb("rapports : ventes, stocks, finance, achats, agences, exports et permissions", () => {
   let app: INestApplication;
   let fixture: TestFixture;
   let stock: StockFixture;
-  let stockService: StockService;
-  let admin: string;
   let manager: string;
-  let driver: string;
-  let salesRep: string;
+  let pharmacist: string;
+  let cashier: string;
+  let customerId: string;
+  let secondBranchId: string;
+  let dormant: { id: string; code: string };
+  const batches: Record<string, string> = {};
   const server = () => app.getHttpServer();
   const as = (token: string) => ({ Authorization: `Bearer ${token}` });
+  const period = { from: dateIn(-40), to: dateIn(1) };
 
-  const customers: Record<string, string> = {};
-  const batches: Record<string, string> = {};
-  const suppliers: Record<string, string> = {};
-  /** Un produit approvisionné mais jamais vendu : la matière du rapport de rotation lente. */
-  let dormantProduct: { id: string; code: string };
-
-  /** Un téléchargement : superagent ne doit pas essayer d'interpréter le corps. */
+  const fetchReport = (token: string, slug: string, query: Record<string, string> = {}) =>
+    request(server()).get(`/api/v1/rapports/${slug}`).query({ ...period, ...query }).set(as(token));
+  const report = async (token: string, slug: string, query: Record<string, string> = {}) => {
+    const response = await fetchReport(token, slug, query);
+    expect(response.status, `${slug} ${JSON.stringify(response.body.error ?? "")}`).toBe(200);
+    return response.body.data as ReportPayload;
+  };
+  const rowBy = (payload: ReportPayload, key: string, value: string) => payload.rows.find((r) => String(r[key]) === value);
   const download = (token: string, slug: string, query: Record<string, string>) =>
     request(server())
       .get(`/api/v1/rapports/${slug}`)
-      .query({ from: day(-40), to: day(1), ...query })
+      .query({ ...period, ...query })
       .set(as(token))
       .buffer(true)
       .parse((res, callback) => {
@@ -61,517 +66,290 @@ describeDb("rapports : ventes, stocks, finance, achats, exports et permissions",
         res.on("end", () => callback(null, Buffer.concat(chunks)));
       });
 
-  /** Une facture émise, avec ses lignes, son coût de revient et sa sortie de stock. */
-  async function issueInvoice(input: {
-    number: string;
-    customerId: string;
-    issueDate: string;
-    dueDate: string;
-    salesRepId?: string | null;
-    salesOrderId?: string | null;
-    lines: Array<{ productId: string; batchId: string; quantity: string; unitPrice: string; unitCost: string; taxRatePercent?: string; warehouseId?: string }>;
-    amountPaid?: string;
-    status?: string;
-  }): Promise<string> {
-    let subtotal = 0;
-    let taxTotal = 0;
-    let cost = 0;
-    const items = input.lines.map((line) => {
-      const qty = Number(line.quantity);
-      const lineTotal = Number(line.unitPrice) * qty;
-      const tax = (lineTotal * Number(line.taxRatePercent ?? "0")) / 100;
-      subtotal += lineTotal;
-      taxTotal += tax;
-      cost += Number(line.unitCost) * qty;
-      return {
-        productId: line.productId,
-        batchId: line.batchId,
-        description: "ligne",
-        quantity: line.quantity,
-        unitPrice: line.unitPrice,
-        taxRatePercent: line.taxRatePercent ?? "0",
-        lineTotal: lineTotal.toFixed(2),
-        unitCost: line.unitCost,
-      };
-    });
-    const total = subtotal + taxTotal;
-    const paid = Number(input.amountPaid ?? "0");
-    // Les lignes d'une facture émise sont gelées par un déclencheur : on crée le
-    // brouillon avec ses lignes, puis on l'émet — exactement comme le module ventes.
-    const invoice = await prisma.invoice.create({
+  let saleSeq = 0;
+  /** Une vente conclue, écrite directement avec ses lignes, ses règlements et ses sorties de stock. */
+  async function seedSale(input: {
+    daysAgo: number;
+    branchId: string;
+    warehouseId: string;
+    customerId?: string | null;
+    dueIn?: number;
+    lines: Array<{ productId: string; batchId: string; quantity: number; unitPrice: number; unitCost: number }>;
+    paidCash?: number;
+    returnedAmount?: number;
+  }): Promise<{ id: string; itemIds: string[] }> {
+    saleSeq += 1;
+    const total = input.lines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0);
+    const cost = input.lines.reduce((sum, l) => sum + l.quantity * l.unitCost, 0);
+    const returned = input.returnedAmount ?? 0;
+    const paid = Math.min(input.paidCash ?? 0, total - returned);
+    const balance = total - returned - paid;
+    const soldAt = new Date(`${dateIn(-input.daysAgo)}T10:00:00.000Z`);
+    const cashMethod = await prisma.paymentMethod.findFirstOrThrow({ where: { tenantId: fixture.tenantId, code: "ESPECES" }, select: { id: true } });
+    const sale = await prisma.sale.create({
       data: {
-        companyId: fixture.companyId,
-        customerId: input.customerId,
-        salesOrderId: input.salesOrderId ?? null,
-        salesRepId: input.salesRepId ?? null,
-        number: input.number,
-        status: "DRAFT",
-        issueDate: new Date(`${input.issueDate}T00:00:00.000Z`),
-        dueDate: new Date(`${input.dueDate}T00:00:00.000Z`),
-        subtotal: subtotal.toFixed(2),
-        discountTotal: "0.00",
-        taxTotal: taxTotal.toFixed(2),
-        total: total.toFixed(2),
-        balance: total.toFixed(2),
-        costOfGoods: cost.toFixed(2),
-        items: { create: items },
+        tenantId: fixture.tenantId, branchId: input.branchId, warehouseId: input.warehouseId, customerId: input.customerId ?? null, soldById: fixture.cashier.id,
+        number: `TCK-TEST-${String(saleSeq).padStart(6, "0")}`, status: "COMPLETED", soldAt,
+        paymentStatus: balance === 0 ? "PAID" : paid > 0 ? "PARTIALLY_PAID" : "UNPAID",
+        subtotal: total.toFixed(2), total: total.toFixed(2), costTotal: cost.toFixed(2), amountPaid: paid.toFixed(2), returnedAmount: returned.toFixed(2), balance: balance.toFixed(2),
+        dueDate: input.dueIn !== undefined ? new Date(`${dateIn(input.dueIn)}T00:00:00.000Z`) : null,
+        items: {
+          create: input.lines.map((l) => ({
+            tenantId: fixture.tenantId, productId: l.productId, quantity: String(l.quantity), unitPrice: l.unitPrice.toFixed(2), lineTotal: (l.quantity * l.unitPrice).toFixed(2), unitCost: l.unitCost.toFixed(2),
+            batches: { create: [{ tenantId: fixture.tenantId, batchId: l.batchId, quantity: String(l.quantity), unitCost: l.unitCost.toFixed(2) }] },
+          })),
+        },
+        ...(input.paidCash ? { payments: { create: [{ tenantId: fixture.tenantId, paymentMethodId: cashMethod.id, amount: input.paidCash.toFixed(2), receivedAt: soldAt }] } } : {}),
       },
-      select: { id: true },
+      select: { id: true, items: { select: { id: true }, orderBy: { id: "asc" } } },
     });
-    await prisma.invoice.update({
-      where: { id: invoice.id },
-      data: {
-        status: input.status ?? "ISSUED",
-        amountPaid: paid.toFixed(2),
-        balance: (total - paid).toFixed(2),
-        issuedAt: new Date(`${input.issueDate}T10:00:00.000Z`),
-        issuedById: fixture.admin.id,
-      },
-    });
-
     for (const line of input.lines) {
-      await transaction((tx) =>
-        stockService.applyMovement(tx, {
-          companyId: fixture.companyId,
-          userId: fixture.admin.id,
-          warehouseId: line.warehouseId ?? stock.warehouseA.id,
-          productId: line.productId,
-          batchId: line.batchId,
-          transactionType: "SALE",
-          quantity: `-${line.quantity}`,
-          unitCost: line.unitCost,
-          referenceType: "INVOICE",
-          referenceId: invoice.id,
-          referenceNumber: input.number,
-        }),
-      );
+      await prisma.inventoryTransaction.create({
+        data: {
+          tenantId: fixture.tenantId, warehouseId: input.warehouseId, productId: line.productId, batchId: line.batchId, transactionType: "SALE",
+          quantity: String(-line.quantity), unitCost: line.unitCost.toFixed(2), totalCost: (line.quantity * line.unitCost).toFixed(2), referenceType: "SALE", referenceId: sale.id, createdAt: soldAt,
+        },
+      });
     }
-    return invoice.id;
+    return { id: sale.id, itemIds: sale.items.map((i) => i.id) };
   }
 
   beforeAll(async () => {
     app = await testApp();
     fixture = await seedTestCompany();
-    stock = await seedStockFixture(fixture.companyId);
-    stockService = app.get(StockService);
-    admin = await tokenFor(app, fixture.admin.email);
+    stock = await seedStockFixture(fixture.tenantId, fixture.branchId);
     manager = await tokenFor(app, fixture.manager.email);
-    driver = await tokenFor(app, fixture.driver.email);
-    salesRep = await tokenFor(app, fixture.salesRep.email);
+    pharmacist = await tokenFor(app, fixture.pharmacist.email);
+    cashier = await tokenFor(app, fixture.cashier.email);
+    const admin = await tokenFor(app, fixture.admin.email);
 
-    await prisma.product.update({ where: { id: stock.productA.id }, data: { salePrice: "1000.00" } });
-    await prisma.product.update({ where: { id: stock.productB.id }, data: { salePrice: "500.00" } });
+    const branch = await request(server()).post("/api/v1/branches").set(as(admin)).send({ code: "AG02", name: "Agence du Marché", city: "Moundou" });
+    expect(branch.status).toBe(201);
+    secondBranchId = branch.body.data.id;
+    const secondWarehouse = await prisma.warehouse.findFirstOrThrow({ where: { tenantId: fixture.tenantId, branchId: secondBranchId, isMain: true }, select: { id: true } });
 
-    const customer = (code: string, name: string, data: Record<string, unknown> = {}) =>
-      prisma.customer.create({ data: { companyId: fixture.companyId, code, name, customerType: "PHARMACY", city: "N'Djamena", ...data }, select: { id: true } });
-    customers.pharmacy = (await customer("MED-CLI-2026-000001", "Pharmacie du Centre", { salesRepId: fixture.salesRep.id, allowCredit: true })).id;
-    customers.clinic = (await customer("MED-CLI-2026-000002", "Clinique Espoir")).id;
+    batches.A1 = await seedBatchWithStock({ tenantId: fixture.tenantId, productId: stock.productA.id, warehouseId: stock.warehouseA.id, batchNumber: "R-A1", expiresAt: dateIn(400), quantity: "200", unitCost: "600.00" });
+    batches.A2 = await seedBatchWithStock({ tenantId: fixture.tenantId, productId: stock.productA.id, warehouseId: stock.warehouseA.id, batchNumber: "R-A2", expiresAt: dateIn(20), quantity: "50", unitCost: "600.00" });
+    batches.B1 = await seedBatchWithStock({ tenantId: fixture.tenantId, productId: stock.productB.id, warehouseId: stock.warehouseB.id, batchNumber: "R-B1", expiresAt: dateIn(300), quantity: "100", unitCost: "200.00" });
+    batches.B2 = await seedBatchWithStock({ tenantId: fixture.tenantId, productId: stock.productB.id, warehouseId: secondWarehouse.id, batchNumber: "R-B2", expiresAt: dateIn(300), quantity: "10", unitCost: "200.00" });
+    dormant = await prisma.product.create({ data: { tenantId: fixture.tenantId, code: "PRD-DORMANT", name: "Sirop dormant", categoryId: stock.categoryId, purchasePrice: "100.00" }, select: { id: true, code: true } });
+    await seedBatchWithStock({ tenantId: fixture.tenantId, productId: dormant.id, warehouseId: stock.warehouseA.id, batchNumber: "R-D1", expiresAt: dateIn(500), quantity: "30", unitCost: "100.00" });
 
-    dormantProduct = await prisma.product.create({
-      data: { companyId: fixture.companyId, code: "MED-PRD-2026-000004", name: "Seringue 5 ml", unitId: stock.unitId, categoryId: stock.categoryId, purchasePrice: "100.00", salePrice: "150.00", minStock: "0", reorderPoint: "0", requiresBatch: true },
-      select: { id: true, code: true },
+    customerId = (await prisma.customer.create({ data: { tenantId: fixture.tenantId, code: "CLI-TEST-000001", name: "Société Sucrière", customerType: "CORPORATE", allowCredit: true, creditLimit: "100000.00" }, select: { id: true } })).id;
+
+    const v1 = await seedSale({ daysAgo: 10, branchId: fixture.branchId, warehouseId: stock.warehouseA.id, lines: [{ productId: stock.productA.id, batchId: batches.A1!, quantity: 10, unitPrice: 1000, unitCost: 600 }], paidCash: 10000, returnedAmount: 1000 });
+    await seedSale({
+      daysAgo: 3, branchId: fixture.branchId, warehouseId: stock.warehouseA.id, customerId, dueIn: 20,
+      lines: [{ productId: stock.productA.id, batchId: batches.A1!, quantity: 5, unitPrice: 1000, unitCost: 600 }, { productId: stock.productB.id, batchId: batches.B1!, quantity: 4, unitPrice: 500, unitCost: 200 }],
     });
+    await seedSale({ daysAgo: 45, branchId: fixture.branchId, warehouseId: stock.warehouseA.id, customerId, dueIn: -45, lines: [{ productId: stock.productA.id, batchId: batches.A1!, quantity: 2, unitPrice: 1000, unitCost: 600 }] });
+    await seedSale({ daysAgo: 2, branchId: secondBranchId, warehouseId: secondWarehouse.id, lines: [{ productId: stock.productB.id, batchId: batches.B2!, quantity: 1, unitPrice: 500, unitCost: 200 }], paidCash: 500 });
 
-    // Stock initial : deux lots du produit A dans l'entrepôt A, un lot du produit B dans l'entrepôt B,
-    // un lot qui expire dans 20 jours et un lot ancien qui ne bougera jamais (rotation lente).
-    const opening = await stockService.openingStock(
-      { id: fixture.admin.id, companyId: fixture.companyId } as never,
-      {
-        notes: "stock initial des rapports",
-        lines: [
-          { productId: stock.productA.id, warehouseId: stock.warehouseA.id, batchNumber: "R-A1", expiresAt: day(400), quantity: "200", unitCost: "600.00" },
-          { productId: stock.productA.id, warehouseId: stock.warehouseA.id, batchNumber: "R-A2", expiresAt: day(20), quantity: "50", unitCost: "600.00" },
-          { productId: stock.productB.id, warehouseId: stock.warehouseB.id, batchNumber: "R-B1", expiresAt: day(300), quantity: "80", unitCost: "200.00" },
-          { productId: dormantProduct.id, warehouseId: stock.warehouseA.id, batchNumber: "R-D1", expiresAt: day(500), quantity: "30", unitCost: "100.00" },
-        ],
-      } as never,
-      { id: fixture.admin.id, label: "test", companyId: fixture.companyId, branchId: fixture.branchId },
-    );
-    for (const line of opening.lines) batches[line.batchNumber] = line.batchId;
-
-    // Deux factures émises le même jour, une plus tôt dans le mois.
-    await issueInvoice({
-      number: "MED-FAC-2026-000001",
-      customerId: customers.pharmacy,
-      issueDate: day(-10),
-      dueDate: day(20),
-      salesRepId: fixture.salesRep.id,
-      lines: [{ productId: stock.productA.id, batchId: batches["R-A1"]!, quantity: "10", unitPrice: "1000.00", unitCost: "600.00", taxRatePercent: "10.00" }],
-      amountPaid: "0.00",
-    });
-    await issueInvoice({
-      number: "MED-FAC-2026-000002",
-      customerId: customers.clinic,
-      issueDate: day(-3),
-      dueDate: day(27),
-      lines: [
-        { productId: stock.productA.id, batchId: batches["R-A1"]!, quantity: "5", unitPrice: "1000.00", unitCost: "600.00", taxRatePercent: "10.00" },
-        { productId: stock.productB.id, batchId: batches["R-B1"]!, quantity: "4", unitPrice: "500.00", unitCost: "200.00", warehouseId: stock.warehouseB.id },
-      ],
-      amountPaid: "1000.00",
-    });
-
-    // Une facture échue depuis 45 jours : elle doit tomber dans la tranche 31 à 60 jours.
-    await issueInvoice({
-      number: "MED-FAC-2026-000003",
-      customerId: customers.pharmacy,
-      issueDate: day(-75),
-      dueDate: day(-45),
-      salesRepId: fixture.salesRep.id,
-      status: "OVERDUE",
-      lines: [{ productId: stock.productA.id, batchId: batches["R-A1"]!, quantity: "2", unitPrice: "1000.00", unitCost: "600.00" }],
-    });
-
-    // Un avoir dans la période.
-    await prisma.creditNote.create({
+    // Le retour approuvé d'une boîte de V1.
+    await prisma.customerReturn.create({
       data: {
-        companyId: fixture.companyId,
-        customerId: customers.pharmacy,
-        number: "MED-AV-2026-000001",
-        status: "ISSUED",
-        issueDate: new Date(`${day(-3)}T00:00:00.000Z`),
-        total: "550.00",
-        reason: "retour partiel",
-        issuedAt: new Date(),
+        tenantId: fixture.tenantId, branchId: fixture.branchId, warehouseId: stock.warehouseA.id, saleId: v1.id, number: "RET-TEST-000001", status: "APPROVED", reason: "Erreur de délivrance", approvedById: fixture.pharmacist.id, approvedAt: new Date(),
+        totalValue: "1000.00", refundAmount: "1000.00", refundMethodId: (await prisma.paymentMethod.findFirstOrThrow({ where: { tenantId: fixture.tenantId, code: "ESPECES" } })).id, createdAt: new Date(`${dateIn(-9)}T10:00:00.000Z`),
+        items: { create: [{ tenantId: fixture.tenantId, saleItemId: v1.itemIds[0]!, productId: stock.productA.id, batchId: batches.A1!, quantity: "1", unitPrice: "1000.00", lineTotal: "1000.00", condition: "RESALABLE" }] },
       },
     });
 
-    // Un objectif commercial couvrant la période.
-    await prisma.salesTarget.create({
-      data: {
-        companyId: fixture.companyId,
-        salesRepId: fixture.salesRep.id,
-        periodStart: new Date(`${day(-60)}T00:00:00.000Z`),
-        periodEnd: new Date(`${day(60)}T00:00:00.000Z`),
-        targetAmount: "50000.00",
-      },
-    });
-
-    // Approvisionnement : une commande envoyée, reçue trois jours plus tard, avec une ligne refusée.
-    suppliers.main = stock.supplierId;
-    const order = await prisma.purchaseOrder.create({
-      data: {
-        companyId: fixture.companyId,
-        supplierId: suppliers.main,
-        warehouseId: stock.warehouseA.id,
-        number: "MED-BCF-2026-000001",
-        status: "RECEIVED",
-        orderDate: new Date(`${day(-20)}T00:00:00.000Z`),
-        expectedAt: new Date(`${day(-19)}T00:00:00.000Z`),
-        sentAt: new Date(`${day(-20)}T08:00:00.000Z`),
-        approvedById: fixture.procurement.id,
-        approvedAt: new Date(`${day(-20)}T07:00:00.000Z`),
-        subtotal: "60000.00",
-        total: "60000.00",
-        totalBase: "60000.00",
-        items: { create: [{ productId: stock.productA.id, quantity: "100", receivedQuantity: "100", unitPrice: "600.00", lineTotal: "60000.00" }] },
-      },
-      select: { id: true },
-    });
-    const receipt = await prisma.goodsReceipt.create({
-      data: {
-        companyId: fixture.companyId,
-        supplierId: suppliers.main,
-        warehouseId: stock.warehouseA.id,
-        purchaseOrderId: order.id,
-        number: "MED-REG-2026-000001",
-        status: "COMPLETED",
-        receivedAt: new Date(`${day(-17)}T09:00:00.000Z`),
-        qcStatus: "PARTIAL",
-        totalValue: "60000.00",
-      },
-      select: { id: true },
-    });
-    await prisma.goodsReceiptItem.createMany({
-      data: [
-        { receiptId: receipt.id, productId: stock.productA.id, batchNumber: "R-A1", expiresAt: new Date(`${day(400)}T00:00:00.000Z`), quantityReceived: "80", quantityAccepted: "80", quantityRejected: "0", unitCost: "600.00", qcResult: "ACCEPTED" },
-        { receiptId: receipt.id, productId: stock.productA.id, batchNumber: "R-A2", expiresAt: new Date(`${day(20)}T00:00:00.000Z`), quantityReceived: "20", quantityAccepted: "15", quantityRejected: "5", unitCost: "600.00", qcResult: "PARTIAL", rejectReason: "emballage abîmé" },
-      ],
+    await prisma.expense.create({
+      data: { tenantId: fixture.tenantId, branchId: fixture.branchId, number: "DEP-TEST-000001", status: "APPROVED", approvedById: fixture.manager.id, approvedAt: new Date(), description: "Électricité", amount: "1500.00", amountBase: "1500.00", expenseDate: new Date(`${dateIn(-5)}T00:00:00.000Z`) },
     });
   });
   afterAll(closeTestApp);
-
-  const fetchReport = (token: string, slug: string, query: Record<string, string> = {}) =>
-    request(server())
-      .get(`/api/v1/rapports/${slug}`)
-      .query({ from: day(-40), to: day(1), ...query })
-      .set(as(token));
-
-  const rowBy = (report: ReportPayload, key: string, value: string) => report.rows.find((r) => String(r[key]) === value);
 
   // ---------------------------------------------------------------------------
   // Catalogue et enveloppe
   // ---------------------------------------------------------------------------
 
-  it("catalogue : les quatre groupes, leurs rapports et les filtres acceptés", async () => {
+  it("catalogue : quatre groupes, les rapports d'une officine et leurs filtres", async () => {
     const response = await request(server()).get("/api/v1/rapports/catalogue").set(as(manager));
     expect(response.status).toBe(200);
-    const groups = response.body.data.groups as Array<{ group: string; reports: Array<{ slug: string; filters: string[]; titleKey: string; chart: string }> }>;
+    const groups = response.body.data.groups as Array<{ group: string; reports: Array<{ slug: string; filters: string[]; chart: string }> }>;
     expect(groups.map((g) => g.group)).toEqual(["ventes", "stocks", "finance", "achats"]);
-    const daily = groups[0]!.reports.find((r) => r.slug === "ventes/journalieres")!;
-    expect(daily.filters).toContain("groupBy");
-    expect(daily.chart).toBe("line");
-    expect(response.body.data.reports).toHaveLength(27);
+    const slugs = groups[0]!.reports.map((r) => r.slug);
+    expect(slugs).toEqual(expect.arrayContaining(["ventes/par-caissier", "ventes/par-agence", "ventes/par-mode-paiement", "ventes/retours"]));
+    expect(groups[0]!.reports.find((r) => r.slug === "ventes/journalieres")!.filters).toEqual(expect.arrayContaining(["groupBy", "branchId", "cashierId"]));
+    expect(response.body.data.reports).toHaveLength(29);
   });
 
-  it("la période par défaut est le mois courant et un slug inconnu est introuvable", async () => {
+  it("la période par défaut est le mois courant ; un slug inconnu est introuvable ; une période inversée est refusée", async () => {
     const response = await request(server()).get("/api/v1/rapports/ventes/journalieres").set(as(manager));
     expect(response.status).toBe(200);
     const now = new Date();
     expect(response.body.data.period.from).toBe(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10));
-    expect(response.body.data.period.to).toBe(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).toISOString().slice(0, 10));
-
     expect((await request(server()).get("/api/v1/rapports/ventes/inconnu").set(as(manager))).status).toBe(404);
-    expect((await request(server()).get("/api/v1/rapports/ventes/journalieres").query({ from: day(1), to: day(-1) }).set(as(manager))).status).toBe(400);
+    expect((await fetchReport(manager, "ventes/journalieres", { from: dateIn(1), to: dateIn(-1) })).status).toBe(400);
   });
 
   // ---------------------------------------------------------------------------
   // Ventes
   // ---------------------------------------------------------------------------
 
-  it("ventes journalières : un seau par jour, les avoirs déduits, les totaux exacts", async () => {
-    const response = await fetchReport(manager, "ventes/journalieres");
-    expect(response.status).toBe(200);
-    const report = response.body.data as ReportPayload;
-
-    // 10 × 1000 = 10 000 HT + 10 % ; 5 × 1000 + 4 × 500 = 7 000 dont 5 000 taxés à 10 %.
-    const first = rowBy(report, "bucket", day(-10))!;
-    expect(first).toMatchObject({ invoiceCount: 1, subtotal: "10000.00", tax: "1000.00", total: "11000.00", credits: "0.00", net: "11000.00" });
-    const second = rowBy(report, "bucket", day(-3))!;
-    expect(second).toMatchObject({ invoiceCount: 1, subtotal: "7000.00", tax: "500.00", total: "7500.00", credits: "550.00", net: "6950.00" });
-
-    expect(report.totals).toMatchObject({ invoiceCount: 2, subtotal: "17000.00", tax: "1500.00", total: "18500.00", credits: "550.00", net: "17950.00" });
-    expect(report.chart).toMatchObject({ kind: "line", labelKey: "period", valueKey: "net" });
-    // Les jours sans facture existent quand même : la courbe n'a pas de trou.
-    expect(report.rows.length).toBe(42);
+  it("ventes journalières : un seau par jour, les retours déduits, toutes agences pour le gérant", async () => {
+    const payload = await report(manager, "ventes/journalieres");
+    expect(payload.rows).toHaveLength(42);
+    expect(payload.totals).toMatchObject({ saleCount: 3, total: "17500.00", returned: "1000.00", net: "16500.00" });
+    const monthly = await report(manager, "ventes/mensuelles");
+    expect(monthly.totals).toMatchObject({ total: "17500.00" });
   });
 
-  it("ventes par produit : quantité, chiffre d'affaires, coût et marge en chaînes décimales", async () => {
-    const report = (await fetchReport(manager, "ventes/par-produit")).body.data as ReportPayload;
-    const productA = rowBy(report, "productCode", stock.productA.code)!;
-    // 15 unités vendues dans la période : 15 000 de chiffre, 9 000 de coût, 6 000 de marge (40 %).
-    expect(productA).toMatchObject({ quantity: "15.000", revenue: "15000.00", cost: "9000.00", margin: "6000.00", marginPercent: "40.00" });
-    const productB = rowBy(report, "productCode", stock.productB.code)!;
-    expect(productB).toMatchObject({ quantity: "4.000", revenue: "2000.00", cost: "800.00", margin: "1200.00", marginPercent: "60.00" });
-    expect(report.totals).toMatchObject({ revenue: "17000.00", cost: "9800.00", margin: "7200.00" });
-    // Le pourcentage n'a pas de total : la moyenne des taux n'est pas le taux moyen.
-    expect(report.totals?.marginPercent ?? null).toBeNull();
+  it("ventes par produit : quantité nette, HT, coût des lots, marge — retours déduits", async () => {
+    const payload = await report(manager, "ventes/par-produit");
+    // A : 15 vendues − 1 retournée = 14 ; 15 000 − 1 000 ; coût 9 000 − 600.
+    expect(rowBy(payload, "productCode", stock.productA.code)).toMatchObject({ quantity: "14.000", revenue: "14000.00", cost: "8400.00", margin: "5600.00", marginPercent: "40.00" });
+    expect(rowBy(payload, "productCode", stock.productB.code)).toMatchObject({ quantity: "5.000", revenue: "2500.00", cost: "1000.00", margin: "1500.00" });
+    expect(payload.chart).toMatchObject({ kind: "bar", valueKey: "revenue" });
   });
 
-  it("ventes par client et par commercial : encaissé, reste dû et taux de réalisation de l'objectif", async () => {
-    const byCustomer = (await fetchReport(manager, "ventes/par-client")).body.data as ReportPayload;
-    const pharmacy = rowBy(byCustomer, "customerName", "Pharmacie du Centre")!;
-    expect(pharmacy).toMatchObject({ invoiceCount: 1, total: "11000.00", paid: "0.00", balance: "11000.00" });
-    const clinic = rowBy(byCustomer, "customerName", "Clinique Espoir")!;
-    expect(clinic).toMatchObject({ invoiceCount: 1, total: "7500.00", paid: "1000.00", balance: "6500.00" });
+  it("ventes par client, par caissier, par agence et par mode de paiement", async () => {
+    const byCustomer = await report(manager, "ventes/par-client");
+    expect(byCustomer.rows).toHaveLength(1);
+    expect(byCustomer.rows[0]).toMatchObject({ customerName: "Société Sucrière", saleCount: 1, total: "7000.00", balance: "7000.00" });
 
-    const byRep = (await fetchReport(manager, "ventes/par-commercial")).body.data as ReportPayload;
-    const rep = rowBy(byRep, "repName", "Commercial Test")!;
-    expect(rep).toMatchObject({ invoiceCount: 1, revenue: "11000.00", target: "50000.00", achievementPercent: "22.00" });
+    const byCashier = await report(manager, "ventes/par-caissier");
+    expect(byCashier.rows[0]).toMatchObject({ cashierName: "Caissier Test", saleCount: 3, total: "17500.00", credit: "7000.00", returned: "1000.00" });
+    expect(byCashier.rows[0]!.averageBasket).toBe("5833.33");
+
+    const byBranch = await report(manager, "ventes/par-agence");
+    expect(rowBy(byBranch, "branchCode", "AG01")).toMatchObject({ saleCount: 2, total: "17000.00", net: "16000.00" });
+    expect(rowBy(byBranch, "branchCode", "AG02")).toMatchObject({ saleCount: 1, total: "500.00" });
+
+    const byMethod = await report(manager, "ventes/par-mode-paiement");
+    expect(rowBy(byMethod, "method", "Espèces")).toMatchObject({ paymentCount: 2, amount: "10500.00" });
+    expect(rowBy(byMethod, "kind", "CREDIT")).toMatchObject({ paymentCount: 1, amount: "7000.00" });
+
+    const byCategory = await report(manager, "ventes/par-categorie");
+    expect(byCategory.totals).toMatchObject({ revenue: "16500.00" });
   });
 
-  it("ventes par catégorie et par entrepôt : la répartition suit la commande d'origine", async () => {
-    const byCategory = (await fetchReport(manager, "ventes/par-categorie")).body.data as ReportPayload;
-    expect(byCategory.rows).toHaveLength(1);
-    expect(byCategory.rows[0]).toMatchObject({ categoryName: "Antibiotiques", revenue: "17000.00" });
-    expect(byCategory.chart?.kind).toBe("donut");
+  it("retours clients : la ligne retournée, son lot, son état et sa valeur", async () => {
+    const payload = await report(manager, "ventes/retours");
+    expect(payload.rows).toHaveLength(1);
+    expect(payload.rows[0]).toMatchObject({ number: "RET-TEST-000001", status: "APPROVED", batchNumber: "R-A1", condition: "RESALABLE", quantity: "1.000", value: "1000.00", customerName: "Client de passage" });
+  });
 
-    const byWarehouse = (await fetchReport(manager, "ventes/par-entrepot")).body.data as ReportPayload;
-    // Aucune facture n'est rattachée à une commande : tout se range sous « Sans entrepôt ».
-    expect(byWarehouse.rows[0]).toMatchObject({ warehouseName: "Sans entrepôt", total: "18500.00" });
+  // ---------------------------------------------------------------------------
+  // Agences
+  // ---------------------------------------------------------------------------
+
+  it("un utilisateur limité à son agence ne voit qu'elle, et ne peut pas demander l'autre", async () => {
+    const own = await report(pharmacist, "ventes/journalieres");
+    expect(own.totals).toMatchObject({ saleCount: 2, total: "17000.00" });
+    const branches = await report(pharmacist, "ventes/par-agence");
+    expect(branches.rows.map((r) => r.branchCode)).toEqual(["AG01"]);
+    const denied = await fetchReport(pharmacist, "ventes/journalieres", { branchId: secondBranchId });
+    expect(denied.status).toBe(403);
+
+    // Le gérant peut restreindre à une agence : l'en-tête le rappelle.
+    const second = await report(manager, "ventes/journalieres", { branchId: secondBranchId });
+    expect(second.totals).toMatchObject({ saleCount: 1, total: "500.00" });
+    expect(second.appliedFilters.map((f) => f.label)).toContain("Agence : AG02 — Agence du Marché");
+
+    // Le stock de l'autre agence n'apparaît pas non plus.
+    const valuation = await report(pharmacist, "stocks/etat");
+    expect(valuation.rows.some((r) => r.batchNumber === "R-B2" || String(r.warehouseName).includes("Agence du Marché"))).toBe(false);
   });
 
   // ---------------------------------------------------------------------------
   // Stocks
   // ---------------------------------------------------------------------------
 
-  it("état et valorisation du stock : cohérents avec les niveaux réels après les ventes", async () => {
-    const levels = await request(server()).get("/api/v1/stocks").query({ pageSize: 100 }).set(as(admin));
-    expect(levels.status).toBe(200);
-
-    const status = (await fetchReport(manager, "stocks/etat")).body.data as ReportPayload;
+  it("état et valorisation du stock, au coût des lots", async () => {
+    const status = await report(manager, "stocks/etat", { branchId: fixture.branchId });
     const productA = status.rows.filter((r) => r.productCode === stock.productA.code);
-    // 250 reçus, 17 vendus : 233 en main sur l'entrepôt A, valorisés au coût du lot (600).
     expect(productA).toHaveLength(1);
-    expect(productA[0]).toMatchObject({ onHand: "233.000", available: "233.000", value: "139800.00", level: "OK" });
+    expect(productA[0]).toMatchObject({ onHand: "250.000", value: "150000.00" });
 
-    const fromLevels = levels.body.data.filter((r: { productId: string }) => r.productId === stock.productA.id);
-    expect(fromLevels[0].quantityOnHand).toBe(productA[0]!.onHand);
-    expect(fromLevels[0].value).toBe(productA[0]!.value);
-
-    const valuation = (await fetchReport(manager, "stocks/valorisation")).body.data as ReportPayload;
-    // 233 × 600 dans A + 76 × 200 dans B + 30 × 100 pour le produit dormant.
-    expect(valuation.totals).toMatchObject({ value: "158000.00" });
-    expect(valuation.chart?.kind).toBe("donut");
+    const valuation = await report(manager, "stocks/valorisation", { branchId: fixture.branchId });
+    // 250 × 600 + 100 × 200 + 30 × 100 dans l'agence principale.
+    expect(valuation.totals).toMatchObject({ value: "173000.00" });
+    const all = await report(manager, "stocks/valorisation");
+    expect(all.totals).toMatchObject({ value: "175000.00" });
   });
 
   it("expiration : le lot à vingt jours tombe dans « ≤ 30 jours » avec sa valeur", async () => {
-    const report = (await fetchReport(manager, "stocks/expiration")).body.data as ReportPayload;
-    const row = rowBy(report, "batchNumber", "R-A2")!;
-    expect(row).toMatchObject({ bucket: "D30", daysLeft: 20, quantity: "50.000", value: "30000.00" });
-    expect(report.rows.every((r) => Number(r.daysLeft) <= 90)).toBe(true);
+    const payload = await report(manager, "stocks/expiration");
+    expect(rowBy(payload, "batchNumber", "R-A2")).toMatchObject({ bucket: "D30", daysLeft: 20, quantity: "50.000", value: "30000.00" });
+    expect(payload.rows.every((r) => Number(r.daysLeft) <= 90)).toBe(true);
   });
 
-  it("rotation lente : le produit sans aucune sortie est listé, celui qui se vend ne l'est pas", async () => {
-    const report = (await fetchReport(manager, "stocks/rotation-lente")).body.data as ReportPayload;
-    const codes = report.rows.map((r) => r.productCode);
-    expect(codes).toContain(dormantProduct.code);
+  it("rotation lente et rupture : le produit jamais vendu est listé, celui qui se vend ne l'est pas", async () => {
+    const slow = await report(manager, "stocks/rotation-lente");
+    const codes = slow.rows.map((r) => r.productCode);
+    expect(codes).toContain(dormant.code);
     expect(codes).not.toContain(stock.productA.code);
-    expect(codes).not.toContain(stock.productB.code);
-
-    const turnover = (await fetchReport(manager, "stocks/rotation")).body.data as ReportPayload;
-    const productA = rowBy(turnover, "productCode", stock.productA.code)!;
-    // 250 entrés puis 17 sortis dans la fenêtre : ouverture 0, clôture 233, sorties 17.
-    expect(productA).toMatchObject({ opening: "0.000", closing: "233.000", outflow: "17.000" });
-  });
-
-  it("stock faible : le produit jamais approvisionné est en rupture", async () => {
-    const report = (await fetchReport(manager, "stocks/faible")).body.data as ReportPayload;
-    const productC = rowBy(report, "productCode", stock.productC.code)!;
-    expect(productC).toMatchObject({ onHand: "0.000", level: "OUT", minStock: "50.000" });
-  });
-
-  it("journal des mouvements et lots : la matière brute, filtrée par entrepôt", async () => {
-    const movements = (await fetchReport(manager, "stocks/mouvements", { warehouseId: stock.warehouseB.id })).body.data as ReportPayload;
-    expect(movements.rows.every((r) => r.warehouseName === "Dépôt secondaire")).toBe(true);
-    expect(movements.rows.some((r) => r.transactionType === "OPENING_STOCK")).toBe(true);
-
-    const batchesReport = (await fetchReport(manager, "stocks/lots")).body.data as ReportPayload;
-    const a1 = rowBy(batchesReport, "batchNumber", "R-A1")!;
-    expect(a1).toMatchObject({ status: "RELEASED", quantity: "183.000", value: "109800.00" });
+    const low = await report(manager, "stocks/faible");
+    expect(rowBy(low, "productCode", stock.productC.code)).toMatchObject({ onHand: "0.000", level: "OUT" });
+    const movements = await report(manager, "stocks/mouvements", { warehouseId: stock.warehouseA.id });
+    expect(movements.rows.every((r) => r.transactionType === "SALE")).toBe(true);
+    expect(movements.rows).toHaveLength(3);
   });
 
   // ---------------------------------------------------------------------------
   // Finance
   // ---------------------------------------------------------------------------
 
-  it("créances : la facture échue depuis 45 jours se range dans la tranche 31 à 60 jours", async () => {
-    const report = (await fetchReport(manager, "finance/creances")).body.data as ReportPayload;
-    const pharmacy = rowBy(report, "customerName", "Pharmacie du Centre")!;
-    expect(pharmacy).toMatchObject({ invoiceCount: 2, a31_60: "2000.00", totalDue: "13000.00", overdue: "2000.00" });
-    // La facture à échéance dans vingt jours n'est pas en retard : première tranche.
-    expect(pharmacy.a0_30).toBe("11000.00");
-    expect(pharmacy.a61_90).toBe("0.00");
-
-    const clinic = rowBy(report, "customerName", "Clinique Espoir")!;
-    expect(clinic).toMatchObject({ a0_30: "6500.00", totalDue: "6500.00", overdue: "0.00" });
-    expect(report.totals).toMatchObject({ totalDue: "19500.00" });
+  it("créances : la vente échue depuis 45 jours se range dans la tranche 31 à 60 jours", async () => {
+    const payload = await report(manager, "finance/creances");
+    const row = rowBy(payload, "customerName", "Société Sucrière")!;
+    expect(row).toMatchObject({ invoiceCount: 2, a0_30: "7000.00", a31_60: "2000.00", overdue: "2000.00", totalDue: "9000.00" });
   });
 
-  it("résultat : chiffre d'affaires net moins coût des ventes moins dépenses", async () => {
-    const report = (await fetchReport(manager, "finance/resultat")).body.data as ReportPayload;
-    const sum = (key: string) => report.rows.reduce((total, row) => total + Number(row[key] ?? 0), 0);
+  it("résultat : HT − retours − coût des lots − dépenses", async () => {
+    const payload = await report(manager, "finance/resultat", { branchId: fixture.branchId });
+    const sum = (key: string) => payload.rows.reduce((total, row) => total + Number(row[key] ?? 0), 0);
     expect(sum("revenue")).toBe(17000);
-    expect(sum("credits")).toBe(550);
-    expect(sum("netRevenue")).toBe(16450);
-    expect(sum("cost")).toBe(9800);
-    expect(sum("result")).toBe(6650);
-    expect(report.chart).toMatchObject({ kind: "line", valueKey: "result" });
+    expect(sum("returned")).toBe(1000);
+    expect(sum("netRevenue")).toBe(16000);
+    expect(sum("cost")).toBe(9200);
+    expect(sum("expenses")).toBe(1500);
+    expect(sum("result")).toBe(5300);
+
+    const margin = await report(manager, "finance/marge", { branchId: fixture.branchId });
+    expect(margin.rows[0]).toMatchObject({ categoryName: "Antibiotiques", revenue: "16000.00", cost: "9200.00", grossMargin: "6800.00" });
   });
 
-  it("dettes, encaissements, dépenses, trésorerie et marge répondent même sans données financières", async () => {
-    for (const slug of ["finance/dettes", "finance/encaissements", "finance/depenses", "finance/tresorerie"]) {
-      const response = await fetchReport(manager, slug);
-      expect(response.status, slug).toBe(200);
-      expect(Array.isArray(response.body.data.rows), slug).toBe(true);
+  it("dettes, encaissements, dépenses, trésorerie et achats répondent, même sans matière", async () => {
+    for (const slug of ["finance/dettes", "finance/encaissements", "finance/depenses", "finance/tresorerie", "achats/commandes", "achats/par-fournisseur", "achats/produits-achetes", "achats/performance-fournisseurs", "stocks/lots", "stocks/dormant", "stocks/rotation"]) {
+      const payload = await report(manager, slug);
+      expect(Array.isArray(payload.rows), slug).toBe(true);
     }
-    const margin = (await fetchReport(manager, "finance/marge")).body.data as ReportPayload;
-    expect(margin.rows[0]).toMatchObject({ categoryName: "Antibiotiques", revenue: "17000.00", cost: "9800.00", grossMargin: "7200.00" });
+    const expenses = await report(manager, "finance/depenses");
+    expect(expenses.totals).toMatchObject({ amount: "1500.00" });
   });
 
   // ---------------------------------------------------------------------------
-  // Approvisionnement
+  // Exports, audit, permissions
   // ---------------------------------------------------------------------------
 
-  it("performance fournisseurs : délai moyen, complétude et taux de rejet des lignes", async () => {
-    const report = (await fetchReport(manager, "achats/performance-fournisseurs")).body.data as ReportPayload;
-    const supplier = rowBy(report, "supplierName", "Fournisseur Test")!;
-    // Envoyée il y a 20 jours, attendue il y a 19, reçue il y a 17 : trois jours de délai, hors délai, une ligne sur deux partiellement refusée.
-    expect(supplier).toMatchObject({ orderCount: 1, averageLeadTimeDays: 3, completeRate: "100.00", rejectRate: "50.00", rejectedQuantity: "5.000", received: "100.000" });
-    expect(supplier.onTimeRate).toBe("0.00");
-
-    const bySupplier = (await fetchReport(manager, "achats/par-fournisseur")).body.data as ReportPayload;
-    expect(rowBy(bySupplier, "supplierName", "Fournisseur Test")).toMatchObject({ orderCount: 1, purchased: "60000.00", averageOrder: "60000.00" });
-
-    const products = (await fetchReport(manager, "achats/produits-achetes")).body.data as ReportPayload;
-    expect(rowBy(products, "productCode", stock.productA.code)).toMatchObject({ ordered: "100.000", amount: "60000.00", averageCost: "600.00", lastPrice: "600.00" });
-
-    const orders = (await fetchReport(manager, "achats/commandes")).body.data as ReportPayload;
-    expect(rowBy(orders, "number", "MED-BCF-2026-000001")).toMatchObject({ status: "RECEIVED", received: "100.000", leadTimeDays: 3 });
-  });
-
-  // ---------------------------------------------------------------------------
-  // Filtres
-  // ---------------------------------------------------------------------------
-
-  it("filtres : entrepôt et période restreignent la matière et sont rappelés dans l'en-tête", async () => {
-    const warehouse = (await fetchReport(manager, "stocks/etat", { warehouseId: stock.warehouseB.id })).body.data as ReportPayload;
-    expect(warehouse.rows.every((r) => String(r.warehouseName).includes("Dépôt secondaire"))).toBe(true);
-    expect(warehouse.appliedFilters.map((f) => f.label)).toContain("Entrepôt : WH-B — Dépôt secondaire");
-
-    const narrow = (await fetchReport(manager, "ventes/journalieres", { from: day(-5), to: day(1) })).body.data as ReportPayload;
-    expect(narrow.totals).toMatchObject({ invoiceCount: 1, total: "7500.00" });
-    expect(narrow.period).toEqual({ from: day(-5), to: day(1) });
-
-    const byCustomer = (await fetchReport(manager, "ventes/par-produit", { customerId: customers.clinic })).body.data as ReportPayload;
-    expect(byCustomer.totals).toMatchObject({ revenue: "7000.00" });
-    expect(byCustomer.appliedFilters.map((f) => f.label)).toContain("Client : MED-CLI-2026-000002 — Clinique Espoir");
-  });
-
-  // ---------------------------------------------------------------------------
-  // Exports et audit
-  // ---------------------------------------------------------------------------
-
-  it("export CSV : marque d'ordre des octets, point-virgule et ligne de totaux", async () => {
-    const response = await download(manager, "ventes/par-produit", { format: "csv" });
-    expect(response.status).toBe(200);
-    expect(response.headers["content-type"]).toContain("text/csv");
-    expect(response.headers["content-disposition"]).toContain("ventes-par-produit-");
-    const text = (response.body as Buffer).toString("utf8");
+  it("exports CSV, XLSX et PDF, chacun audité", async () => {
+    const csv = await download(manager, "ventes/par-produit", { format: "csv" });
+    expect(csv.status).toBe(200);
+    expect(csv.headers["content-type"]).toContain("text/csv");
+    const text = (csv.body as Buffer).toString("utf8");
     expect(text.charCodeAt(0)).toBe(0xfeff);
-    expect(text).toContain("Chiffre d'affaires");
-    expect(text.split("\r\n").find((line) => line.startsWith("Code produit"))).toContain(";");
     expect(text).toContain("TOTAL;");
-    expect(text).toContain("17000");
+
+    const xlsx = await download(manager, "stocks/etat", { format: "xlsx" });
+    expect(xlsx.status).toBe(200);
+    expect((xlsx.body as Buffer).subarray(0, 2).toString("latin1")).toBe("PK");
+
+    const pdf = await download(manager, "ventes/par-caissier", { format: "pdf" });
+    expect(pdf.status).toBe(200);
+    expect((pdf.body as Buffer).subarray(0, 5).toString("latin1")).toBe("%PDF-");
+
+    const audits = await prisma.auditLog.findMany({ where: { tenantId: fixture.tenantId, action: "EXPORT", module: "reports" }, select: { summary: true } });
+    expect(audits).toHaveLength(3);
+    expect(audits.some((a) => a.summary.includes("Ventes par caissier"))).toBe(true);
   });
 
-  it("export XLSX : un fichier non vide, le bon type de contenu, et l'audit EXPORT", async () => {
-    const before = await prisma.auditLog.count({ where: { companyId: fixture.companyId, action: "EXPORT", module: "reports" } });
-    const response = await download(manager, "stocks/etat", { format: "xlsx" });
-    expect(response.status).toBe(200);
-    expect(response.headers["content-type"]).toContain("spreadsheetml");
-    const body = response.body as Buffer;
-    expect(body.length).toBeGreaterThan(1000);
-    // Signature d'un fichier ZIP : un classeur xlsx en est un.
-    expect(body.subarray(0, 2).toString("latin1")).toBe("PK");
-
-    const after = await prisma.auditLog.findMany({ where: { companyId: fixture.companyId, action: "EXPORT", module: "reports" }, select: { summary: true }, orderBy: { createdAt: "asc" } });
-    expect(after.length).toBe(before + 1);
-    expect(after.at(-1)?.summary).toContain("État du stock");
-  });
-
-  it("export PDF : un document paginé, montants au format français, et l'audit EXPORT", async () => {
-    const response = await download(manager, "ventes/par-produit", { format: "pdf" });
-    expect(response.status).toBe(200);
-    expect(response.headers["content-type"]).toContain("application/pdf");
-    expect(response.headers["content-disposition"]).toMatch(/ventes-par-produit-.*\.pdf/);
-    const body = response.body as Buffer;
-    expect(body.subarray(0, 5).toString("latin1")).toBe("%PDF-");
-    expect(body.length).toBeGreaterThan(5000);
-
-    const last = await prisma.auditLog.findFirst({ where: { companyId: fixture.companyId, action: "EXPORT", module: "reports" }, select: { summary: true }, orderBy: { createdAt: "desc" } });
-    expect(last?.summary).toContain("Export PDF");
-  });
-
-  // ---------------------------------------------------------------------------
-  // Permissions
-  // ---------------------------------------------------------------------------
-
-  it("permissions : le chauffeur n'atteint aucun rapport, le commercial ne lit pas sans reports.view", async () => {
-    expect((await fetchReport(driver, "ventes/journalieres")).status).toBe(403);
-    expect((await request(server()).get("/api/v1/rapports/catalogue").set(as(driver))).status).toBe(403);
-    // Le commercial n'a pas `reports.view` : les rapports lui sont fermés.
-    expect((await fetchReport(salesRep, "ventes/par-produit")).status).toBe(403);
-    expect((await fetchReport(manager, "ventes/par-produit", { format: "xlsx" })).status).toBe(200);
+  it("permissions : le caissier n'atteint aucun rapport ; le pharmacien lit sans exporter", async () => {
+    expect((await fetchReport(cashier, "ventes/journalieres")).status).toBe(403);
+    expect((await request(server()).get("/api/v1/rapports/catalogue").set(as(cashier))).status).toBe(403);
+    expect((await fetchReport(pharmacist, "ventes/par-produit")).status).toBe(200);
+    expect((await fetchReport(pharmacist, "ventes/par-produit", { format: "xlsx" })).status).toBe(403);
   });
 });

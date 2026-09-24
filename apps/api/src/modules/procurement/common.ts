@@ -1,12 +1,12 @@
-import { money, quantity } from "@medpharma/shared";
+import { money, quantity } from "@technova/shared";
 import type { DbClient } from "../../core/db.js";
 import { BusinessRuleError, NotFoundError } from "../../core/errors.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 
 /**
- * Ce que tous les services de l'approvisionnement partagent : la lecture d'un
- * taux de change historisé (§44), la mise en forme des décimales et les
- * contrôles d'existence des référentiels.
+ * Ce que tous les services des achats partagent : le taux de change d'un
+ * document, la mise en forme des décimales et les contrôles d'existence des
+ * référentiels.
  */
 
 export const RATE_ONE = "1.000000";
@@ -38,46 +38,39 @@ export function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * 86_400_000);
 }
 
-export async function companyCurrency(db: DbClient, companyId: string): Promise<string> {
-  const company = await db.company.findUnique({ where: { id: companyId }, select: { currency: true } });
+export async function companyCurrency(db: DbClient, tenantId: string): Promise<string> {
+  const company = await db.tenant.findUnique({ where: { id: tenantId }, select: { currency: true } });
   return company?.currency ?? "XAF";
 }
 
 /**
- * Le taux applicable à une date : le dernier taux dont `validFrom` ne dépasse
- * pas la date. 1 pour la devise de la société. Un nouveau taux enregistré plus
- * tard ne modifie jamais un document déjà valorisé : chacun conserve le sien.
+ * Le taux applicable : 1 pour la devise de la pharmacie. Une commande dans une
+ * autre devise doit porter son taux explicitement ; il est conservé sur le
+ * document, et un taux ultérieur ne modifie jamais ce qui est déjà valorisé.
  */
-export async function rateAt(db: DbClient, companyId: string, currency: string, date: string = todayIso()): Promise<string> {
-  const base = await companyCurrency(db, companyId);
-  if (currency === base) return RATE_ONE;
-  const row = await db.exchangeRate.findFirst({ where: { companyId, currency, validFrom: { lte: toDate(date)! } }, orderBy: { validFrom: "desc" }, select: { rate: true } });
-  if (!row) throw new BusinessRuleError(`Aucun taux de change enregistré pour ${currency} au ${date}`, "BUSINESS_RULE", { messageKey: "errors.noExchangeRate", messageParams: { currency, date } });
-  return rate(row.rate);
-}
-
-/** Le taux fourni explicitement, sinon celui du jour. */
-export async function resolveRate(db: DbClient, companyId: string, currency: string, explicit?: string | null, date?: string): Promise<string> {
+export async function resolveRate(db: DbClient, tenantId: string, currency: string, explicit?: string | null, _date?: string): Promise<string> {
   if (explicit) return rate(explicit);
-  return rateAt(db, companyId, currency, date);
+  const base = await companyCurrency(db, tenantId);
+  if (currency === base) return RATE_ONE;
+  throw new BusinessRuleError(`Indiquez le taux de change ${currency} → ${base}`, "VALIDATION_ERROR", { messageKey: "errors.exchangeRateRequired", messageParams: { currency, base } });
 }
 
-export async function supplierOf(db: DbClient, companyId: string, supplierId: string) {
-  const supplier = await db.supplier.findFirst({ where: { id: supplierId, companyId, deletedAt: null }, select: { id: true, code: true, name: true, currency: true, paymentTermDays: true, status: true } });
+export async function supplierOf(db: DbClient, tenantId: string, supplierId: string) {
+  const supplier = await db.supplier.findFirst({ where: { id: supplierId, tenantId, deletedAt: null }, select: { id: true, code: true, name: true, currency: true, paymentTermDays: true, status: true } });
   if (!supplier) throw new NotFoundError("Fournisseur");
   if (supplier.status === "BLOCKED") throw new BusinessRuleError(`Le fournisseur ${supplier.name} est bloqué`, "BUSINESS_RULE", { messageKey: "errors.supplierBlocked", messageParams: { supplier: supplier.name } });
   return supplier;
 }
 
-export async function warehouseOf(db: DbClient, companyId: string, warehouseId: string) {
-  const warehouse = await db.warehouse.findFirst({ where: { id: warehouseId, companyId, deletedAt: null }, select: { id: true, code: true, name: true, status: true } });
+export async function warehouseOf(db: DbClient, tenantId: string, warehouseId: string) {
+  const warehouse = await db.warehouse.findFirst({ where: { id: warehouseId, tenantId, deletedAt: null }, select: { id: true, code: true, name: true, status: true } });
   if (!warehouse) throw new NotFoundError("Entrepôt");
   return warehouse;
 }
 
-export async function productsOf(db: DbClient, companyId: string, productIds: string[]) {
+export async function productsOf(db: DbClient, tenantId: string, productIds: string[]) {
   const ids = [...new Set(productIds)];
-  const rows = await db.product.findMany({ where: { id: { in: ids }, companyId, deletedAt: null }, select: { id: true, code: true, name: true, purchasePrice: true, taxRate: { select: { ratePercent: true } } } });
+  const rows = await db.product.findMany({ where: { id: { in: ids }, tenantId, deletedAt: null }, select: { id: true, code: true, name: true, purchasePrice: true, taxRate: { select: { ratePercent: true } } } });
   if (rows.length !== ids.length) throw new NotFoundError("Produit");
   return new Map(rows.map((p) => [p.id, p]));
 }

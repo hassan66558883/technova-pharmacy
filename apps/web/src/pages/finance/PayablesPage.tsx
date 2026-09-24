@@ -1,4 +1,4 @@
-import { INVOICE_STATUSES } from "@medpharma/shared";
+import { INVOICE_STATUSES } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, Plus } from "lucide-react";
 import { useState } from "react";

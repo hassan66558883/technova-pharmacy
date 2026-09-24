@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { EXPENSE_STATUSES, INVOICE_STATUSES, PAYMENT_DIRECTIONS, PAYMENT_METHOD_KINDS, PAYMENT_STATUSES } from "../constants/statuses.js";
+import { EXPENSE_STATUSES, PAYMENT_DIRECTIONS, PAYMENT_METHOD_KINDS, PAYMENT_STATUSES, SUPPLIER_INVOICE_STATUSES } from "../constants/statuses.js";
+import { CURRENCIES } from "../utils/money.js";
 import {
   booleanQuery,
   codeSchema,
@@ -15,14 +16,14 @@ import {
 } from "./common.js";
 
 /**
- * Finance (§23, §24, §34, §36, §44) : caisses et banques, modes de paiement,
- * encaissements et décaissements, créances, dettes et dépenses.
+ * Finance : caisses et banques, modes de paiement, encaissements des ventes à
+ * crédit, décaissements fournisseurs, créances, dettes et dépenses.
  */
 
-export const CURRENCY_ENUM = z.enum(["XAF", "USD", "EUR", "CNY"]);
+export const CURRENCY_ENUM = z.enum(CURRENCIES);
 
 /** Types de mouvement de trésorerie, tels que la contrainte SQL les accepte. */
-export const TREASURY_MOVEMENT_TYPES = ["PAYMENT", "EXPENSE", "TRANSFER", "DEPOSIT", "WITHDRAWAL", "OPENING", "ADJUSTMENT"] as const;
+export const TREASURY_MOVEMENT_TYPES = ["SALE", "REFUND", "PAYMENT", "EXPENSE", "TRANSFER", "DEPOSIT", "WITHDRAWAL", "OPENING", "ADJUSTMENT"] as const;
 export type TreasuryMovementType = (typeof TREASURY_MOVEMENT_TYPES)[number];
 
 /** Un compte de trésorerie est soit une caisse, soit une banque. */
@@ -44,7 +45,7 @@ export type FinanceReasonInput = z.infer<typeof financeReasonSchema>;
 
 export const exportFormatSchema = z.enum(["csv", "xlsx", "pdf"]).default("xlsx");
 
-// --- Comptes de trésorerie (§23) -------------------------------------------------
+// --- Comptes de trésorerie -------------------------------------------------
 
 export const createCashAccountSchema = z.object({
   code: codeSchema,
@@ -52,7 +53,6 @@ export const createCashAccountSchema = z.object({
   currency: CURRENCY_ENUM.default("XAF"),
   /** Solde d'ouverture : écrit une fois, en mouvement OPENING. */
   openingBalance: nonNegativeMoneySchema.default("0.00"),
-  accountId: uuidSchema.nullable().optional(),
   status: z.enum(["ACTIVE", "INACTIVE"]).default("ACTIVE"),
 });
 export type CreateCashAccountInput = z.infer<typeof createCashAccountSchema>;
@@ -68,7 +68,6 @@ export const createBankAccountSchema = z.object({
   swift: optionalText(20),
   currency: CURRENCY_ENUM.default("XAF"),
   openingBalance: nonNegativeMoneySchema.default("0.00"),
-  accountId: uuidSchema.nullable().optional(),
   status: z.enum(["ACTIVE", "INACTIVE"]).default("ACTIVE"),
 });
 export type CreateBankAccountInput = z.infer<typeof createBankAccountSchema>;
@@ -122,17 +121,19 @@ export const reconcileSchema = z.object({
 });
 export type ReconcileInput = z.infer<typeof reconcileSchema>;
 
-// --- Modes de paiement (§24) -----------------------------------------------------
+// --- Modes de paiement -----------------------------------------------------
 
 export const createPaymentMethodSchema = z.object({
   code: codeSchema,
   name: label(),
-  nameAr: optionalText(120),
   kind: z.enum(PAYMENT_METHOD_KINDS),
   /** Mobile Money, carte… : le fournisseur est une donnée, pas du code. */
   providerName: optionalText(80),
   providerConfig: z.record(z.string(), z.unknown()).nullable().optional(),
   requiresReference: z.boolean().default(false),
+  /** Proposé au comptoir. */
+  availableAtPos: z.boolean().default(true),
+  sortOrder: z.coerce.number().int().min(0).max(999).default(0),
   feePercent: percentSchema.default("0"),
   cashAccountId: uuidSchema.nullable().optional(),
   bankAccountId: uuidSchema.nullable().optional(),
@@ -149,10 +150,11 @@ export const listPaymentMethodsSchema = paginationSchema.extend({
 });
 export type ListPaymentMethodsQuery = z.infer<typeof listPaymentMethodsSchema>;
 
-// --- Paiements (§36) -------------------------------------------------------------
+// --- Paiements -------------------------------------------------------------
 
-export const invoiceAllocationSchema = z.object({ invoiceId: uuidSchema, amount: positiveMoneySchema });
-export type InvoiceAllocationInput = z.infer<typeof invoiceAllocationSchema>;
+/** Imputation d'un encaissement sur une vente à crédit. */
+export const saleAllocationSchema = z.object({ saleId: uuidSchema, amount: positiveMoneySchema });
+export type SaleAllocationInput = z.infer<typeof saleAllocationSchema>;
 
 export const supplierInvoiceAllocationSchema = z.object({ supplierInvoiceId: uuidSchema, amount: positiveMoneySchema });
 export type SupplierInvoiceAllocationInput = z.infer<typeof supplierInvoiceAllocationSchema>;
@@ -171,11 +173,11 @@ const paymentBase = {
   notes: optionalNotes,
 };
 
-/** Encaissement client : imputations sur les factures ouvertes du client. */
+/** Encaissement client : imputations sur les ventes à crédit ouvertes du client. */
 export const createCustomerPaymentSchema = z.object({
   ...paymentBase,
   customerId: uuidSchema,
-  allocations: z.array(invoiceAllocationSchema).max(100).default([]),
+  allocations: z.array(saleAllocationSchema).max(100).default([]),
 });
 export type CreateCustomerPaymentInput = z.infer<typeof createCustomerPaymentSchema>;
 
@@ -193,11 +195,11 @@ export const allocatePaymentSchema = z.object({
     .array(
       z
         .object({
-          invoiceId: uuidSchema.optional(),
+          saleId: uuidSchema.optional(),
           supplierInvoiceId: uuidSchema.optional(),
           amount: positiveMoneySchema,
         })
-        .refine((v) => Boolean(v.invoiceId) !== Boolean(v.supplierInvoiceId), { message: "Une imputation vise une facture client ou une facture fournisseur" }),
+        .refine((v) => Boolean(v.saleId) !== Boolean(v.supplierInvoiceId), { message: "Une imputation vise une vente à crédit ou une facture fournisseur" }),
     )
     .min(1, "Au moins une imputation est requise")
     .max(100),
@@ -219,7 +221,7 @@ export type ListPaymentsQuery = z.infer<typeof listPaymentsSchema>;
 export const exportPaymentsSchema = listPaymentsSchema.extend({ format: exportFormatSchema });
 export type ExportPaymentsQuery = z.infer<typeof exportPaymentsSchema>;
 
-// --- Créances clients (§34) ------------------------------------------------------
+// --- Créances clients (ventes à crédit) ------------------------------------------------------
 
 export const listReceivablesSchema = paginationSchema.extend({
   customerId: uuidSchema.optional(),
@@ -248,7 +250,7 @@ export const overdueInvoicesSchema = paginationSchema.extend({
 });
 export type OverdueInvoicesQuery = z.infer<typeof overdueInvoicesSchema>;
 
-// --- Dettes fournisseurs (§23) ---------------------------------------------------
+// --- Dettes fournisseurs ---------------------------------------------------
 
 export const listPayablesSchema = paginationSchema.extend({
   supplierId: uuidSchema.optional(),
@@ -293,18 +295,16 @@ export type UpdateSupplierInvoiceInput = z.infer<typeof updateSupplierInvoiceSch
 
 export const listSupplierInvoicesSchema = paginationSchema.merge(dateRangeSchema).extend({
   supplierId: uuidSchema.optional(),
-  status: z.enum(INVOICE_STATUSES).optional(),
+  status: z.enum(SUPPLIER_INVOICE_STATUSES).optional(),
   unpaidOnly: booleanQuery(false),
 });
 export type ListSupplierInvoicesQuery = z.infer<typeof listSupplierInvoicesSchema>;
 
-// --- Dépenses (§23) --------------------------------------------------------------
+// --- Dépenses --------------------------------------------------------------
 
 export const createExpenseCategorySchema = z.object({
   code: codeSchema,
   name: label(),
-  nameAr: optionalText(120),
-  accountId: uuidSchema.nullable().optional(),
   status: z.enum(["ACTIVE", "INACTIVE"]).default("ACTIVE"),
 });
 export type CreateExpenseCategoryInput = z.infer<typeof createExpenseCategorySchema>;
@@ -313,6 +313,7 @@ export const updateExpenseCategorySchema = partialUpdate(createExpenseCategorySc
 export type UpdateExpenseCategoryInput = z.infer<typeof updateExpenseCategorySchema>;
 
 export const createExpenseSchema = z.object({
+  branchId: uuidSchema.nullable().optional(),
   categoryId: uuidSchema.nullable().optional(),
   supplierId: uuidSchema.nullable().optional(),
   description: z.string().trim().min(2).max(300),
@@ -334,6 +335,7 @@ export type UpdateExpenseInput = z.infer<typeof updateExpenseSchema>;
 const blankToUndefined = <T extends z.ZodType>(schema: T) => z.preprocess((value) => (value === "" ? undefined : value), schema);
 
 export const multipartExpenseSchema = z.object({
+  branchId: blankToUndefined(uuidSchema.optional()),
   categoryId: blankToUndefined(uuidSchema.optional()),
   supplierId: blankToUndefined(uuidSchema.optional()),
   description: z.string().trim().min(2).max(300),
@@ -356,6 +358,7 @@ export type PayExpenseInput = z.infer<typeof payExpenseSchema>;
 
 export const listExpensesSchema = paginationSchema.merge(dateRangeSchema).extend({
   status: z.enum(EXPENSE_STATUSES).optional(),
+  branchId: uuidSchema.optional(),
   categoryId: uuidSchema.optional(),
   supplierId: uuidSchema.optional(),
 });

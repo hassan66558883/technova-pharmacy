@@ -1,5 +1,5 @@
 {
-  "name": "@medpharma/shared",
+  "name": "@technova/shared",
   "version": "1.0.0",
   "private": true,
   "description": "Types, schémas zod, catalogue des permissions et utilitaires monétaires partagés par l'API et le client web",

@@ -1,15 +1,13 @@
 /**
- * Le catalogue des permissions (§28).
+ * Le catalogue des permissions d'une pharmacie.
  *
  * Une permission est une chaîne `module.action`. Elle est semée dans la table
- * `permissions` et accordée aux rôles, que les administrateurs modifient à
- * l'exécution — le code ne dit jamais « le rôle X peut faire Y », il demande
- * seulement « cet acteur détient-il la permission Z ».
+ * `permissions` et accordée aux rôles, que l'administrateur de la pharmacie
+ * modifie à l'exécution — le code ne dit jamais « le rôle X peut faire Y », il
+ * demande seulement « cet acteur détient-il la permission Z ».
  *
- * Les neuf actions du cahier des charges : voir, créer, modifier, supprimer,
- * approuver, rejeter, annuler, exporter, imprimer. Quelques modules ajoutent une
- * action métier qui n'entre dans aucune des neuf (libérer un lot, ajuster un
- * stock) ; elles sont déclarées ici, jamais inventées ailleurs.
+ * Les permissions de la plateforme TECHNOVA ne sont pas ici : les comptes
+ * TECHNOTCHAD ont leurs propres rôles (constants/platform.ts).
  */
 
 export const PERMISSION_ACTIONS = [
@@ -28,7 +26,12 @@ export const PERMISSION_ACTIONS = [
   "receive",
   "release",
   "block",
-  "post",
+  "sell",
+  "discount",
+  "credit",
+  "open",
+  "close",
+  "dispense",
   "manage",
 ] as const;
 export type PermissionAction = (typeof PERMISSION_ACTIONS)[number];
@@ -38,7 +41,7 @@ export interface PermissionDefinition {
   key: string;
   module: string;
   action: PermissionAction;
-  /** Libellé français ; le client traduit par clé (fr/ar). */
+  /** Libellé français ; le client traduit par clé (fr/en). */
   label: string;
 }
 
@@ -57,7 +60,12 @@ const ACTION_LABELS: Record<PermissionAction, string> = {
   receive: "Réceptionner",
   release: "Libérer",
   block: "Bloquer",
-  post: "Comptabiliser",
+  sell: "Vendre",
+  discount: "Accorder une remise",
+  credit: "Vendre à crédit",
+  open: "Ouvrir",
+  close: "Clôturer",
+  dispense: "Délivrer",
   manage: "Gérer",
 };
 
@@ -76,47 +84,41 @@ const define = (module: string, label: string, actions: PermissionAction[]): Per
 /** Les modules, dans l'ordre de la navigation. Le client en tire l'éditeur de rôles. */
 export const PERMISSION_MODULES = [
   "dashboard",
+  "pos",
+  "sales",
+  "prescriptions",
+  "customer_returns",
+  "customers",
   "products",
   "categories",
   "brands",
   "manufacturers",
-  "suppliers",
-  "customers",
-  "purchase_requests",
-  "supplier_quotations",
-  "purchase_orders",
-  "goods_receipts",
-  "quality",
-  "imports",
-  "warehouses",
-  "locations",
   "stock",
   "batches",
   "expiry",
-  "sales_quotations",
-  "sales_orders",
-  "sales_reps",
-  "deliveries",
-  "sales_returns",
+  "inventory",
+  "warehouses",
+  "locations",
+  "suppliers",
+  "purchase_orders",
+  "goods_receipts",
   "purchase_returns",
-  "receivables",
   "payables",
+  "receivables",
   "payments",
   "expenses",
   "cash",
   "bank",
-  "accounting",
-  "regulatory",
-  "documents",
-  "notifications",
   "reports",
-  "approvals",
+  "notifications",
+  "branches",
   "users",
   "roles",
   "audit",
   "settings",
   "company",
-  "backups",
+  "api_keys",
+  "support",
   "data_import",
 ] as const;
 export type PermissionModule = (typeof PERMISSION_MODULES)[number];
@@ -124,59 +126,53 @@ export type PermissionModule = (typeof PERMISSION_MODULES)[number];
 export const PERMISSION_CATALOGUE: PermissionDefinition[] = [
   ...define("dashboard", "Tableau de bord", ["view"]),
 
+  ...define("pos", "Point de vente", ["view", "sell", "discount", "credit", "open", "close"]),
+  ...define("sales", "Ventes", ["view", "export", "print", "cancel", "approve"]),
+  ...define("prescriptions", "Ordonnances", [...CRUD_X, "dispense", "cancel"]),
+  ...define("customer_returns", "Retours clients", ["view", "create", "approve", "reject", "cancel", "export", "print"]),
+  ...define("customers", "Clients", CRUD_X),
+
   ...define("products", "Produits", CRUD_X),
   ...define("categories", "Catégories", CRUD),
   ...define("brands", "Marques", CRUD),
   ...define("manufacturers", "Fabricants", CRUD),
-  ...define("suppliers", "Fournisseurs", CRUD_X),
-  ...define("customers", "Clients", [...CRUD_X, "approve"]),
 
-  ...define("purchase_requests", "Demandes d'achat", FLOW),
-  ...define("supplier_quotations", "Demandes de prix", FLOW),
-  ...define("purchase_orders", "Bons de commande", FLOW),
-  ...define("goods_receipts", "Réceptions", [...CRUD_X, "receive", "cancel"]),
-  ...define("quality", "Contrôle qualité", ["view", "release", "block", "update"]),
-  ...define("imports", "Importations", [...CRUD_X, "post"]),
-
-  ...define("warehouses", "Entrepôts", CRUD),
-  ...define("locations", "Emplacements", CRUD),
   ...define("stock", "Stock", ["view", "export", "print", "adjust", "transfer", "approve"]),
   ...define("batches", "Lots", ["view", "update", "release", "block", "export"]),
   ...define("expiry", "Expiration", ["view", "export", "update"]),
+  ...define("inventory", "Inventaires", ["view", "create", "update", "approve", "cancel", "export", "print"]),
+  ...define("warehouses", "Entrepôts", CRUD),
+  ...define("locations", "Emplacements", CRUD),
 
-  ...define("sales_quotations", "Devis", FLOW),
-  ...define("sales_orders", "Commandes clients", [...FLOW, "release"]),
-  ...define("sales_reps", "Représentants commerciaux", [...CRUD, "manage"]),
-  ...define("deliveries", "Livraisons", [...CRUD_X, "cancel"]),
-  ...define("sales_returns", "Retours clients", [...FLOW, "receive", "release", "block"]),
+  ...define("suppliers", "Fournisseurs", CRUD_X),
+  ...define("purchase_orders", "Bons de commande", FLOW),
+  ...define("goods_receipts", "Réceptions", [...CRUD_X, "receive", "cancel"]),
   ...define("purchase_returns", "Retours fournisseurs", FLOW),
 
-  ...define("receivables", "Créances clients", ["view", "export", "print", "create", "cancel", "approve"]),
   ...define("payables", "Dettes fournisseurs", ["view", "export", "print", "create", "cancel", "approve"]),
+  ...define("receivables", "Créances clients", ["view", "export", "print"]),
   ...define("payments", "Paiements", [...CRUD_X, "approve", "cancel"]),
   ...define("expenses", "Dépenses", FLOW),
   ...define("cash", "Caisse", ["view", "create", "update", "export", "approve"]),
   ...define("bank", "Banque", ["view", "create", "update", "export", "approve"]),
-  ...define("accounting", "Comptabilité", ["view", "create", "update", "export", "print", "post"]),
 
-  ...define("regulatory", "Réglementation", [...CRUD_X, "approve"]),
-  ...define("documents", "Documents", ["view", "create", "delete", "print"]),
-  ...define("notifications", "Notifications", ["view", "manage"]),
   ...define("reports", "Rapports", ["view", "export", "print"]),
-  ...define("approvals", "Workflows d'approbation", ["view", "approve", "reject", "manage"]),
+  ...define("notifications", "Notifications", ["view", "manage"]),
 
+  ...define("branches", "Agences", [...CRUD, "manage"]),
   ...define("users", "Utilisateurs", [...CRUD, "manage"]),
   ...define("roles", "Rôles", CRUD),
   ...define("audit", "Journal d'audit", ["view", "export"]),
   ...define("settings", "Paramètres", ["view", "update"]),
-  ...define("company", "Société et agences", ["view", "update", "manage"]),
-  ...define("backups", "Sauvegardes", ["view", "create"]),
+  ...define("company", "Fiche de la pharmacie", ["view", "update"]),
+  ...define("api_keys", "Clés d'API", ["view", "create", "delete"]),
+  ...define("support", "Support TECHNOVA", ["view", "create"]),
   ...define("data_import", "Importation de données", ["view", "create"]),
 ];
 
 export const ALL_PERMISSIONS: string[] = PERMISSION_CATALOGUE.map((p) => p.key);
 
-/** Le joker du super administrateur : toute permission, présente et future. */
+/** Le joker de l'administrateur de la pharmacie : toute permission, présente et future. */
 export const WILDCARD_PERMISSION = "*";
 
 export function permissionsForModule(module: string): PermissionDefinition[] {

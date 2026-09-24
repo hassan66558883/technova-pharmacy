@@ -3,7 +3,7 @@ import { intlLocale } from "@/i18n";
 
 /**
  * Graphiques en SVG maison : ils héritent directement des jetons de design
- * (vert AFRIQUE PHARMA en première série), sont responsifs par viewBox, portent un
+ * (vert TECHNOVA PHARMACY en première série), sont responsifs par viewBox, portent un
  * aria-label qui énonce les chiffres, et disent quand il n'y a rien.
  */
 

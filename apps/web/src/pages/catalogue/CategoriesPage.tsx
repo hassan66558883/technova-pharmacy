@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createCategorySchema } from "@medpharma/shared";
+import { createCategorySchema } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, FolderTree, Pencil, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";

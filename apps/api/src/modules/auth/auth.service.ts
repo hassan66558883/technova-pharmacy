@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { Injectable } from "@nestjs/common";
-import type { AuthenticatedUser, ChangePasswordInput, LoginInput } from "@medpharma/shared";
+import type { AuthenticatedUser, ChangePasswordInput, LoginInput } from "@technova/shared";
 import { generateSecret, generateURI, verify as verifyTotp } from "otplib";
 import QRCode from "qrcode";
 import { env } from "../../config/env.js";
 import { recordAudit, recordAuditSafe, type AuditActor } from "../../core/audit.js";
 import type { RequestContext } from "../../core/context.js";
 import { decryptSecret, encryptSecret } from "../../core/crypto.js";
-import { prisma, transaction, type DbClient } from "../../core/db.js";
+import { asSystem, asTenant, prisma, transaction, type DbClient } from "../../core/db.js";
+import { loadEntitlements } from "../../core/license.js";
 import { BusinessRuleError, NotFoundError, UnauthenticatedError } from "../../core/errors.js";
 import { logger } from "../../core/logger.js";
 import { loadUserSecurity } from "../../core/permissions.js";
@@ -35,13 +36,13 @@ export type LoginOutcome = LoginResponse | { mfaRequired: true; challengeToken: 
 
 const INVALID_CREDENTIALS = "Adresse courriel ou mot de passe incorrect";
 
-type UserCore = { id: string; fullName: string; email: string; companyId: string; branchId: string | null };
+type UserCore = { id: string; fullName: string; email: string; tenantId: string; branchId: string | null };
 
 function actorFor(user: UserCore, ctx: RequestContext, sessionId?: string): AuditActor {
   return {
     id: user.id,
     label: `${user.fullName} <${user.email}>`,
-    companyId: user.companyId,
+    tenantId: user.tenantId,
     branchId: user.branchId,
     ipAddress: ctx.ipAddress,
     userAgent: ctx.userAgent,
@@ -58,19 +59,26 @@ export class AuthService {
     const user = await db.user.findFirst({
       where: { id: userId, deletedAt: null },
       select: {
-        id: true, email: true, fullName: true, phone: true, status: true, language: true, companyId: true,
-        branchId: true, warehouseId: true, customerId: true, mustChangePassword: true, lastLoginAt: true,
+        id: true, email: true, fullName: true, phone: true, status: true, language: true, tenantId: true,
+        branchId: true, allBranches: true, warehouseId: true, mustChangePassword: true, lastLoginAt: true,
         mfaCredential: { select: { verifiedAt: true } },
+        branchAccess: { select: { branchId: true } },
       },
     });
     if (!user) throw new NotFoundError("Utilisateur");
 
-    const effectiveBranchId = branchId ?? user.branchId;
-    const branch = effectiveBranchId
-      ? await db.branch.findUnique({ where: { id: effectiveBranchId }, select: { id: true, name: true } })
-      : null;
     const security = await loadUserSecurity(db, user.id);
-    const company = await db.company.findUnique({ where: { id: user.companyId }, select: { name: true, logoUrl: true, currency: true } });
+    const tenant = await db.tenant.findUnique({ where: { id: user.tenantId }, select: { name: true, logoUrl: true, currency: true, status: true } });
+    const entitlements = await loadEntitlements(user.tenantId);
+    const seesAll = user.allBranches || security.isTenantAdmin;
+    const accessible = seesAll ? null : new Set([...(user.branchId ? [user.branchId] : []), ...user.branchAccess.map((b) => b.branchId)]);
+    const branches = await db.branch.findMany({
+      where: { tenantId: user.tenantId, deletedAt: null, status: "ACTIVE", ...(accessible ? { id: { in: [...accessible] } } : {}) },
+      select: { id: true, code: true, name: true },
+      orderBy: [{ isMain: "desc" }, { name: "asc" }],
+    });
+    const wanted = branchId ?? user.branchId;
+    const branch = branches.find((b) => b.id === wanted) ?? branches[0] ?? null;
 
     return {
       id: user.id,
@@ -78,28 +86,52 @@ export class AuthService {
       fullName: user.fullName,
       phone: user.phone,
       status: user.status,
-      language: user.language === "ar" ? "ar" : "fr",
-      companyId: user.companyId,
-      companyName: company?.name ?? null,
-      companyLogoUrl: company?.logoUrl ?? null,
-      companyCurrency: company?.currency ?? "XAF",
+      language: user.language === "en" ? "en" : "fr",
+      tenantId: user.tenantId,
+      tenantName: tenant?.name ?? null,
+      tenantLogoUrl: tenant?.logoUrl ?? null,
+      tenantCurrency: tenant?.currency ?? "XAF",
+      tenantStatus: tenant?.status ?? "ACTIVE",
       branchId: branch?.id ?? null,
       branchName: branch?.name ?? null,
+      branches,
+      allBranches: seesAll,
       warehouseId: user.warehouseId,
-      customerId: user.customerId,
       mustChangePassword: user.mustChangePassword,
       mfaEnabled: Boolean(user.mfaCredential?.verifiedAt),
       roles: security.roles,
       permissions: security.permissions,
-      isSuperAdmin: security.isSuperAdmin,
+      isTenantAdmin: security.isTenantAdmin,
+      features: entitlements.features,
+      license: entitlements.license,
       lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
     };
   }
 
+  /** Change l'agence de travail de la session : un nouveau jeton d'accès, même session. */
+  async switchBranch(
+    actor: { id: string; tenantId: string; sessionId: string; branchIds: string[] | null },
+    branchId: string,
+    auditor: AuditActor,
+  ): Promise<{ accessToken: string; expiresIn: number; user: AuthenticatedUser }> {
+    if (actor.branchIds !== null && !actor.branchIds.includes(branchId)) {
+      throw new BusinessRuleError("Vous n'avez pas accès à cette agence", "FORBIDDEN", { messageKey: "errors.branchForbidden" });
+    }
+    const branch = await prisma.branch.findFirst({ where: { id: branchId, tenantId: actor.tenantId, deletedAt: null, status: "ACTIVE" }, select: { id: true, name: true } });
+    if (!branch) throw new NotFoundError("Agence");
+    await prisma.refreshToken.updateMany({ where: { userId: actor.id, familyId: actor.sessionId, revokedAt: null }, data: { branchId } });
+    const security = await loadUserSecurity(prisma, actor.id);
+    const accessToken = await signAccessToken({ sub: actor.id, tenantId: actor.tenantId, branchId, roles: security.roles.map((r) => r.code), sid: actor.sessionId });
+    await recordAuditSafe({ ...auditor, branchId }, { action: "UPDATE", module: "auth", entityType: "branch", entityId: branchId, summary: `Agence de travail : ${branch.name}` });
+    return { accessToken, expiresIn: accessTokenTtlSeconds(), user: await this.buildAuthenticatedUser(prisma, actor.id, branchId) };
+  }
+
   private async recordLoginAttempt(email: string, success: boolean, ctx: RequestContext, reason?: string): Promise<void> {
-    await prisma.loginAttempt.create({
-      data: { email, success, reason: reason ?? null, ipAddress: ctx.ipAddress, userAgent: ctx.userAgent },
-    });
+    await asSystem(() =>
+      prisma.loginAttempt.create({
+        data: { realm: "TENANT", email, success, reason: reason ?? null, ipAddress: ctx.ipAddress, userAgent: ctx.userAgent },
+      }),
+    );
   }
 
   /**
@@ -112,7 +144,7 @@ export class AuthService {
     const user = await prisma.user.findFirst({
       where: { email: input.email, deletedAt: null },
       select: {
-        id: true, email: true, fullName: true, passwordHash: true, status: true, companyId: true, branchId: true,
+        id: true, email: true, fullName: true, passwordHash: true, status: true, tenantId: true, branchId: true,
         failedLoginCount: true, lockedUntil: true, mfaCredential: { select: { verifiedAt: true } },
       },
     });
@@ -157,6 +189,12 @@ export class AuthService {
       throw new UnauthenticatedError(INVALID_CREDENTIALS, "INVALID_CREDENTIALS", "errors.invalidCredentials");
     }
 
+    const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { status: true } });
+    if (!tenant || tenant.status === "CANCELLED") {
+      await this.recordLoginAttempt(input.email, false, ctx, "tenant_cancelled");
+      throw new UnauthenticatedError("Le compte de cette pharmacie a été fermé. Contactez TECHNOTCHAD.", "ACCOUNT_INACTIVE", "errors.tenantCancelled");
+    }
+
     if (user.status !== "ACTIVE") {
       await this.recordLoginAttempt(input.email, false, ctx, "inactive");
       throw new UnauthenticatedError("Ce compte n'est pas actif. Demandez à un administrateur de le réactiver.", "ACCOUNT_INACTIVE", "errors.accountInactive");
@@ -176,7 +214,7 @@ export class AuthService {
     const user = await prisma.user.findFirst({
       where: { id: userId, deletedAt: null, status: "ACTIVE" },
       select: {
-        id: true, email: true, fullName: true, companyId: true, branchId: true, failedLoginCount: true, lockedUntil: true,
+        id: true, email: true, fullName: true, tenantId: true, branchId: true, failedLoginCount: true, lockedUntil: true,
         mfaCredential: { select: { id: true, secretEncrypted: true, backupCodeHashes: true, verifiedAt: true, lastUsedStep: true } },
       },
     });
@@ -240,10 +278,11 @@ export class AuthService {
     const refresh = generateRefreshToken();
     const security = await loadUserSecurity(prisma, user.id);
 
-    const result = await transaction(async (tx) => {
+    const result = await asTenant(user.tenantId, () => transaction(async (tx) => {
       await tx.user.update({ where: { id: user.id }, data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: now } });
       await tx.refreshToken.create({
         data: {
+          tenantId: user.tenantId,
           userId: user.id,
           tokenHash: refresh.hash,
           familyId: sessionId,
@@ -261,13 +300,13 @@ export class AuthService {
         summary: "Connexion",
       });
       return this.buildAuthenticatedUser(tx, user.id, user.branchId);
-    });
+    }));
 
     await this.recordLoginAttempt(user.email, true, ctx);
     const accessToken = await signAccessToken({
       sub: user.id,
-      companyId: user.companyId,
-      branchId: user.branchId,
+      tenantId: user.tenantId,
+      branchId: result.branchId,
       roles: security.roles.map((r) => r.code),
       sid: sessionId,
     });
@@ -285,7 +324,7 @@ export class AuthService {
       where: { tokenHash },
       select: {
         id: true, userId: true, familyId: true, branchId: true, expiresAt: true, revokedAt: true, revokedReason: true,
-        user: { select: { id: true, email: true, fullName: true, status: true, companyId: true, branchId: true, deletedAt: true } },
+        user: { select: { id: true, email: true, fullName: true, status: true, tenantId: true, branchId: true, deletedAt: true } },
       },
     });
     if (!existing) throw new UnauthenticatedError("Votre session n'est plus valide", "TOKEN_INVALID", "errors.sessionInvalid");
@@ -320,9 +359,10 @@ export class AuthService {
 
     const rotated = generateRefreshToken();
     const now = new Date();
-    const user = await transaction(async (tx) => {
+    const user = await asTenant(existing.user.tenantId, () => transaction(async (tx) => {
       const replacement = await tx.refreshToken.create({
         data: {
+          tenantId: existing.user.tenantId,
           userId: existing.userId,
           tokenHash: rotated.hash,
           familyId: existing.familyId,
@@ -340,12 +380,12 @@ export class AuthService {
         });
       }
       return this.buildAuthenticatedUser(tx, existing.userId, existing.branchId);
-    });
+    }));
 
     const security = await loadUserSecurity(prisma, existing.userId);
     const accessToken = await signAccessToken({
       sub: existing.userId,
-      companyId: existing.user.companyId,
+      tenantId: existing.user.tenantId,
       branchId: existing.branchId,
       roles: security.roles.map((r) => r.code),
       sid: existing.familyId,
@@ -386,7 +426,7 @@ export class AuthService {
     });
   }
 
-  async updatePreferences(userId: string, language: "fr" | "ar", actor: AuditActor): Promise<void> {
+  async updatePreferences(userId: string, language: "fr" | "en", actor: AuditActor): Promise<void> {
     await transaction(async (tx) => {
       const before = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { language: true } });
       await tx.user.update({ where: { id: userId }, data: { language } });
@@ -408,13 +448,13 @@ export class AuthService {
   async forgotPassword(email: string, ctx: RequestContext): Promise<{ token: string } | null> {
     const user = await prisma.user.findFirst({
       where: { email, deletedAt: null, status: "ACTIVE" },
-      select: { id: true, email: true, fullName: true, companyId: true, branchId: true, language: true },
+      select: { id: true, email: true, fullName: true, tenantId: true, branchId: true, language: true },
     });
     if (!user) return null;
 
     const reset = generateResetToken();
     await prisma.passwordResetToken.create({
-      data: { userId: user.id, tokenHash: reset.hash, expiresAt: new Date(Date.now() + 30 * 60_000), ipAddress: ctx.ipAddress },
+      data: { tenantId: user.tenantId, userId: user.id, tokenHash: reset.hash, expiresAt: new Date(Date.now() + 30 * 60_000), ipAddress: ctx.ipAddress },
     });
     await recordAuditSafe(actorFor(user, ctx), {
       action: "PASSWORD_RESET",
@@ -427,10 +467,10 @@ export class AuthService {
     const link = `${env.FRONTEND_URL}/reinitialiser-mot-de-passe?token=${reset.token}`;
     await this.mail.send({
       to: user.email,
-      subject: user.language === "ar" ? "إعادة تعيين كلمة المرور" : "Réinitialisation de votre mot de passe",
+      subject: user.language === "en" ? "Reset your TECHNOVA PHARMACY password" : "Réinitialisation de votre mot de passe TECHNOVA PHARMACY",
       text:
-        user.language === "ar"
-          ? `مرحباً ${user.fullName}،\n\nلإعادة تعيين كلمة المرور، افتح الرابط التالي (صالح لمدة 30 دقيقة) :\n${link}\n\nإذا لم تطلب ذلك، تجاهل هذه الرسالة.`
+        user.language === "en"
+          ? `Hello ${user.fullName},\n\nTo reset your password, open this link (valid for 30 minutes):\n${link}\n\nIf you did not ask for this, ignore this message.`
           : `Bonjour ${user.fullName},\n\nPour réinitialiser votre mot de passe, ouvrez ce lien (valable 30 minutes) :\n${link}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message.`,
     });
 
@@ -443,14 +483,14 @@ export class AuthService {
       where: { tokenHash: hashToken(rawToken) },
       select: {
         id: true, usedAt: true, expiresAt: true,
-        user: { select: { id: true, email: true, fullName: true, companyId: true, branchId: true } },
+        user: { select: { id: true, email: true, fullName: true, tenantId: true, branchId: true } },
       },
     });
     if (!record || record.usedAt || record.expiresAt <= new Date()) {
       throw new UnauthenticatedError("Ce lien de réinitialisation est invalide ou a expiré", "TOKEN_INVALID", "errors.resetLinkInvalid");
     }
     const passwordHash = await hashPassword(newPassword);
-    await transaction(async (tx) => {
+    await asTenant(record.user.tenantId, () => transaction(async (tx) => {
       await tx.passwordResetToken.update({ where: { id: record.id }, data: { usedAt: new Date() } });
       await tx.user.update({
         where: { id: record.user.id },
@@ -464,7 +504,7 @@ export class AuthService {
         entityId: record.user.id,
         summary: "Réinitialisation de mot de passe effectuée ; toutes les sessions révoquées",
       });
-    });
+    }));
   }
 
   // --- MFA / TOTP (§8) -------------------------------------------------------
@@ -475,7 +515,7 @@ export class AuthService {
     if (existing?.verifiedAt) throw new BusinessRuleError("Le second facteur est déjà activé", "BUSINESS_RULE", { messageKey: "errors.mfaAlreadyEnabled" });
 
     const secret = generateSecret();
-    const otpauthUrl = generateURI({ issuer: "Afrique Pharma ERP", label: email, secret });
+    const otpauthUrl = generateURI({ issuer: "TECHNOVA PHARMACY", label: email, secret });
     await prisma.mfaCredential.upsert({
       where: { userId },
       update: { secretEncrypted: encryptSecret(secret), backupCodeHashes: [], verifiedAt: null, lastUsedStep: null },

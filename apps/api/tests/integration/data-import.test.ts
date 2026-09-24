@@ -2,7 +2,7 @@ import ExcelJS from "exceljs";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { INestApplication } from "@nestjs/common";
-import { prisma } from "../../src/core/db.js";
+import { owner as prisma } from "../fixtures/company.js";
 import { closeTestApp, hasDatabase, seedTestCompany, testApp, tokenFor, type TestFixture } from "../fixtures/company.js";
 import { dateIn, seedStockFixture, type StockFixture } from "../fixtures/stock.js";
 
@@ -39,11 +39,11 @@ describeDb("importation de données : modèles, analyse, confirmation", () => {
   beforeAll(async () => {
     app = await testApp();
     fixture = await seedTestCompany();
-    stock = await seedStockFixture(fixture.companyId);
+    stock = await seedStockFixture(fixture.tenantId, fixture.branchId);
     admin = await tokenFor(app, fixture.admin.email);
-    rep = await tokenFor(app, fixture.salesRep.email);
+    rep = await tokenFor(app, fixture.cashier.email);
     // Un produit existant porte ce code-barres : une ligne du fichier tombera dessus.
-    await prisma.product.update({ where: { id: stock.productA.id }, data: { barcode: "5000000000001", sku: "AMOX-500" } });
+    await prisma.product.update({ where: { id: stock.productA.id }, data: { barcode: "5000000000001", internalCode: "AMOX-500" } });
     // La fixture alloue ses codes par `nextDocumentNumber` : les séquences sont
     // déjà avancées, et les numéros de l'importation ne retombent pas dessus.
   });
@@ -72,7 +72,7 @@ describeDb("importation de données : modèles, analyse, confirmation", () => {
     expect(headers).toContain("Prix de vente");
     expect(headers).toContain("Code catégorie");
     // La ligne d'exemple est là, sous l'en-tête.
-    expect(String(sheet.getRow(2).getCell(1).value)).toContain("Paracétamol");
+    expect(String(sheet.getRow(2).getCell(1).value)).toContain("Doliprane");
 
     // Les instructions listent les codes de référence qui existent vraiment.
     const guide = workbook.getWorksheet("Instructions")!;
@@ -92,7 +92,7 @@ describeDb("importation de données : modèles, analyse, confirmation", () => {
   // Analyse
   // ---------------------------------------------------------------------------
 
-  const PRODUCT_HEADERS = ["Nom", "Code-barres", "SKU", "Prix de vente", "Prix d'achat", "Code catégorie", "Code unité", "Suivi par lot"];
+  const PRODUCT_HEADERS = ["Nom", "Code-barres", "Référence interne", "Prix de vente", "Prix d'achat", "Code catégorie", "Code unité", "Suivi par lot"];
   const productRows = () => [
     PRODUCT_HEADERS,
     ["Ibuprofène 400 mg", "6000000000001", "IBU-400", "750.00", "400.00", "ANTIB", "BTE", "Oui"],
@@ -109,7 +109,7 @@ describeDb("importation de données : modèles, analyse, confirmation", () => {
   let preview: { token: string; total: number; valid: number; invalid: number; duplicates: number; columns: string[]; rows: Array<{ line: number; status: string; data: Record<string, string>; errors: Array<{ field: string; message: string }> }> };
 
   it("analyse un CSV produits : compteurs, erreurs par champ, doublons — et n'écrit rien", async () => {
-    const before = await prisma.product.count({ where: { companyId: fixture.companyId } });
+    const before = await prisma.product.count({ where: { tenantId: fixture.tenantId } });
     const response = await analyse("products", csv(productRows()), "produits.csv");
     expect(response.status).toBe(200);
     preview = response.body.data;
@@ -139,12 +139,12 @@ describeDb("importation de données : modèles, analyse, confirmation", () => {
     expect(byLine.get(7)!.status).toBe("update");
 
     // Rien n'a été écrit par l'analyse.
-    expect(await prisma.product.count({ where: { companyId: fixture.companyId } })).toBe(before);
+    expect(await prisma.product.count({ where: { tenantId: fixture.tenantId } })).toBe(before);
   });
 
   it("lit un XLSX comme un CSV : mêmes compteurs, en-têtes sans accents ni majuscules acceptées", async () => {
     const rows = productRows().map((row) => [...row]);
-    rows[0] = ["nom", "code barres", "sku", "prix de vente", "PRIX D'ACHAT", "code categorie", "code unite", "suivi par lot"];
+    rows[0] = ["nom", "code barres", "reference interne", "prix de vente", "PRIX D'ACHAT", "code categorie", "code unite", "suivi par lot"];
     const response = await analyse("products", await xlsx(rows), "produits.xlsx");
     expect(response.status).toBe(200);
     expect(response.body.data).toMatchObject({ total: 6, valid: 3, invalid: 1, duplicates: 2 });
@@ -152,7 +152,7 @@ describeDb("importation de données : modèles, analyse, confirmation", () => {
   });
 
   it("refuse un fichier sans colonne obligatoire et un type de fichier non tabulaire", async () => {
-    const missing = await analyse("opening-stock", csv([["Code produit", "Quantité"], ["MED-PRD-2026-000001", "5"]]), "stock.csv");
+    const missing = await analyse("opening-stock", csv([["Code produit", "Quantité"], ["PRD-2026-000001", "5"]]), "stock.csv");
     expect(missing.status).toBe(400);
     expect(missing.body.error.code).toBe("VALIDATION_ERROR");
     expect(JSON.stringify(missing.body.error.details)).toContain("Code entrepôt");
@@ -169,7 +169,7 @@ describeDb("importation de données : modèles, analyse, confirmation", () => {
     const refused = await confirm("products", { token: preview.token, mode: "create-only", skipInvalid: false });
     expect(refused.status).toBe(409);
     expect(refused.body.error.messageKey).toBe("dataImport.errors.invalidRows");
-    expect(await prisma.product.count({ where: { companyId: fixture.companyId, name: "Ibuprofène 400 mg" } })).toBe(0);
+    expect(await prisma.product.count({ where: { tenantId: fixture.tenantId, name: "Ibuprofène 400 mg" } })).toBe(0);
   });
 
   it("confirme avec `skipInvalid` : crée 3 produits numérotés, ignore le reste, et audite l'importation", async () => {
@@ -179,15 +179,15 @@ describeDb("importation de données : modèles, analyse, confirmation", () => {
     expect(response.body.data.errors.length).toBe(1);
     expect(response.body.data.errors[0].field).toBe("5.salePrice");
 
-    const created = await prisma.product.findMany({ where: { companyId: fixture.companyId, barcode: { in: ["6000000000001", "6000000000002", "6000000000003"] } }, select: { code: true, name: true, salePrice: true, categoryId: true, requiresBatch: true } });
+    const created = await prisma.product.findMany({ where: { tenantId: fixture.tenantId, barcode: { in: ["6000000000001", "6000000000002", "6000000000003"] } }, select: { code: true, name: true, salePrice: true, categoryId: true, requiresBatch: true } });
     expect(created).toHaveLength(3);
-    for (const product of created) expect(product.code).toMatch(/^MED-PRD-\d{4}-\d{6}$/);
+    for (const product of created) expect(product.code).toMatch(/^PRD-\d{4}-\d{6}$/);
     // La virgule décimale française est comprise.
     expect(created.find((p) => p.name === "Metformine 850 mg")!.salePrice.toString()).toBe("1200.5");
     expect(created.find((p) => p.name === "Oméprazole 20 mg")!.categoryId).toBeNull();
     expect(created.find((p) => p.name === "Oméprazole 20 mg")!.requiresBatch).toBe(false);
 
-    const audit = await prisma.auditLog.findFirst({ where: { companyId: fixture.companyId, action: "IMPORT", module: "data_import", entityType: "products" }, orderBy: { createdAt: "desc" } });
+    const audit = await prisma.auditLog.findFirst({ where: { tenantId: fixture.tenantId, action: "IMPORT", module: "data_import", entityType: "products" }, orderBy: { createdAt: "desc" } });
     expect(audit).not.toBeNull();
     expect(audit!.summary).toContain("6 ligne(s) lue(s)");
     expect(audit!.summary).toContain("3 créée(s)");
@@ -214,22 +214,25 @@ describeDb("importation de données : modèles, analyse, confirmation", () => {
     expect(upserted.status).toBe(200);
     expect(upserted.body.data).toMatchObject({ created: 0, updated: 1, skipped: 0 });
 
-    const product = await prisma.product.findUnique({ where: { id: stock.productA.id }, select: { salePrice: true, dosage: true, code: true } });
+    const product = await prisma.product.findUnique({ where: { id: stock.productA.id }, select: { salePrice: true, purchasePrice: true, minStock: true, dosage: true, code: true } });
     expect(product!.salePrice.toString()).toBe("1750");
+    // Les colonnes absentes du fichier gardent leur valeur : pas de retour aux valeurs par défaut.
+    expect(product!.purchasePrice.toString()).toBe("100");
+    expect(product!.minStock.toString()).toBe("10");
     expect(product!.dosage).toBe("500 mg");
-    expect(product!.code).toBe("MED-PRD-2026-000001");
-    expect(await prisma.product.count({ where: { companyId: fixture.companyId, barcode: "5000000000001" } })).toBe(1);
+    expect(product!.code).toBe("PRD-2026-000001");
+    expect(await prisma.product.count({ where: { tenantId: fixture.tenantId, barcode: "5000000000001" } })).toBe(1);
   });
 
   // ---------------------------------------------------------------------------
   // Clients et fournisseurs
   // ---------------------------------------------------------------------------
 
-  it("importe des clients : numéros MED-CLI-…, conditions commerciales, et refuse un type inconnu", async () => {
+  it("importe des clients : numéros CLI-…, conditions commerciales, et refuse un type inconnu", async () => {
     const rows = [
       ["Nom", "Type", "Ville", "Limite de crédit", "Échéance (jours)", "Remise (%)", "Vente à crédit", "Téléphone"],
-      ["Pharmacie Al Nour", "PHARMACY", "N'Djamena", "500000.00", "30", "2,50", "Oui", "+235 66 00 00 11"],
-      ["Clinique Espoir", "CLINIC", "Moundou", "250000.00", "15", "0", "Non", "+235 66 00 00 12"],
+      ["Société Sucrière", "CORPORATE", "N'Djamena", "500000.00", "30", "2,50", "Oui", "+235 66 00 00 11"],
+      ["Hôpital de district", "INSTITUTION", "Moundou", "250000.00", "15", "0", "Non", "+235 66 00 00 12"],
       ["Garage du Coin", "GARAGE", "Abéché", "0", "0", "0", "Non", ""],
     ];
     const analysed = await analyse("customers", csv(rows), "clients.csv");
@@ -239,13 +242,13 @@ describeDb("importation de données : modèles, analyse, confirmation", () => {
     const confirmed = await confirm("customers", { token: analysed.body.data.token, mode: "create-only", skipInvalid: true });
     expect(confirmed.body.data).toMatchObject({ created: 2, updated: 0, skipped: 1 });
 
-    const customer = await prisma.customer.findFirst({ where: { companyId: fixture.companyId, name: "Pharmacie Al Nour" }, select: { code: true, creditLimit: true, discountPercent: true, allowCredit: true, paymentTermDays: true, city: true } });
-    expect(customer!.code).toMatch(/^MED-CLI-\d{4}-\d{6}$/);
+    const customer = await prisma.customer.findFirst({ where: { tenantId: fixture.tenantId, name: "Société Sucrière" }, select: { code: true, creditLimit: true, discountPercent: true, allowCredit: true, paymentTermDays: true, city: true } });
+    expect(customer!.code).toMatch(/^CLI-\d{4}-\d{6}$/);
     expect(customer!.creditLimit.toString()).toBe("500000");
     expect(customer!.discountPercent.toString()).toBe("2.5");
     expect(customer!.allowCredit).toBe(true);
     expect(customer!.paymentTermDays).toBe(30);
-    expect(await prisma.customer.count({ where: { companyId: fixture.companyId, name: "Garage du Coin" } })).toBe(0);
+    expect(await prisma.customer.count({ where: { tenantId: fixture.tenantId, name: "Garage du Coin" } })).toBe(0);
 
     // Le même nom une seconde fois retombe sur la fiche existante : doublon, pas de seconde création.
     const again = await analyse("customers", csv([rows[0]!, rows[1]!]), "clients.csv");
@@ -265,8 +268,8 @@ describeDb("importation de données : modèles, analyse, confirmation", () => {
     const confirmed = await confirm("suppliers", { token: analysed.body.data.token, mode: "create-only", skipInvalid: false });
     expect(confirmed.body.data).toMatchObject({ created: 2, updated: 0 });
 
-    const supplier = await prisma.supplier.findFirst({ where: { companyId: fixture.companyId, name: "Pharma Delta" }, select: { code: true, currency: true, paymentTermDays: true, contractStart: true, contractEnd: true, rating: true } });
-    expect(supplier!.code).toMatch(/^MED-FRN-\d{4}-\d{6}$/);
+    const supplier = await prisma.supplier.findFirst({ where: { tenantId: fixture.tenantId, name: "Pharma Delta" }, select: { code: true, currency: true, paymentTermDays: true, contractStart: true, contractEnd: true, rating: true } });
+    expect(supplier!.code).toMatch(/^FRN-\d{4}-\d{6}$/);
     expect(supplier!.currency).toBe("USD");
     expect(supplier!.paymentTermDays).toBe(60);
     // La date à la française est comprise.
@@ -279,15 +282,14 @@ describeDb("importation de données : modèles, analyse, confirmation", () => {
   // Prix et stock initial
   // ---------------------------------------------------------------------------
 
-  it("importe des prix : prix produit, palier de liste de prix, produit introuvable en erreur", async () => {
-    const priceList = await prisma.priceList.create({ data: { companyId: fixture.companyId, code: "PHARMA", name: "Tarif pharmacies" }, select: { id: true } });
+  it("importe des prix : par code ou référence interne, produit introuvable en erreur", async () => {
     const rows = [
-      ["Code produit", "Prix de vente", "Prix d'achat", "Code liste de prix", "Quantité minimale"],
+      ["Code produit", "Prix de vente", "Prix d'achat"],
       // Résolu par le code du produit.
-      [stock.productB.code, "620.00", "310.00", "", ""],
-      // Résolu par le SKU, et dirigé vers la liste de prix.
-      ["AMOX-500", "1600.00", "", "PHARMA", "10"],
-      ["MED-PRD-INEXISTANT", "100.00", "", "", ""],
+      [stock.productB.code, "620.00", "310.00"],
+      // Résolu par la référence interne ; le prix d'achat vide n'est pas touché.
+      ["AMOX-500", "1600.00", ""],
+      ["PRD-INEXISTANT", "100.00", ""],
     ];
     const analysed = await analyse("prices", csv(rows), "prix.csv");
     expect(analysed.body.data).toMatchObject({ total: 3, valid: 2, invalid: 1 });
@@ -300,15 +302,17 @@ describeDb("importation de données : modèles, analyse, confirmation", () => {
     expect(productB!.salePrice.toString()).toBe("620");
     expect(productB!.purchasePrice.toString()).toBe("310");
 
-    const item = await prisma.priceListItem.findFirst({ where: { priceListId: priceList.id, productId: stock.productA.id }, select: { unitPrice: true, minQuantity: true } });
-    expect(item!.unitPrice.toString()).toBe("1600");
-    expect(item!.minQuantity.toString()).toBe("10");
+    const productA = await prisma.product.findUnique({ where: { id: stock.productA.id }, select: { salePrice: true, purchasePrice: true } });
+    expect(productA!.salePrice.toString()).toBe("1600");
+    expect(productA!.purchasePrice.toString()).toBe("100");
+    // Chaque changement de prix a sa ligne d'audit : la mise à jour par importation de produits, puis celle-ci.
+    expect(await prisma.auditLog.count({ where: { tenantId: fixture.tenantId, action: "PRICE_CHANGE", entityId: stock.productA.id } })).toBe(2);
   });
 
   it("importe un stock initial : lots créés, mouvements OPENING_STOCK, niveaux à jour", async () => {
     const rows = [
       ["Code produit", "Code entrepôt", "Numéro de lot", "Date d'expiration", "Quantité", "Coût unitaire", "Code fournisseur"],
-      [stock.productB.code, "WH-A", "IMP-LOT-1", dateIn(200), "120", "300.00", "MED-FRN-2026-000001"],
+      [stock.productB.code, "WH-A", "IMP-LOT-1", dateIn(200), "120", "300.00", "FRN-2026-000001"],
       [stock.productB.code, "WH-B", "IMP-LOT-2", dateIn(300), "80.5", "305.00", ""],
       // Entrepôt inconnu.
       [stock.productB.code, "WH-Z", "IMP-LOT-3", dateIn(300), "10", "300.00", ""],
@@ -323,7 +327,7 @@ describeDb("importation de données : modèles, analyse, confirmation", () => {
     expect(confirmed.status).toBe(200);
     expect(confirmed.body.data).toMatchObject({ created: 2, updated: 0, skipped: 2 });
 
-    const batch = await prisma.inventoryBatch.findFirst({ where: { companyId: fixture.companyId, batchNumber: "IMP-LOT-1" }, select: { id: true, status: true, unitCost: true, supplierId: true, sourceType: true } });
+    const batch = await prisma.inventoryBatch.findFirst({ where: { tenantId: fixture.tenantId, batchNumber: "IMP-LOT-1" }, select: { id: true, status: true, unitCost: true, supplierId: true, sourceType: true } });
     expect(batch!.status).toBe("RELEASED");
     expect(batch!.unitCost.toString()).toBe("300");
     expect(batch!.supplierId).toBe(stock.supplierId);
@@ -333,11 +337,11 @@ describeDb("importation de données : modèles, analyse, confirmation", () => {
     expect(Number(level!.quantityOnHand)).toBe(120);
     expect(level!.warehouseId).toBe(stock.warehouseA.id);
 
-    const movements = await prisma.inventoryTransaction.findMany({ where: { companyId: fixture.companyId, transactionType: "OPENING_STOCK", referenceNumber: "STOCK-INITIAL" }, select: { quantity: true } });
+    const movements = await prisma.inventoryTransaction.findMany({ where: { tenantId: fixture.tenantId, transactionType: "OPENING_STOCK", referenceNumber: "STOCK-INITIAL" }, select: { quantity: true } });
     expect(movements).toHaveLength(2);
     expect(movements.map((m) => Number(m.quantity)).sort((a, b) => a - b)).toEqual([80.5, 120]);
 
-    const audit = await prisma.auditLog.findFirst({ where: { companyId: fixture.companyId, action: "IMPORT", entityType: "opening-stock" } });
+    const audit = await prisma.auditLog.findFirst({ where: { tenantId: fixture.tenantId, action: "IMPORT", entityType: "opening-stock" } });
     expect(audit!.summary).toContain("2 lot(s) créé(s)");
 
     // Une seconde analyse du même fichier voit désormais les lots en base.

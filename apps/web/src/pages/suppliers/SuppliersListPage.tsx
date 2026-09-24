@@ -1,4 +1,4 @@
-import { CURRENCIES, SUPPLIER_STATUSES } from "@medpharma/shared";
+import { CURRENCIES, SUPPLIER_STATUSES } from "@technova/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Download, FileDown, Plus, Search } from "lucide-react";
 import { useState } from "react";

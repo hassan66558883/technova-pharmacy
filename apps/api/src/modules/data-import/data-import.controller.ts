@@ -8,7 +8,7 @@ import {
   type ConfirmImportInput,
   type ImportTypeParam,
   type ListImportHistoryQuery,
-} from "@medpharma/shared";
+} from "@technova/shared";
 import type { Response } from "express";
 import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";

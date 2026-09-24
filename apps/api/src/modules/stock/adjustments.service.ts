@@ -1,20 +1,18 @@
 import { Injectable } from "@nestjs/common";
-import { money, quantity, type CreateAdjustmentInput, type ListAdjustmentsQuery, type StockAdjustmentReasonCode } from "@medpharma/shared";
+import { money, quantity, type CreateAdjustmentInput, type ListAdjustmentsQuery, type StockAdjustmentReasonCode } from "@technova/shared";
 import { recordAudit, type AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { prisma, transaction, type DbClient, type TxClient } from "../../core/db.js";
 import { BusinessRuleError, NotFoundError } from "../../core/errors.js";
 import { nextDocumentNumber } from "../../core/numbering.js";
 import type { Prisma } from "../../generated/prisma/client.js";
-// Fonction sans injection : l'ajustement écrit son écriture sans dépendre du module comptabilité (§25).
-import { postStockAdjustmentEntry } from "../accounting/postings.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { SettingsService } from "../settings/settings.service.js";
 import { isoDate } from "./fefo.js";
 import { StockService } from "./stock.service.js";
 
 /**
- * Ajustements de stock (§36) : un motif obligatoire, une valeur, et au-delà du
+ * Ajustements de stock : un motif obligatoire, une valeur, et au-delà du
  * seuil `stock.adjustmentApprovalThreshold` une approbation par quelqu'un
  * d'autre. Les mouvements ADJUSTMENT ne partent qu'à l'approbation.
  */
@@ -90,15 +88,15 @@ export class AdjustmentsService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  private async load(db: DbClient, companyId: string, id: string): Promise<AdjustmentRow> {
-    const row = await db.stockAdjustment.findFirst({ where: { id, companyId }, select: adjustmentSelect });
+  private async load(db: DbClient, tenantId: string, id: string): Promise<AdjustmentRow> {
+    const row = await db.stockAdjustment.findFirst({ where: { id, tenantId }, select: adjustmentSelect });
     if (!row) throw new NotFoundError("Ajustement");
     return row;
   }
 
   async list(actor: RequestActor, query: ListAdjustmentsQuery) {
     const where: Prisma.StockAdjustmentWhereInput = {
-      companyId: actor.companyId,
+      tenantId: actor.tenantId,
       ...(query.status ? { status: query.status } : {}),
       ...(query.warehouseId ? { warehouseId: query.warehouseId } : {}),
       ...(query.reasonCode ? { reasonCode: query.reasonCode } : {}),
@@ -112,19 +110,19 @@ export class AdjustmentsService {
   }
 
   async get(actor: RequestActor, id: string) {
-    return shape(await this.load(prisma, actor.companyId, id));
+    return shape(await this.load(prisma, actor.tenantId, id));
   }
 
   /** Lit le stock de chaque ligne au moment de la demande et calcule la différence et la valeur. */
-  private async prepare(tx: DbClient, companyId: string, warehouseId: string, items: CreateAdjustmentInput["items"]): Promise<{ items: PreparedAdjustmentItem[]; totalValue: string }> {
+  private async prepare(tx: DbClient, tenantId: string, warehouseId: string, items: CreateAdjustmentInput["items"]): Promise<{ items: PreparedAdjustmentItem[]; totalValue: string }> {
     const prepared: PreparedAdjustmentItem[] = [];
     let totalValue = money.zero;
     for (const item of items) {
-      const product = await tx.product.findFirst({ where: { id: item.productId, companyId, deletedAt: null }, select: { id: true, purchasePrice: true } });
+      const product = await tx.product.findFirst({ where: { id: item.productId, tenantId, deletedAt: null }, select: { id: true, purchasePrice: true } });
       if (!product) throw new NotFoundError("Produit");
       let unitCost = m(product.purchasePrice);
       if (item.batchId) {
-        const batch = await tx.inventoryBatch.findFirst({ where: { id: item.batchId, companyId }, select: { productId: true, unitCost: true, status: true, batchNumber: true } });
+        const batch = await tx.inventoryBatch.findFirst({ where: { id: item.batchId, tenantId }, select: { productId: true, unitCost: true, status: true, batchNumber: true } });
         if (!batch) throw new NotFoundError("Lot");
         if (batch.productId !== item.productId) throw new BusinessRuleError("Ce lot n'appartient pas à ce produit", "BUSINESS_RULE", { messageKey: "errors.batchProductMismatch" });
         if (batch.status === "DESTROYED") throw new BusinessRuleError(`Le lot ${batch.batchNumber} est détruit`, "BLOCKED_STOCK", { messageKey: "errors.batchDestroyed" });
@@ -134,7 +132,7 @@ export class AdjustmentsService {
         const location = await tx.warehouseLocation.findFirst({ where: { id: item.locationId, warehouseId }, select: { id: true } });
         if (!location) throw new BusinessRuleError("Cet emplacement n'appartient pas à cet entrepôt", "BUSINESS_RULE", { messageKey: "errors.locationMismatch" });
       }
-      const level = await tx.stockLevel.findFirst({ where: { companyId, warehouseId, productId: item.productId, batchId: item.batchId ?? null, locationId: item.locationId ?? null }, select: { quantityOnHand: true } });
+      const level = await tx.stockLevel.findFirst({ where: { tenantId, warehouseId, productId: item.productId, batchId: item.batchId ?? null, locationId: item.locationId ?? null }, select: { quantityOnHand: true } });
       const quantityBefore = level ? q(level.quantityOnHand) : quantity.zero;
       const quantityAfter = quantity.normalize(item.quantityAfter);
       const difference = quantity.subtract(quantityAfter, quantityBefore);
@@ -145,13 +143,13 @@ export class AdjustmentsService {
     return { items: prepared, totalValue };
   }
 
-  private async applyItems(tx: TxClient, actor: { companyId: string; userId: string | null }, row: AdjustmentRow, transactionType: "ADJUSTMENT" | "INVENTORY_COUNT"): Promise<number> {
+  private async applyItems(tx: TxClient, actor: { tenantId: string; userId: string | null }, row: AdjustmentRow, transactionType: "ADJUSTMENT" | "INVENTORY_COUNT"): Promise<number> {
     let applied = 0;
     for (const item of row.items) {
       const difference = q(item.difference);
       if (quantity.isZero(difference)) continue;
       await this.stock.applyMovement(tx, {
-        companyId: actor.companyId, userId: actor.userId, warehouseId: row.warehouse.id, productId: item.productId, batchId: item.batchId, locationId: item.locationId,
+        tenantId: actor.tenantId, userId: actor.userId, warehouseId: row.warehouse.id, productId: item.productId, batchId: item.batchId, locationId: item.locationId,
         transactionType, quantity: difference, unitCost: m(item.unitCost), referenceType: "ADJUSTMENT", referenceId: row.id, referenceNumber: row.number, reason: `${row.reasonCode} — ${row.reason}`,
       });
       applied += 1;
@@ -160,69 +158,51 @@ export class AdjustmentsService {
   }
 
   /**
-   * L'écriture d'un ajustement approuvé (§25) : un écart net positif entre en
-   * stock (31 / 603), un écart négatif en sort (603 / 31). L'écart net est la
-   * somme signée des lignes, pas la valeur absolue affichée sur la fiche.
-   */
-  private async postAccounting(tx: TxClient, companyId: string, userId: string | null, row: AdjustmentRow): Promise<string | null> {
-    let net = money.zero;
-    for (const item of row.items) net = money.add(net, money.multiply(m(item.unitCost), q(item.difference)));
-    if (money.isZero(net)) return null;
-    const entry = await postStockAdjustmentEntry(tx, {
-      companyId,
-      userId,
-      adjustment: { id: row.id, number: row.number, date: new Date(), value: money.abs(net), increase: money.isPositive(net), reason: `${row.reasonCode} — ${row.reason}` },
-    });
-    return entry?.number ?? null;
-  }
-
-  /**
    * Crée un ajustement déjà approuvé et applique ses mouvements. Utilisé par
    * l'inventaire (écarts constatés) et par la création sous le seuil.
    */
   async createApprovedInTx(
     tx: TxClient,
-    actor: { companyId: string; userId: string | null },
+    actor: { tenantId: string; userId: string | null },
     input: { warehouseId: string; reasonCode: StockAdjustmentReasonCode; reason: string; notes?: string | null; items: PreparedAdjustmentItem[]; totalValue: string; transactionType: "ADJUSTMENT" | "INVENTORY_COUNT" },
     auditor: AuditActor,
   ): Promise<AdjustmentRow> {
-    const number = await nextDocumentNumber(tx, actor.companyId, "ADJUSTMENT");
+    const number = await nextDocumentNumber(tx, actor.tenantId, "ADJUSTMENT");
     const now = new Date();
     const created = await tx.stockAdjustment.create({
       data: {
-        companyId: actor.companyId, warehouseId: input.warehouseId, number, status: "APPROVED", reasonCode: input.reasonCode, reason: input.reason, notes: input.notes ?? null, totalValue: input.totalValue,
+        tenantId: actor.tenantId, warehouseId: input.warehouseId, number, status: "APPROVED", reasonCode: input.reasonCode, reason: input.reason, notes: input.notes ?? null, totalValue: input.totalValue,
         requestedById: actor.userId, approvedById: actor.userId, approvedAt: now,
         items: { create: input.items.map((i) => ({ productId: i.productId, batchId: i.batchId, locationId: i.locationId, quantityBefore: i.quantityBefore, quantityAfter: i.quantityAfter, difference: i.difference, unitCost: i.unitCost })) },
       },
       select: adjustmentSelect,
     });
     const applied = await this.applyItems(tx, actor, created, input.transactionType);
-    const entry = await this.postAccounting(tx, actor.companyId, actor.userId, created);
     await recordAudit(tx, auditor, {
       action: "STOCK_ADJUST", module: "stock", entityType: "stock_adjustment", entityId: created.id,
-      summary: `Ajustement ${number} approuvé et appliqué (${input.reasonCode}) : ${applied} mouvement(s), valeur ${input.totalValue}${entry ? `, écriture ${entry}` : ""}`,
-      after: { number, status: "APPROVED", reasonCode: input.reasonCode, reason: input.reason, totalValue: input.totalValue, items: input.items, journalEntry: entry },
+      summary: `Ajustement ${number} approuvé et appliqué (${input.reasonCode}) : ${applied} mouvement(s), valeur ${input.totalValue}`,
+      after: { number, status: "APPROVED", reasonCode: input.reasonCode, reason: input.reason, totalValue: input.totalValue, items: input.items },
     });
     return created;
   }
 
   async create(actor: RequestActor, input: CreateAdjustmentInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const warehouse = await tx.warehouse.findFirst({ where: { id: input.warehouseId, companyId: actor.companyId, deletedAt: null }, select: { id: true, name: true } });
+      const warehouse = await tx.warehouse.findFirst({ where: { id: input.warehouseId, tenantId: actor.tenantId, deletedAt: null }, select: { id: true, name: true } });
       if (!warehouse) throw new NotFoundError("Entrepôt");
-      const { items, totalValue } = await this.prepare(tx, actor.companyId, input.warehouseId, input.items);
-      const threshold = await this.settings.getMoney(tx, actor.companyId, "stock.adjustmentApprovalThreshold");
+      const { items, totalValue } = await this.prepare(tx, actor.tenantId, input.warehouseId, input.items);
+      const threshold = await this.settings.getMoney(tx, actor.tenantId, "stock.adjustmentApprovalThreshold");
       const needsApproval = money.greaterThan(totalValue, threshold);
 
       if (!needsApproval) {
-        const created = await this.createApprovedInTx(tx, { companyId: actor.companyId, userId: actor.id }, { warehouseId: input.warehouseId, reasonCode: input.reasonCode, reason: input.reason, notes: input.notes, items, totalValue, transactionType: "ADJUSTMENT" }, auditor);
+        const created = await this.createApprovedInTx(tx, { tenantId: actor.tenantId, userId: actor.id }, { warehouseId: input.warehouseId, reasonCode: input.reasonCode, reason: input.reason, notes: input.notes, items, totalValue, transactionType: "ADJUSTMENT" }, auditor);
         return shape(created);
       }
 
-      const number = await nextDocumentNumber(tx, actor.companyId, "ADJUSTMENT");
+      const number = await nextDocumentNumber(tx, actor.tenantId, "ADJUSTMENT");
       const created = await tx.stockAdjustment.create({
         data: {
-          companyId: actor.companyId, warehouseId: input.warehouseId, number, status: "PENDING_APPROVAL", reasonCode: input.reasonCode, reason: input.reason, notes: input.notes ?? null, totalValue, requestedById: actor.id,
+          tenantId: actor.tenantId, warehouseId: input.warehouseId, number, status: "PENDING_APPROVAL", reasonCode: input.reasonCode, reason: input.reason, notes: input.notes ?? null, totalValue, requestedById: actor.id,
           items: { create: items.map((i) => ({ productId: i.productId, batchId: i.batchId, locationId: i.locationId, quantityBefore: i.quantityBefore, quantityAfter: i.quantityAfter, difference: i.difference, unitCost: i.unitCost })) },
         },
         select: adjustmentSelect,
@@ -233,7 +213,7 @@ export class AdjustmentsService {
         after: { number, status: "PENDING_APPROVAL", reasonCode: input.reasonCode, reason: input.reason, totalValue, threshold, items },
       });
       await this.notifications.notify(tx, {
-        companyId: actor.companyId,
+        tenantId: actor.tenantId,
         permission: "stock.approve",
         type: "APPROVAL_PENDING",
         severity: "warning",
@@ -250,16 +230,15 @@ export class AdjustmentsService {
 
   async approve(actor: RequestActor, id: string, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const row = await this.load(tx, actor.companyId, id);
+      const row = await this.load(tx, actor.tenantId, id);
       if (row.status !== "PENDING_APPROVAL") throw new BusinessRuleError(`L'ajustement ${row.number} est ${row.status}`, "BUSINESS_RULE", { messageKey: "errors.invalidAdjustmentStatus", messageParams: { status: row.status } });
-      if (row.requestedById === actor.id && !actor.security.isSuperAdmin) throw new BusinessRuleError("Le demandeur ne peut pas approuver son propre ajustement", "BUSINESS_RULE", { messageKey: "errors.selfApproval" });
+      if (row.requestedById === actor.id && !actor.security.isTenantAdmin) throw new BusinessRuleError("Le demandeur ne peut pas approuver son propre ajustement", "BUSINESS_RULE", { messageKey: "errors.selfApproval" });
       const updated = await tx.stockAdjustment.update({ where: { id }, data: { status: "APPROVED", approvedById: actor.id, approvedAt: new Date() }, select: adjustmentSelect });
-      const applied = await this.applyItems(tx, { companyId: actor.companyId, userId: actor.id }, updated, "ADJUSTMENT");
-      const entry = await this.postAccounting(tx, actor.companyId, actor.id, updated);
+      const applied = await this.applyItems(tx, { tenantId: actor.tenantId, userId: actor.id }, updated, "ADJUSTMENT");
       await recordAudit(tx, auditor, {
         action: "APPROVE", module: "stock", entityType: "stock_adjustment", entityId: id,
-        summary: `Ajustement ${row.number} approuvé : ${applied} mouvement(s), valeur ${m(row.totalValue)}${entry ? `, écriture ${entry}` : ""}`,
-        before: { status: row.status }, after: { status: "APPROVED", approvedById: actor.id, journalEntry: entry },
+        summary: `Ajustement ${row.number} approuvé : ${applied} mouvement(s), valeur ${m(row.totalValue)}`,
+        before: { status: row.status }, after: { status: "APPROVED", approvedById: actor.id },
       });
       return shape(updated);
     });
@@ -267,7 +246,7 @@ export class AdjustmentsService {
 
   async reject(actor: RequestActor, id: string, reason: string, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const row = await this.load(tx, actor.companyId, id);
+      const row = await this.load(tx, actor.tenantId, id);
       if (row.status !== "PENDING_APPROVAL") throw new BusinessRuleError(`L'ajustement ${row.number} est ${row.status}`, "BUSINESS_RULE", { messageKey: "errors.invalidAdjustmentStatus", messageParams: { status: row.status } });
       const updated = await tx.stockAdjustment.update({ where: { id }, data: { status: "REJECTED", rejectedReason: reason, approvedById: actor.id }, select: adjustmentSelect });
       await recordAudit(tx, auditor, { action: "REJECT", module: "stock", entityType: "stock_adjustment", entityId: id, summary: `Ajustement ${row.number} rejeté : ${reason}`, before: { status: row.status }, after: { status: "REJECTED", reason } });

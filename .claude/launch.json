@@ -12,14 +12,14 @@
       "name": "api",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev:api"],
-      "port": 4200,
+      "port": 4300,
       "autoPort": false
     },
     {
       "name": "web",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev:web"],
-      "port": 5184,
+      "port": 5190,
       "autoPort": false
     }
   ]

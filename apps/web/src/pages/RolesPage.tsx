@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { PERMISSION_MODULES, type PermissionDefinition } from "@medpharma/shared";
+import { PERMISSION_MODULES, type PermissionDefinition } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lock, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";

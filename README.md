@@ -52,7 +52,7 @@ npm run dev                   # terminal 2 : API sur :4200, client sur :5184
 
 - `npm run db:dev` lance le cluster embarqué (`scripts/dev-db.ts`) et crée au
   passage la base jetable des tests.
-- `npm run db:setup` enchaîne `npm run build -w @medpharma/shared`,
+- `npm run db:setup` enchaîne `npm run build -w @technova/shared`,
   `npm run db:deploy` (migrations Prisma) et `npm run db:seed` (société, rôles,
   permissions, plan comptable, comptes).
 - `npm run dev` démarre les trois espaces de travail en parallèle. Le client
@@ -113,7 +113,7 @@ Le courriel et le mot de passe de l'administrateur se changent par
 ```bash
 npm run test                    # les trois espaces de travail
 npm run test:api                # intégration API seule
-npm run test -w @medpharma/web  # client seul
+npm run test -w @technova/web  # client seul
 npm run typecheck
 ```
 

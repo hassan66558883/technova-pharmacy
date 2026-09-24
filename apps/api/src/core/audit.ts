@@ -1,18 +1,18 @@
 import { createHash } from "node:crypto";
-import type { AuditAction } from "@medpharma/shared";
+import type { AuditAction } from "@technova/shared";
 import type { DbClient } from "./db.js";
 import { prisma, transaction } from "./db.js";
 import { logger } from "./logger.js";
 
 /**
- * L'enregistreur d'audit (§30).
+ * L'enregistreur d'audit.
  *
  * Chaque écriture passe ici, dans la même transaction que l'action qu'elle
  * décrit — une action ne peut exister sans sa ligne d'audit, et une action
  * annulée ne laisse pas de fantôme. Les lignes ne sont jamais modifiées.
  *
  * Chaque entrée porte un hachage de son contenu et de celui de l'entrée
- * précédente : une chaîne par société. Le déclencheur append-only arrête le cas
+ * précédente : une chaîne par pharmacie, une pour la plateforme. Le déclencheur append-only arrête le cas
  * ordinaire ; la chaîne couvre le cas qu'il ne peut pas — quelqu'un avec assez
  * de privilèges pour retirer le déclencheur d'abord. `verifyChain` désigne la
  * rupture.
@@ -20,8 +20,10 @@ import { logger } from "./logger.js";
 
 export interface AuditActor {
   id: string | null;
+  /** Compte TECHNOTCHAD auteur de l'action (administration TECHNOVA). */
+  platformUserId?: string | null;
   label: string | null;
-  companyId: string | null;
+  tenantId: string | null;
   branchId: string | null;
   ipAddress?: string | null;
   userAgent?: string | null;
@@ -111,7 +113,7 @@ function canonicalJson(value: unknown): unknown {
 export function hashEntry(input: {
   previousHash: string | null;
   sequence: bigint;
-  companyId: string | null;
+  tenantId: string | null;
   userId: string | null;
   actorLabel: string | null;
   action: string;
@@ -126,7 +128,7 @@ export function hashEntry(input: {
   const canonical = JSON.stringify([
     input.previousHash ?? "",
     input.sequence.toString(),
-    input.companyId ?? "",
+    input.tenantId ?? "",
     input.userId ?? "",
     input.actorLabel ?? "",
     input.action,
@@ -145,13 +147,13 @@ export async function recordAudit(db: DbClient, actor: AuditActor, entry: AuditE
   const before = entry.before === undefined ? null : redact(entry.before);
   const after = entry.after === undefined ? null : redact(entry.after);
 
-  // Un seul écrivain à la fois par société : deux entrées ne peuvent réclamer
+  // Un seul écrivain à la fois par chaîne : deux entrées ne peuvent réclamer
   // la même position ni s'enchaîner sur le même prédécesseur.
-  const chainKey = `audit:${actor.companyId ?? "system"}`;
+  const chainKey = `audit:${actor.tenantId ?? "system"}`;
   await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${chainKey}))`;
 
   const previous = await db.auditLog.findFirst({
-    where: { companyId: actor.companyId, sequence: { not: null } },
+    where: { tenantId: actor.tenantId, sequence: { not: null } },
     orderBy: { sequence: "desc" },
     select: { sequence: true, entryHash: true },
   });
@@ -161,7 +163,7 @@ export async function recordAudit(db: DbClient, actor: AuditActor, entry: AuditE
   const entryHash = hashEntry({
     previousHash: previous?.entryHash ?? null,
     sequence,
-    companyId: actor.companyId,
+    tenantId: actor.tenantId,
     userId: actor.id,
     actorLabel: actor.label,
     action: entry.action,
@@ -180,9 +182,10 @@ export async function recordAudit(db: DbClient, actor: AuditActor, entry: AuditE
       sequence,
       previousHash: previous?.entryHash ?? null,
       entryHash,
-      companyId: actor.companyId,
+      tenantId: actor.tenantId,
       branchId: actor.branchId,
       userId: actor.id,
+      platformUserId: actor.platformUserId ?? null,
       actorLabel: actor.label,
       action: entry.action,
       module: entry.module,
@@ -215,9 +218,9 @@ export interface ChainReport {
   brokenAt: { id: string; sequence: string; createdAt: string; reason: "HASH_MISMATCH" | "BROKEN_LINK" | "MISSING_SEQUENCE" } | null;
 }
 
-export async function verifyChain(companyId: string, options: { limit?: number } = {}): Promise<ChainReport> {
+export async function verifyChain(tenantId: string | null, options: { limit?: number } = {}): Promise<ChainReport> {
   const entries = await prisma.auditLog.findMany({
-    where: { companyId },
+    where: { tenantId },
     orderBy: [{ sequence: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }],
     take: options.limit ?? 20_000,
     select: {
@@ -248,7 +251,7 @@ export async function verifyChain(companyId: string, options: { limit?: number }
     const recomputed = hashEntry({
       previousHash: entry.previousHash,
       sequence: entry.sequence,
-      companyId,
+      tenantId,
       userId: entry.userId,
       actorLabel: entry.actorLabel,
       action: entry.action,

@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { PERMISSION_CATALOGUE, SUPER_ADMIN_ROLE, WILDCARD_PERMISSION, type CreateRoleInput, type UpdateRoleInput } from "@medpharma/shared";
+import { PERMISSION_CATALOGUE, TENANT_ADMIN_ROLE, WILDCARD_PERMISSION, type CreateRoleInput, type UpdateRoleInput } from "@technova/shared";
 import { diffFields, recordAudit, type AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { prisma, transaction, type DbClient } from "../../core/db.js";
@@ -9,7 +9,7 @@ const roleSelect = {
   id: true,
   code: true,
   name: true,
-  nameAr: true,
+  nameEn: true,
   description: true,
   isSystem: true,
   createdAt: true,
@@ -18,7 +18,7 @@ const roleSelect = {
   _count: { select: { users: true } },
 } as const;
 
-function shape(role: { permissions: Array<{ permission: { key: string } }>; _count: { users: number } } & Record<string, unknown>) {
+function shape<T extends { permissions: Array<{ permission: { key: string } }>; _count: { users: number } }>(role: T) {
   const { permissions, _count, ...rest } = role;
   return { ...rest, permissionKeys: permissions.map((p) => p.permission.key).sort(), userCount: _count.users };
 }
@@ -26,12 +26,12 @@ function shape(role: { permissions: Array<{ permission: { key: string } }>; _cou
 @Injectable()
 export class RolesService {
   async list(actor: RequestActor) {
-    const roles = await prisma.role.findMany({ where: { companyId: actor.companyId }, select: roleSelect, orderBy: [{ isSystem: "desc" }, { name: "asc" }] });
+    const roles = await prisma.role.findMany({ where: { tenantId: actor.tenantId }, select: roleSelect, orderBy: [{ isSystem: "desc" }, { name: "asc" }] });
     return roles.map(shape);
   }
 
   async get(actor: RequestActor, id: string) {
-    const role = await prisma.role.findFirst({ where: { id, companyId: actor.companyId }, select: roleSelect });
+    const role = await prisma.role.findFirst({ where: { id, tenantId: actor.tenantId }, select: roleSelect });
     if (!role) throw new NotFoundError("Rôle");
     return shape(role);
   }
@@ -44,7 +44,7 @@ export class RolesService {
   private async resolvePermissions(db: DbClient, keys: string[]): Promise<string[]> {
     const unique = [...new Set(keys)];
     if (unique.includes(WILDCARD_PERMISSION)) {
-      throw new ValidationError("Le joker ne peut être accordé qu'au super administrateur", [{ path: "body.permissionKeys", message: "Joker interdit" }]);
+      throw new ValidationError("Le joker est réservé au rôle administrateur de la pharmacie", [{ path: "body.permissionKeys", message: "Joker interdit" }]);
     }
     const rows = await db.permission.findMany({ where: { key: { in: unique } }, select: { id: true, key: true } });
     if (rows.length !== unique.length) {
@@ -60,10 +60,10 @@ export class RolesService {
       const permissionIds = await this.resolvePermissions(tx, input.permissionKeys);
       const role = await tx.role.create({
         data: {
-          companyId: actor.companyId,
+          tenantId: actor.tenantId,
           code: input.code,
           name: input.name,
-          nameAr: input.nameAr ?? null,
+          nameEn: input.nameEn ?? null,
           description: input.description ?? null,
           isSystem: false,
           permissions: { create: permissionIds.map((permissionId) => ({ permissionId })) },
@@ -84,23 +84,23 @@ export class RolesService {
 
   async update(actor: RequestActor, id: string, input: UpdateRoleInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const before = await tx.role.findFirst({ where: { id, companyId: actor.companyId }, select: roleSelect });
+      const before = await tx.role.findFirst({ where: { id, tenantId: actor.tenantId }, select: roleSelect });
       if (!before) throw new NotFoundError("Rôle");
-      if (before.code === SUPER_ADMIN_ROLE) {
-        throw new BusinessRuleError("Le rôle super administrateur ne peut pas être modifié", "IMMUTABLE_RECORD", { messageKey: "errors.superAdminImmutable" });
+      if (before.code === TENANT_ADMIN_ROLE) {
+        throw new BusinessRuleError("Le rôle administrateur de la pharmacie ne peut pas être modifié", "IMMUTABLE_RECORD", { messageKey: "errors.tenantAdminImmutable" });
       }
       const permissionIds = input.permissionKeys ? await this.resolvePermissions(tx, input.permissionKeys) : null;
       const after = await tx.role.update({
         where: { id },
         data: {
           ...(input.name !== undefined ? { name: input.name } : {}),
-          ...(input.nameAr !== undefined ? { nameAr: input.nameAr } : {}),
+          ...(input.nameEn !== undefined ? { nameEn: input.nameEn } : {}),
           ...(input.description !== undefined ? { description: input.description } : {}),
           ...(permissionIds ? { permissions: { deleteMany: {}, create: permissionIds.map((permissionId) => ({ permissionId })) } } : {}),
         },
         select: roleSelect,
       });
-      const flat = (r: typeof before) => ({ name: r.name, nameAr: r.nameAr, description: r.description, permissionKeys: r.permissions.map((p) => p.permission.key).sort() });
+      const flat = (r: typeof before) => ({ name: r.name, nameEn: r.nameEn, description: r.description, permissionKeys: r.permissions.map((p) => p.permission.key).sort() });
       await recordAudit(tx, auditor, {
         action: "UPDATE",
         module: "roles",
@@ -115,7 +115,7 @@ export class RolesService {
 
   async remove(actor: RequestActor, id: string, auditor: AuditActor): Promise<void> {
     await transaction(async (tx) => {
-      const role = await tx.role.findFirst({ where: { id, companyId: actor.companyId }, select: { id: true, code: true, name: true, isSystem: true, _count: { select: { users: true } } } });
+      const role = await tx.role.findFirst({ where: { id, tenantId: actor.tenantId }, select: { id: true, code: true, name: true, isSystem: true, _count: { select: { users: true } } } });
       if (!role) throw new NotFoundError("Rôle");
       if (role.isSystem) throw new BusinessRuleError("Un rôle système ne peut pas être supprimé", "IMMUTABLE_RECORD", { messageKey: "errors.systemRoleImmutable" });
       if (role._count.users > 0) throw new BusinessRuleError("Ce rôle est encore attribué à des utilisateurs", "CONFLICT", { messageKey: "errors.roleInUse" });

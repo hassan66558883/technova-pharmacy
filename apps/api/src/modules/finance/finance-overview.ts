@@ -1,4 +1,4 @@
-import { money } from "@medpharma/shared";
+import { money } from "@technova/shared";
 import { prisma } from "../../core/db.js";
 import { m, OPEN_INVOICE_STATUSES } from "./common.js";
 
@@ -22,16 +22,16 @@ export interface FinanceOverview {
  * Le solde de tous les comptes d'un type : ouverture + Σ entrées − Σ sorties.
  * Le mouvement OPENING est exclu — il porte déjà l'ouverture.
  */
-async function balanceOf(companyId: string, kind: "CASH" | "BANK"): Promise<string> {
+async function balanceOf(tenantId: string, kind: "CASH" | "BANK"): Promise<string> {
   const movementWhere = {
-    companyId,
+    tenantId,
     movementType: { not: "OPENING" },
     ...(kind === "CASH" ? { cashAccountId: { not: null } } : { bankAccountId: { not: null } }),
   } as const;
   const [opening, byDirection] = await Promise.all([
     kind === "CASH"
-      ? prisma.cashAccount.aggregate({ where: { companyId, status: "ACTIVE" }, _sum: { openingBalance: true } })
-      : prisma.bankAccount.aggregate({ where: { companyId, status: "ACTIVE" }, _sum: { openingBalance: true } }),
+      ? prisma.cashAccount.aggregate({ where: { tenantId, status: "ACTIVE" }, _sum: { openingBalance: true } })
+      : prisma.bankAccount.aggregate({ where: { tenantId, status: "ACTIVE" }, _sum: { openingBalance: true } }),
     prisma.treasuryMovement.groupBy({ by: ["direction"], where: movementWhere, _sum: { amount: true } }),
   ]);
   const totalIn = m(byDirection.find((row) => row.direction === "IN")?._sum.amount);
@@ -39,23 +39,23 @@ async function balanceOf(companyId: string, kind: "CASH" | "BANK"): Promise<stri
   return money.add(m(opening._sum.openingBalance), money.subtract(totalIn, totalOut));
 }
 
-export async function financeOverview(companyId: string): Promise<FinanceOverview> {
+export async function financeOverview(tenantId: string): Promise<FinanceOverview> {
   const now = new Date();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const [payables, collections, cashBalance, bankBalance] = await Promise.all([
-    prisma.supplierInvoice.aggregate({ where: { companyId, status: { in: [...OPEN_INVOICE_STATUSES] } }, _sum: { balance: true } }),
-    prisma.payment.aggregate({ where: { companyId, direction: "IN", status: "CONFIRMED", paidAt: { gte: monthStart } }, _sum: { amountBase: true } }),
-    balanceOf(companyId, "CASH"),
-    balanceOf(companyId, "BANK"),
+    prisma.supplierInvoice.aggregate({ where: { tenantId, status: { in: [...OPEN_INVOICE_STATUSES] } }, _sum: { balance: true } }),
+    prisma.payment.aggregate({ where: { tenantId, direction: "IN", status: "CONFIRMED", paidAt: { gte: monthStart } }, _sum: { amountBase: true } }),
+    balanceOf(tenantId, "CASH"),
+    balanceOf(tenantId, "BANK"),
   ]);
   return { payables: m(payables._sum.balance), cashBalance, bankBalance, collections: m(collections._sum.amountBase) };
 }
 
 /** Paiements à autoriser et dépenses à approuver : le compteur d'approbations de la finance. */
-export async function pendingFinanceApprovals(companyId: string): Promise<number> {
+export async function pendingFinanceApprovals(tenantId: string): Promise<number> {
   const [payments, expenses] = await Promise.all([
-    prisma.payment.count({ where: { companyId, status: "PENDING_APPROVAL" } }),
-    prisma.expense.count({ where: { companyId, status: "SUBMITTED" } }),
+    prisma.payment.count({ where: { tenantId, status: "PENDING_APPROVAL" } }),
+    prisma.expense.count({ where: { tenantId, status: "SUBMITTED" } }),
   ]);
   return payments + expenses;
 }

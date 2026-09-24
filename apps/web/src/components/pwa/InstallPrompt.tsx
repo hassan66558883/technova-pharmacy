@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/Button";
  * installée.
  */
 
-const DISMISSED_KEY = "medpharma.installPrompt.dismissed";
+const DISMISSED_KEY = "technova.installPrompt.dismissed";
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;

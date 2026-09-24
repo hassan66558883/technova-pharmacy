@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { money, quantity } from "@medpharma/shared";
+import { money, quantity } from "@technova/shared";
 import type { AuditActor } from "../../core/audit.js";
 import { prisma, transaction } from "../../core/db.js";
 import { logger } from "../../core/logger.js";
@@ -72,7 +72,7 @@ export class ExpiryService {
   ) {}
 
   /** Lignes (lot × entrepôt) avec du stock en main, hors lots détruits. */
-  private async stockedBatches(companyId: string, warehouseId?: string, maxDays?: number): Promise<ExpiryItem[]> {
+  private async stockedBatches(tenantId: string, warehouseId?: string, maxDays?: number): Promise<ExpiryItem[]> {
     const rows = await prisma.$queryRaw<ExpiryRow[]>`
       SELECT b.id AS batch_id, b.batch_number, b.status, b.expires_at, b.unit_cost::text AS unit_cost,
              p.id AS product_id, p.code AS product_code, p.name AS product_name,
@@ -82,7 +82,7 @@ export class ExpiryService {
       JOIN inventory_batches b ON b.id = sl.batch_id
       JOIN products p ON p.id = sl.product_id
       JOIN warehouses w ON w.id = sl.warehouse_id
-      WHERE sl.company_id = ${companyId}::uuid
+      WHERE sl.tenant_id = ${tenantId}::uuid
         AND b.status <> 'DESTROYED'
         AND (${warehouseId ?? null}::uuid IS NULL OR sl.warehouse_id = ${warehouseId ?? null}::uuid)
         AND (${maxDays ?? null}::int IS NULL OR b.expires_at <= ${maxDays === undefined ? null : dayOffset(maxDays)}::date)
@@ -111,8 +111,8 @@ export class ExpiryService {
     });
   }
 
-  async dashboard(companyId: string, warehouseId?: string) {
-    const items = await this.stockedBatches(companyId, warehouseId, 90);
+  async dashboard(tenantId: string, warehouseId?: string) {
+    const items = await this.stockedBatches(tenantId, warehouseId, 90);
     const expired = emptyBucket();
     const within30 = emptyBucket();
     const within60 = emptyBucket();
@@ -130,31 +130,31 @@ export class ExpiryService {
    * La passe d'expiration : lots périmés → EXPIRED (audité), puis alertes
    * EXPIRED / EXPIRING / LOW_STOCK / OUT_OF_STOCK dédoublonnées par jour.
    */
-  async runPass(companyId: string, auditor: AuditActor) {
+  async runPass(tenantId: string, auditor: AuditActor) {
     const today = dayOffset(0);
     const day = isoDate(today);
     const result = { expiredMarked: 0, notifications: { expired: 0, expiring: 0, lowStock: 0, outOfStock: 0 } };
 
-    const overdue = await prisma.inventoryBatch.findMany({ where: { companyId, status: { in: [...LIVE_BATCH_STATUSES] }, expiresAt: { lt: today } }, select: { id: true } });
+    const overdue = await prisma.inventoryBatch.findMany({ where: { tenantId, status: { in: [...LIVE_BATCH_STATUSES] }, expiresAt: { lt: today } }, select: { id: true } });
     for (const batch of overdue) {
       try {
-        await transaction((tx) => this.stock.setBatchStatus(tx, { companyId, userId: auditor.id }, batch.id, "EXPIRED", { reason: `Date d'expiration dépassée le ${day}` }, auditor));
+        await transaction((tx) => this.stock.setBatchStatus(tx, { tenantId, userId: auditor.id }, batch.id, "EXPIRED", { reason: `Date d'expiration dépassée le ${day}` }, auditor));
         result.expiredMarked += 1;
       } catch (error) {
         logger.error({ err: error, batchId: batch.id }, "passage en EXPIRED échoué");
       }
     }
 
-    if (await this.settings.getBoolean(prisma, companyId, "notifications.expiryEnabled")) {
-      const warningDays = await this.settings.getNumber(prisma, companyId, "stock.expiryWarningDays");
-      const items = await this.stockedBatches(companyId, undefined, warningDays);
+    if (await this.settings.getBoolean(prisma, tenantId, "notifications.expiryEnabled")) {
+      const warningDays = await this.settings.getNumber(prisma, tenantId, "stock.expiryWarningDays");
+      const items = await this.stockedBatches(tenantId, undefined, warningDays);
       const seen = new Set<string>();
       for (const item of items) {
         if (seen.has(item.batchId)) continue;
         seen.add(item.batchId);
         const expired = item.daysLeft < 0 || item.status === "EXPIRED";
         const created = await this.notifications.notify(prisma, {
-          companyId,
+          tenantId,
           permission: "stock.view",
           type: expired ? "EXPIRED" : "EXPIRING",
           severity: expired ? "critical" : "warning",
@@ -172,12 +172,12 @@ export class ExpiryService {
       }
     }
 
-    if (await this.settings.getBoolean(prisma, companyId, "notifications.lowStockEnabled")) {
+    if (await this.settings.getBoolean(prisma, tenantId, "notifications.lowStockEnabled")) {
       const rows = await prisma.$queryRaw<Array<{ product_id: string; code: string; name: string; on_hand: string; min_stock: string; reorder_point: string }>>`
         SELECT p.id AS product_id, p.code, p.name, COALESCE(SUM(sl.quantity_on_hand), 0)::text AS on_hand, p.min_stock::text AS min_stock, p.reorder_point::text AS reorder_point
         FROM products p
         LEFT JOIN stock_levels sl ON sl.product_id = p.id
-        WHERE p.company_id = ${companyId}::uuid AND p.deleted_at IS NULL AND p.status = 'ACTIVE' AND (p.min_stock > 0 OR p.reorder_point > 0)
+        WHERE p.tenant_id = ${tenantId}::uuid AND p.deleted_at IS NULL AND p.status = 'ACTIVE' AND (p.min_stock > 0 OR p.reorder_point > 0)
         GROUP BY p.id, p.code, p.name, p.min_stock, p.reorder_point
       `;
       for (const row of rows) {
@@ -188,7 +188,7 @@ export class ExpiryService {
         const low = !out && quantity.isPositive(threshold) && quantity.compare(onHand, threshold) <= 0;
         if (!out && !low) continue;
         const created = await this.notifications.notify(prisma, {
-          companyId,
+          tenantId,
           permission: "stock.view",
           type: out ? "OUT_OF_STOCK" : "LOW_STOCK",
           severity: out ? "critical" : "warning",

@@ -1,4 +1,4 @@
-import { PURCHASE_RETURN_STATUSES } from "@medpharma/shared";
+import { PURCHASE_RETURN_STATUSES } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";

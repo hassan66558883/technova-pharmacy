@@ -1,12 +1,13 @@
 import { Injectable } from "@nestjs/common";
-import { REPORT_CATALOGUE, findReport, type ReportDefinition, type ReportFilterKey, type ReportPayload, type ReportQuery } from "@medpharma/shared";
+import { REPORT_CATALOGUE, findReport, type ReportDefinition, type ReportFilterKey, type ReportPayload, type ReportQuery } from "@technova/shared";
 import { recordAudit, type AuditActor } from "../../core/audit.js";
+import { assertBranchAccess, assertWarehouseAccess } from "../../core/branches.js";
 import type { RequestActor } from "../../core/context.js";
 import { prisma, transaction } from "../../core/db.js";
 import { NotFoundError } from "../../core/errors.js";
 import { SettingsService } from "../settings/settings.service.js";
 import { ReportExportService, type ReportFile } from "./report-export.service.js";
-import { totalsOf } from "./reports.common.js";
+import { totalsOf, type ScopedQuery } from "./reports.common.js";
 import * as finance from "./reports.finance.js";
 import * as procurement from "./reports.procurement.js";
 import * as sales from "./reports.sales.js";
@@ -14,13 +15,17 @@ import * as stock from "./reports.stock.js";
 import type { ReportBody } from "./reports.types.js";
 
 /**
- * Le service des rapports (§33, §34).
+ * Le service des rapports.
  *
  * Chaque rapport est une fonction qui rend des colonnes typées et des lignes ;
  * le service ajoute l'enveloppe commune — titre, période, filtres résolus en
  * libellés, ligne de totaux, devise — et, pour un export, passe le tout à
  * l'exportateur générique. Le catalogue est la seule liste : le menu du client
  * en est construit, et un slug absent du catalogue n'existe pas.
+ *
+ * Un utilisateur limité à certaines agences ne voit, dans chaque rapport, que
+ * leurs ventes, leur stock et leurs dépenses ; demander une autre agence est
+ * refusé (403), pas vidé en silence.
  */
 
 /** Le titre français d'un rapport : c'est lui que porte le fichier exporté. */
@@ -29,9 +34,11 @@ const TITLES: Record<string, string> = {
   "ventes/mensuelles": "Ventes mensuelles",
   "ventes/par-produit": "Ventes par produit",
   "ventes/par-client": "Ventes par client",
-  "ventes/par-commercial": "Ventes par commercial",
+  "ventes/par-caissier": "Ventes par caissier",
   "ventes/par-categorie": "Ventes par catégorie",
-  "ventes/par-entrepot": "Ventes par entrepôt",
+  "ventes/par-agence": "Ventes par agence",
+  "ventes/par-mode-paiement": "Ventes par mode de paiement",
+  "ventes/retours": "Retours clients",
   "stocks/etat": "État du stock",
   "stocks/valorisation": "Valorisation du stock",
   "stocks/mouvements": "Mouvements de stock",
@@ -54,7 +61,7 @@ const TITLES: Record<string, string> = {
   "achats/performance-fournisseurs": "Performance des fournisseurs",
 };
 
-type ReportRunner = (companyId: string, query: ReportQuery, context: { slowMovingDays: number }) => Promise<ReportBody>;
+type ReportRunner = (tenantId: string, query: ScopedQuery, context: { slowMovingDays: number }) => Promise<ReportBody>;
 
 /** Une entrée par rapport : le slug appelle sa fonction, rien d'autre. */
 const RUNNERS: Record<string, ReportRunner> = {
@@ -62,9 +69,11 @@ const RUNNERS: Record<string, ReportRunner> = {
   "ventes/mensuelles": (c, qy) => sales.salesMonthly(c, qy),
   "ventes/par-produit": (c, qy) => sales.salesByProduct(c, qy),
   "ventes/par-client": (c, qy) => sales.salesByCustomer(c, qy),
-  "ventes/par-commercial": (c, qy) => sales.salesByRep(c, qy),
+  "ventes/par-caissier": (c, qy) => sales.salesByCashier(c, qy),
   "ventes/par-categorie": (c, qy) => sales.salesByCategory(c, qy),
-  "ventes/par-entrepot": (c, qy) => sales.salesByWarehouse(c, qy),
+  "ventes/par-agence": (c, qy) => sales.salesByBranch(c, qy),
+  "ventes/par-mode-paiement": (c, qy) => sales.salesByPaymentMethod(c, qy),
+  "ventes/retours": (c, qy) => sales.customerReturns(c, qy),
 
   "stocks/etat": (c, qy) => stock.stockStatus(c, qy),
   "stocks/valorisation": (c, qy) => stock.stockValuation(c, qy),
@@ -113,13 +122,18 @@ export class ReportsService {
     const runner = RUNNERS[slug];
     if (!definition || !runner) throw new NotFoundError("Rapport");
 
+    // Les agences visibles : celle demandée (si permise), sinon toutes celles de l'utilisateur.
+    assertBranchAccess(actor, query.branchId);
+    if (query.warehouseId) await assertWarehouseAccess(prisma, actor, query.warehouseId);
+    const scoped: ScopedQuery = { ...query, branchIds: query.branchId ? [query.branchId] : actor.branchIds };
+
     const [slowMovingDays, company, appliedFilters] = await Promise.all([
-      this.settings.getNumber(prisma, actor.companyId, "stock.slowMovingDays"),
-      prisma.company.findUnique({ where: { id: actor.companyId }, select: { currency: true } }),
-      this.resolveFilters(actor.companyId, definition, query),
+      this.settings.getNumber(prisma, actor.tenantId, "stock.slowMovingDays"),
+      prisma.tenant.findUnique({ where: { id: actor.tenantId }, select: { currency: true } }),
+      this.resolveFilters(actor.tenantId, definition, query),
     ]);
 
-    const body = await runner(actor.companyId, query, { slowMovingDays });
+    const body = await runner(actor.tenantId, scoped, { slowMovingDays });
     return {
       slug,
       group: definition.group,
@@ -141,7 +155,7 @@ export class ReportsService {
   async export(actor: RequestActor, slug: string, query: ReportQuery, auditor: AuditActor): Promise<ReportFile> {
     const format = query.format === "xlsx" || query.format === "pdf" ? query.format : "csv";
     const report = await this.run(actor, slug, query);
-    const company = format === "pdf" ? await prisma.company.findUnique({ where: { id: actor.companyId }, select: { name: true, legalName: true } }) : null;
+    const company = format === "pdf" ? await prisma.tenant.findUnique({ where: { id: actor.tenantId }, select: { name: true, legalName: true } }) : null;
     const file = await this.exporter.build(report, format, { companyName: company?.legalName || company?.name, generatedBy: actor.fullName });
     await transaction((tx) =>
       recordAudit(tx, auditor, {
@@ -161,7 +175,7 @@ export class ReportsService {
    * central » plutôt qu'un identifiant. L'en-tête d'impression et celui du
    * fichier exporté les reprennent tels quels.
    */
-  private async resolveFilters(companyId: string, definition: ReportDefinition, query: ReportQuery): Promise<Array<{ key: ReportFilterKey; label: string }>> {
+  private async resolveFilters(tenantId: string, definition: ReportDefinition, query: ReportQuery): Promise<Array<{ key: ReportFilterKey; label: string }>> {
     const accepted = new Set<ReportFilterKey>(definition.filters);
     const out: Array<{ key: ReportFilterKey; label: string }> = [];
     const named = async (key: ReportFilterKey, id: string | undefined, prefix: string, lookup: (id: string) => Promise<string | null>) => {
@@ -171,28 +185,32 @@ export class ReportsService {
     };
 
     await Promise.all([
+      named("branchId", query.branchId, "Agence", async (id) => {
+        const row = await prisma.branch.findFirst({ where: { id, tenantId }, select: { code: true, name: true } });
+        return row ? `${row.code} — ${row.name}` : null;
+      }),
       named("warehouseId", query.warehouseId, "Entrepôt", async (id) => {
-        const row = await prisma.warehouse.findFirst({ where: { id, companyId }, select: { code: true, name: true } });
+        const row = await prisma.warehouse.findFirst({ where: { id, tenantId }, select: { code: true, name: true } });
         return row ? `${row.code} — ${row.name}` : null;
       }),
       named("customerId", query.customerId, "Client", async (id) => {
-        const row = await prisma.customer.findFirst({ where: { id, companyId }, select: { code: true, name: true } });
+        const row = await prisma.customer.findFirst({ where: { id, tenantId }, select: { code: true, name: true } });
         return row ? `${row.code} — ${row.name}` : null;
       }),
       named("supplierId", query.supplierId, "Fournisseur", async (id) => {
-        const row = await prisma.supplier.findFirst({ where: { id, companyId }, select: { code: true, name: true } });
+        const row = await prisma.supplier.findFirst({ where: { id, tenantId }, select: { code: true, name: true } });
         return row ? `${row.code} — ${row.name}` : null;
       }),
       named("productId", query.productId, "Produit", async (id) => {
-        const row = await prisma.product.findFirst({ where: { id, companyId }, select: { code: true, name: true } });
+        const row = await prisma.product.findFirst({ where: { id, tenantId }, select: { code: true, name: true } });
         return row ? `${row.code} — ${row.name}` : null;
       }),
       named("categoryId", query.categoryId, "Catégorie", async (id) => {
-        const row = await prisma.productCategory.findFirst({ where: { id, companyId }, select: { name: true } });
+        const row = await prisma.productCategory.findFirst({ where: { id, tenantId }, select: { name: true } });
         return row?.name ?? null;
       }),
-      named("salesRepId", query.salesRepId, "Commercial", async (id) => {
-        const row = await prisma.user.findFirst({ where: { id, companyId }, select: { fullName: true } });
+      named("cashierId", query.cashierId, "Caissier", async (id) => {
+        const row = await prisma.user.findFirst({ where: { id, tenantId }, select: { fullName: true } });
         return row?.fullName ?? null;
       }),
     ]);

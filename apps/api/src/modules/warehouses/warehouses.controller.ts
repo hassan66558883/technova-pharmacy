@@ -24,7 +24,7 @@ import {
   type UpdateWarehouseInput,
   type UpdateWarehouseLocationInput,
   type UpdateWarehouseZoneInput,
-} from "@medpharma/shared";
+} from "@technova/shared";
 import { z } from "zod";
 import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";

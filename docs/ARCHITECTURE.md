@@ -35,7 +35,7 @@ Navigateurs (LAN, smartphones, PWA)
    lots expirés, bloqués, rappelés, en quarantaine ou sous la durée de vie
    minimale, puis prend les lots par date d'expiration croissante (§11).
 5. **Argent exact.** Les montants circulent en chaînes décimales et sont
-   calculés en entiers (`money` de `@medpharma/shared`), stockés en
+   calculés en entiers (`money` de `@technova/shared`), stockés en
    `numeric(16,2)`. Les quantités ont trois décimales. Aucun flottant.
 6. **Deux langues, jamais l'anglais.** Le client ne contient que `fr` et `ar` ;
    l'API renvoie des messages français et une clé stable (`messageKey`) que le

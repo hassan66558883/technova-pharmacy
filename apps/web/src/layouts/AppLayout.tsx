@@ -62,7 +62,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { SUPPORTED_LANGUAGES, type LanguageCode } from "@/i18n";
 
 /**
- * L'enveloppe de l'application (§41). Bandeau vert AFRIQUE PHARMA en haut, barre
+ * L'enveloppe de l'application (§41). Bandeau vert TECHNOVA PHARMACY en haut, barre
  * latérale claire, contenu le plus sombre à l'écran. La barre ne liste que ce
  * que l'utilisateur connecté peut ouvrir : un lien qui apparaît fonctionne.
  */
@@ -180,7 +180,7 @@ export const NAV_SECTIONS: NavSection[] = [
 ];
 
 const APP_VERSION = "1.0";
-const COLLAPSE_KEY = "medpharma.sidebarCollapsed";
+const COLLAPSE_KEY = "technova.sidebarCollapsed";
 
 function readCollapsed(): boolean {
   try {
@@ -238,10 +238,10 @@ export function AppLayout() {
           <img src={user.companyLogoUrl} alt={user.companyName ?? "Afrique Pharma"} className={wide ? "h-11 w-full object-contain object-left rtl:object-right" : "size-9 object-contain"} />
         ) : (
           <span className="flex items-center gap-2.5">
-            <img src="/brand/mark.png" alt={wide ? "" : "AFRIQUE PHARMA"} className="size-10 shrink-0" />
+            <img src="/brand/mark.png" alt={wide ? "" : "TECHNOVA PHARMACY"} className="size-10 shrink-0" />
             {wide ? (
               <span className="flex flex-col leading-tight">
-                <span className="text-brand-600 text-[17px] font-extrabold tracking-wide">AFRIQUE PHARMA</span>
+                <span className="text-brand-600 text-[17px] font-extrabold tracking-wide">TECHNOVA PHARMACY</span>
                 <span className="text-ink-500 text-[10.5px] font-semibold">{t("common.brandTagline")}</span>
               </span>
             ) : null}

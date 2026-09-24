@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import type { CreatePaymentMethodInput, ListPaymentMethodsQuery, UpdatePaymentMethodInput } from "@medpharma/shared";
+import type { CreatePaymentMethodInput, ListPaymentMethodsQuery, UpdatePaymentMethodInput } from "@technova/shared";
 import { recordAudit, type AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { prisma, transaction, type DbClient } from "../../core/db.js";
@@ -19,7 +19,7 @@ import { bankAccountOf, cashAccountOf, pct } from "./common.js";
  */
 
 const methodSelect = {
-  id: true, code: true, name: true, nameAr: true, kind: true, providerName: true, providerConfig: true, requiresReference: true, feePercent: true, status: true,
+  id: true, code: true, name: true, kind: true, providerName: true, providerConfig: true, requiresReference: true, availableAtPos: true, sortOrder: true, feePercent: true, status: true,
   cashAccountId: true, bankAccountId: true, createdAt: true, updatedAt: true,
   cashAccount: { select: { id: true, code: true, name: true, currency: true } },
   bankAccount: { select: { id: true, code: true, bankName: true, accountNumber: true, currency: true } },
@@ -32,11 +32,12 @@ export function shapePaymentMethod(row: MethodRow) {
     id: row.id,
     code: row.code,
     name: row.name,
-    nameAr: row.nameAr,
     kind: row.kind,
     providerName: row.providerName,
     providerConfig: (row.providerConfig ?? null) as Record<string, unknown> | null,
     requiresReference: row.requiresReference,
+    availableAtPos: row.availableAtPos,
+    sortOrder: row.sortOrder,
     feePercent: pct(row.feePercent),
     status: row.status,
     cashAccountId: row.cashAccountId,
@@ -54,39 +55,39 @@ export type PaymentMethodView = ReturnType<typeof shapePaymentMethod>;
 export class PaymentMethodsService {
   async list(actor: RequestActor, query: ListPaymentMethodsQuery) {
     const where: Prisma.PaymentMethodWhereInput = {
-      companyId: actor.companyId,
+      tenantId: actor.tenantId,
       ...(query.kind ? { kind: query.kind } : {}),
       ...(query.status ? { status: query.status } : {}),
       ...(query.q ? { OR: [{ code: { contains: query.q, mode: "insensitive" } }, { name: { contains: query.q, mode: "insensitive" } }, { providerName: { contains: query.q, mode: "insensitive" } }] } : {}),
     };
     const [rows, total] = await Promise.all([
-      prisma.paymentMethod.findMany({ where, select: methodSelect, orderBy: { code: "asc" }, skip: (query.page - 1) * query.pageSize, take: query.pageSize }),
+      prisma.paymentMethod.findMany({ where, select: methodSelect, orderBy: [{ sortOrder: "asc" }, { code: "asc" }], skip: (query.page - 1) * query.pageSize, take: query.pageSize }),
       prisma.paymentMethod.count({ where }),
     ]);
     return { data: rows.map(shapePaymentMethod), total };
   }
 
   async get(actor: RequestActor, id: string) {
-    return shapePaymentMethod(await loadMethod(prisma, actor.companyId, id));
+    return shapePaymentMethod(await loadMethod(prisma, actor.tenantId, id));
   }
 
   /** Un mode va vers une caisse ou vers une banque, jamais vers les deux. */
-  private async checkAccounts(db: DbClient, companyId: string, input: { cashAccountId?: string | null; bankAccountId?: string | null }) {
+  private async checkAccounts(db: DbClient, tenantId: string, input: { cashAccountId?: string | null; bankAccountId?: string | null }) {
     if (input.cashAccountId && input.bankAccountId) {
       throw new BusinessRuleError("Un mode de paiement pointe vers une caisse ou vers une banque, jamais les deux", "BUSINESS_RULE", { messageKey: "errors.oneTreasuryAccount" });
     }
-    if (input.cashAccountId) await cashAccountOf(db, companyId, input.cashAccountId);
-    if (input.bankAccountId) await bankAccountOf(db, companyId, input.bankAccountId);
+    if (input.cashAccountId) await cashAccountOf(db, tenantId, input.cashAccountId);
+    if (input.bankAccountId) await bankAccountOf(db, tenantId, input.bankAccountId);
   }
 
   async create(actor: RequestActor, input: CreatePaymentMethodInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      await this.checkAccounts(tx, actor.companyId, input);
+      await this.checkAccounts(tx, actor.tenantId, input);
       const created = await tx.paymentMethod.create({
         data: {
-          companyId: actor.companyId, code: input.code, name: input.name, nameAr: input.nameAr ?? null, kind: input.kind,
+          tenantId: actor.tenantId, code: input.code, name: input.name, kind: input.kind,
           providerName: input.providerName ?? null, providerConfig: (input.providerConfig ?? undefined) as Prisma.InputJsonValue | undefined,
-          requiresReference: input.requiresReference, feePercent: input.feePercent, status: input.status,
+          requiresReference: input.requiresReference, availableAtPos: input.availableAtPos, sortOrder: input.sortOrder, feePercent: input.feePercent, status: input.status,
           cashAccountId: input.cashAccountId ?? null, bankAccountId: input.bankAccountId ?? null,
         },
         select: methodSelect,
@@ -98,8 +99,8 @@ export class PaymentMethodsService {
 
   async update(actor: RequestActor, id: string, input: UpdatePaymentMethodInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const before = await loadMethod(tx, actor.companyId, id);
-      await this.checkAccounts(tx, actor.companyId, {
+      const before = await loadMethod(tx, actor.tenantId, id);
+      await this.checkAccounts(tx, actor.tenantId, {
         cashAccountId: input.cashAccountId !== undefined ? input.cashAccountId : before.cashAccountId,
         bankAccountId: input.bankAccountId !== undefined ? input.bankAccountId : before.bankAccountId,
       });
@@ -108,11 +109,12 @@ export class PaymentMethodsService {
         data: {
           ...(input.code !== undefined ? { code: input.code } : {}),
           ...(input.name !== undefined ? { name: input.name } : {}),
-          ...(input.nameAr !== undefined ? { nameAr: input.nameAr } : {}),
           ...(input.kind !== undefined ? { kind: input.kind } : {}),
           ...(input.providerName !== undefined ? { providerName: input.providerName } : {}),
           ...(input.providerConfig !== undefined ? { providerConfig: (input.providerConfig ?? Prisma.DbNull) as Prisma.InputJsonValue } : {}),
           ...(input.requiresReference !== undefined ? { requiresReference: input.requiresReference } : {}),
+          ...(input.availableAtPos !== undefined ? { availableAtPos: input.availableAtPos } : {}),
+          ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
           ...(input.feePercent !== undefined ? { feePercent: input.feePercent } : {}),
           ...(input.status !== undefined ? { status: input.status } : {}),
           ...(input.cashAccountId !== undefined ? { cashAccountId: input.cashAccountId } : {}),
@@ -128,7 +130,7 @@ export class PaymentMethodsService {
   /** Un mode déjà utilisé se désactive, il ne se supprime pas. */
   async remove(actor: RequestActor, id: string, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const method = await loadMethod(tx, actor.companyId, id);
+      const method = await loadMethod(tx, actor.tenantId, id);
       const used = await tx.payment.count({ where: { paymentMethodId: id } });
       if (used > 0) throw new BusinessRuleError(`Le mode ${method.code} porte ${used} paiement(s) : désactivez-le au lieu de le supprimer`, "BUSINESS_RULE", { messageKey: "errors.paymentMethodInUse", messageParams: { count: used } });
       await tx.paymentMethod.delete({ where: { id } });
@@ -138,15 +140,15 @@ export class PaymentMethodsService {
   }
 }
 
-async function loadMethod(db: DbClient, companyId: string, id: string): Promise<MethodRow> {
-  const row = await db.paymentMethod.findFirst({ where: { id, companyId }, select: methodSelect });
+async function loadMethod(db: DbClient, tenantId: string, id: string): Promise<MethodRow> {
+  const row = await db.paymentMethod.findFirst({ where: { id, tenantId }, select: methodSelect });
   if (!row) throw new NotFoundError("Mode de paiement");
   return row;
 }
 
 /** Le mode tel que les paiements en ont besoin : actif, avec son compte et ses exigences. */
-export async function activeMethodOf(db: DbClient, companyId: string, id: string): Promise<MethodRow> {
-  const method = await loadMethod(db, companyId, id);
+export async function activeMethodOf(db: DbClient, tenantId: string, id: string): Promise<MethodRow> {
+  const method = await loadMethod(db, tenantId, id);
   if (method.status !== "ACTIVE") throw new BusinessRuleError(`Le mode de paiement ${method.name} est inactif`, "BUSINESS_RULE", { messageKey: "errors.paymentMethodInactive", messageParams: { method: method.name } });
   return method;
 }

@@ -1,4 +1,4 @@
-import type { AuthenticatedUser } from "@medpharma/shared";
+import type { AuthenticatedUser } from "@technova/shared";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { changeLanguage, currentLanguage, isLanguage } from "@/i18n";
 import { api, onUnauthenticated, refreshSession, setAccessToken } from "@/services/api";

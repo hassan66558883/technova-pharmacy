@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 /**
  * « Nouvelle version disponible » (§42).
  *
- * `main.tsx` enregistre le service worker et émet `medpharma:sw-update` quand
+ * `main.tsx` enregistre le service worker et émet `technova:sw-update` quand
  * une version attend ; ce composant l'écoute. Le découplage évite d'appeler
  * `registerSW` deux fois et laisse l'enregistrement là où il doit être : avant
  * le premier rendu.
@@ -25,8 +25,8 @@ export function UpdateToast() {
       const detail = (event as CustomEvent<UpdateDetail>).detail;
       if (detail?.apply) setApply(() => detail.apply);
     };
-    window.addEventListener("medpharma:sw-update", onUpdate);
-    return () => window.removeEventListener("medpharma:sw-update", onUpdate);
+    window.addEventListener("technova:sw-update", onUpdate);
+    return () => window.removeEventListener("technova:sw-update", onUpdate);
   }, []);
 
   if (!apply) return null;

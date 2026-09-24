@@ -21,7 +21,7 @@ applyTheme(readTheme());
 const updateSW = registerSW({
   immediate: true,
   onNeedRefresh() {
-    window.dispatchEvent(new CustomEvent("medpharma:sw-update", { detail: { apply: () => void updateSW(true) } }));
+    window.dispatchEvent(new CustomEvent("technova:sw-update", { detail: { apply: () => void updateSW(true) } }));
   },
 });
 

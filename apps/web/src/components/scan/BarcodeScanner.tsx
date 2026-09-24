@@ -182,7 +182,7 @@ export function BarcodeScanner({ onDetected, once = true, autoStart = false, cla
 
 /**
  * Ce qu'un code lu désigne. Le QR d'une livraison est une URL de vérification
- * (`/verification/<jeton>`) ; les QR internes portent un préfixe `medpharma:`.
+ * (`/verification/<jeton>`) ; les QR internes portent un préfixe `technova:`.
  * Tout le reste est un code-barres produit.
  */
 export type ScanTarget =
@@ -193,8 +193,8 @@ export type ScanTarget =
 
 export function interpretScan(value: string): ScanTarget {
   const raw = value.trim();
-  if (raw.startsWith("medpharma:product:")) return { kind: "product", code: raw.slice("medpharma:product:".length) };
-  if (raw.startsWith("medpharma:batch:")) return { kind: "batch", id: raw.slice("medpharma:batch:".length) };
+  if (raw.startsWith("technova:product:")) return { kind: "product", code: raw.slice("technova:product:".length) };
+  if (raw.startsWith("technova:batch:")) return { kind: "batch", id: raw.slice("technova:batch:".length) };
   const verification = /\/verification\/([0-9a-f-]{36})/i.exec(raw);
   if (verification) return { kind: "delivery", qrToken: verification[1]! };
   if (/^[0-9a-f-]{36}$/i.test(raw)) return { kind: "delivery", qrToken: raw };

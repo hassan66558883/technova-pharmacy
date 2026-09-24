@@ -1,4 +1,4 @@
-import { money, quantity } from "@medpharma/shared";
+import { money, quantity } from "@technova/shared";
 
 /**
  * FEFO — First Expired, First Out (§11). Logique pure, sans base : reçoit les

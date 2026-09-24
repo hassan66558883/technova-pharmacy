@@ -14,37 +14,41 @@ import {
   type UpdateWarehouseInput,
   type UpdateWarehouseLocationInput,
   type UpdateWarehouseZoneInput,
-} from "@medpharma/shared";
+} from "@technova/shared";
 import { diffFields, recordAudit, type AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { prisma, transaction, type DbClient } from "../../core/db.js";
 import { BusinessRuleError, ForbiddenError, NotFoundError } from "../../core/errors.js";
+import { assertBranchAccess, branchWhere } from "../../core/branches.js";
+import { assertWithinLimit } from "../../core/license.js";
 import { hasPermission } from "../../core/permissions.js";
 
 /**
- * Entrepôts, zones et emplacements (§16).
+ * Entrepôts, zones et emplacements. Chaque entrepôt appartient à une agence ;
+ * une agence a un entrepôt principal (celui où vend sa caisse par défaut).
  *
  * Le service ne touche jamais une quantité : il lit `stock_levels` pour
  * refuser d'archiver ce qui contient encore du stock, et c'est tout. Le stock
- * négatif toléré est une exception de configuration (§36) : seul un détenteur
- * de `settings.update` peut l'accorder, et l'audit le note comme tel.
+ * négatif toléré est une exception de configuration : seul un détenteur de
+ * `settings.update` peut l'accorder, et l'audit le note comme tel.
  */
 
 const warehouseSelect = {
-  id: true, code: true, name: true, nameAr: true, address: true, city: true, phone: true,
+  id: true, code: true, name: true, address: true, city: true, phone: true,
   branchId: true, managerId: true, isMain: true, allowNegativeStock: true, status: true, createdAt: true, updatedAt: true,
   manager: { select: { id: true, fullName: true, email: true } },
+  branch: { select: { id: true, code: true, name: true } },
   _count: { select: { zones: true, locations: true } },
 } as const;
 
 const zoneSelect = {
-  id: true, warehouseId: true, code: true, name: true, nameAr: true, zoneType: true, tempMin: true, tempMax: true, status: true, createdAt: true, updatedAt: true,
+  id: true, warehouseId: true, code: true, name: true, zoneType: true, tempMin: true, tempMax: true, status: true, createdAt: true, updatedAt: true,
   _count: { select: { locations: true } },
 } as const;
 
 const locationSelect = {
   id: true, warehouseId: true, zoneId: true, code: true, aisle: true, rack: true, shelf: true, bin: true, barcode: true, status: true, createdAt: true, updatedAt: true,
-  zone: { select: { id: true, code: true, name: true, nameAr: true, zoneType: true } },
+  zone: { select: { id: true, code: true, name: true, zoneType: true } },
 } as const;
 
 interface StockFigures {
@@ -52,16 +56,14 @@ interface StockFigures {
   stockValue: string;
 }
 
-type BranchRef = { id: string; name: string } | null;
-
 function shapeZone<T extends { tempMin: { toString(): string } | null; tempMax: { toString(): string } | null; _count: { locations: number } }>(zone: T) {
   const { _count, tempMin, tempMax, ...rest } = zone;
   return { ...rest, tempMin: tempMin?.toString() ?? null, tempMax: tempMax?.toString() ?? null, locationCount: _count.locations };
 }
 
-function shapeWarehouse<T extends { _count: { zones: number; locations: number } }>(warehouse: T, figures: StockFigures, branch: BranchRef) {
+function shapeWarehouse<T extends { _count: { zones: number; locations: number } }>(warehouse: T, figures: StockFigures) {
   const { _count, ...rest } = warehouse;
-  return { ...rest, branch, zoneCount: _count.zones, locationCount: _count.locations, ...figures };
+  return { ...rest, zoneCount: _count.zones, locationCount: _count.locations, ...figures };
 }
 
 @Injectable()
@@ -86,30 +88,27 @@ export class WarehousesService {
     return out;
   }
 
-  /** Le nom de l'agence (pas de relation Prisma : la colonne est une simple référence) et les chiffres de stock. */
-  private async decorate<T extends { id: string; branchId: string | null; _count: { zones: number; locations: number } }>(rows: T[]) {
-    const branchIds = [...new Set(rows.map((r) => r.branchId).filter((id): id is string => id !== null))];
-    const [figures, branches] = await Promise.all([
-      this.stockFigures(rows.map((r) => r.id)),
-      branchIds.length > 0 ? prisma.branch.findMany({ where: { id: { in: branchIds } }, select: { id: true, name: true } }) : Promise.resolve([]),
-    ]);
-    const branchById = new Map(branches.map((b) => [b.id, b]));
-    return rows.map((row) => shapeWarehouse(row, figures.get(row.id)!, row.branchId ? (branchById.get(row.branchId) ?? null) : null));
+  /** Les chiffres de stock de chaque entrepôt. */
+  private async decorate<T extends { id: string; _count: { zones: number; locations: number } }>(rows: T[]) {
+    const figures = await this.stockFigures(rows.map((r) => r.id));
+    return rows.map((row) => shapeWarehouse(row, figures.get(row.id)!));
   }
 
   private async findWarehouse(db: DbClient, actor: RequestActor, id: string) {
-    const warehouse = await db.warehouse.findFirst({ where: { id, companyId: actor.companyId, deletedAt: null }, select: warehouseSelect });
+    const warehouse = await db.warehouse.findFirst({ where: { id, tenantId: actor.tenantId, deletedAt: null }, select: warehouseSelect });
     if (!warehouse) throw new NotFoundError("Entrepôt");
+    assertBranchAccess(actor, warehouse.branchId);
     return warehouse;
   }
 
   private async assertReferences(db: DbClient, actor: RequestActor, input: { branchId?: string | null; managerId?: string | null }): Promise<void> {
     if (input.branchId) {
-      const branch = await db.branch.findFirst({ where: { id: input.branchId, companyId: actor.companyId, deletedAt: null }, select: { id: true } });
+      assertBranchAccess(actor, input.branchId);
+      const branch = await db.branch.findFirst({ where: { id: input.branchId, tenantId: actor.tenantId, deletedAt: null }, select: { id: true } });
       if (!branch) throw new NotFoundError("Agence");
     }
     if (input.managerId) {
-      const manager = await db.user.findFirst({ where: { id: input.managerId, companyId: actor.companyId, deletedAt: null }, select: { id: true } });
+      const manager = await db.user.findFirst({ where: { id: input.managerId, tenantId: actor.tenantId, deletedAt: null }, select: { id: true } });
       if (!manager) throw new NotFoundError("Responsable");
     }
   }
@@ -123,10 +122,10 @@ export class WarehousesService {
 
   async list(actor: RequestActor, query: ListWarehousesQuery) {
     const where = {
-      companyId: actor.companyId,
+      tenantId: actor.tenantId,
       deletedAt: null,
       ...(query.status ? { status: query.status } : {}),
-      ...(query.branchId ? { branchId: query.branchId } : {}),
+      ...branchWhere(actor, query.branchId),
       ...(query.q
         ? { OR: [{ name: { contains: query.q, mode: "insensitive" as const } }, { code: { contains: query.q, mode: "insensitive" as const } }, { city: { contains: query.q, mode: "insensitive" as const } }] }
         : {}),
@@ -159,10 +158,10 @@ export class WarehousesService {
     };
   }
 
-  /** Les personnes qu'on peut nommer responsable : les comptes actifs de la société. */
+  /** Les personnes qu'on peut nommer responsable : les comptes actifs de la pharmacie. */
   async managerCandidates(actor: RequestActor) {
     return prisma.user.findMany({
-      where: { companyId: actor.companyId, deletedAt: null, status: "ACTIVE" },
+      where: { tenantId: actor.tenantId, deletedAt: null, status: "ACTIVE" },
       select: { id: true, fullName: true, email: true },
       orderBy: { fullName: "asc" },
     });
@@ -178,23 +177,29 @@ export class WarehousesService {
     if (input.allowNegativeStock) this.assertNegativeStockAllowed(actor);
     return transaction(async (tx) => {
       await this.assertReferences(tx, actor, input);
-      if (input.isMain) await tx.warehouse.updateMany({ where: { companyId: actor.companyId, isMain: true }, data: { isMain: false } });
+      // Plusieurs entrepôts dans une même agence : fonctionnalité « stock avancé ».
+      const inBranch = await tx.warehouse.count({ where: { tenantId: actor.tenantId, branchId: input.branchId, deletedAt: null } });
+      if (inBranch >= 1 && !actor.features.includes("ADVANCED_STOCK")) {
+        throw new BusinessRuleError("Votre abonnement ne comprend qu'un entrepôt par agence", "FEATURE_NOT_IN_PLAN", { messageKey: "errors.featureNotInPlan", messageParams: { feature: "ADVANCED_STOCK" } });
+      }
+      await assertWithinLimit(tx, actor.tenantId, "warehouses");
+      const isMain = input.isMain || inBranch === 0;
+      if (isMain) await tx.warehouse.updateMany({ where: { tenantId: actor.tenantId, branchId: input.branchId, isMain: true }, data: { isMain: false } });
       const created = await tx.warehouse.create({
         data: {
-          companyId: actor.companyId,
+          tenantId: actor.tenantId,
           code: input.code,
           name: input.name,
-          nameAr: input.nameAr ?? null,
           address: input.address ?? null,
           city: input.city ?? null,
           phone: input.phone ?? null,
-          branchId: input.branchId ?? null,
+          branchId: input.branchId,
           managerId: input.managerId ?? null,
-          isMain: input.isMain,
+          isMain,
           allowNegativeStock: input.allowNegativeStock,
           zones: {
             create: DEFAULT_WAREHOUSE_ZONES.map((zone) => ({
-              code: zone.code, name: zone.name, nameAr: zone.nameAr, zoneType: zone.zoneType, tempMin: zone.tempMin ?? null, tempMax: zone.tempMax ?? null,
+              code: zone.code, name: zone.name, zoneType: zone.zoneType, tempMin: zone.tempMin ?? null, tempMax: zone.tempMax ?? null,
             })),
           },
         },
@@ -232,7 +237,14 @@ export class WarehousesService {
       if (input.isMain === false && before.isMain) {
         throw new BusinessRuleError("L'entrepôt principal ne peut pas perdre ce rôle : désignez-en un autre", "BUSINESS_RULE", { messageKey: "errors.mainWarehouseRequired" });
       }
-      if (input.isMain) await tx.warehouse.updateMany({ where: { companyId: actor.companyId, isMain: true, NOT: { id } }, data: { isMain: false } });
+      const branchId = input.branchId ?? before.branchId;
+      if (input.branchId && input.branchId !== before.branchId && (await this.hasStock(tx, { warehouseId: id }))) {
+        throw new BusinessRuleError("Un entrepôt qui contient du stock ne change pas d'agence : transférez d'abord son stock", "BUSINESS_RULE", { messageKey: "errors.warehouseHasStock" });
+      }
+      if (input.branchId && input.branchId !== before.branchId && before.isMain) {
+        throw new BusinessRuleError("L'entrepôt principal d'une agence ne peut pas la quitter : désignez-en un autre d'abord", "BUSINESS_RULE", { messageKey: "errors.mainWarehouseRequired" });
+      }
+      if (input.isMain) await tx.warehouse.updateMany({ where: { tenantId: actor.tenantId, branchId, isMain: true, NOT: { id } }, data: { isMain: false } });
 
       const { allowNegativeStock, ...rest } = input;
       const after = await tx.warehouse.update({
@@ -242,7 +254,7 @@ export class WarehousesService {
       });
 
       const flat = (w: typeof before) => ({
-        code: w.code, name: w.name, nameAr: w.nameAr, address: w.address, city: w.city, phone: w.phone, branchId: w.branchId, managerId: w.managerId, isMain: w.isMain,
+        code: w.code, name: w.name, address: w.address, city: w.city, phone: w.phone, branchId: w.branchId, managerId: w.managerId, isMain: w.isMain,
       });
       const diff = diffFields(flat(before), flat(after));
       if (diff) {
@@ -310,7 +322,7 @@ export class WarehousesService {
     return transaction(async (tx) => {
       const warehouse = await this.findWarehouse(tx, actor, warehouseId);
       const zone = await tx.warehouseZone.create({
-        data: { warehouseId, code: input.code, name: input.name, nameAr: input.nameAr ?? null, zoneType: input.zoneType, tempMin: input.tempMin ?? null, tempMax: input.tempMax ?? null, status: input.status },
+        data: { warehouseId, code: input.code, name: input.name, zoneType: input.zoneType, tempMin: input.tempMin ?? null, tempMax: input.tempMax ?? null, status: input.status },
         select: zoneSelect,
       });
       const shaped = shapeZone(zone);
@@ -331,7 +343,7 @@ export class WarehousesService {
       const after = await tx.warehouseZone.update({ where: { id: zoneId }, data: input, select: zoneSelect });
       const flat = (z: typeof before) => {
         const s = shapeZone(z);
-        return { code: s.code, name: s.name, nameAr: s.nameAr, zoneType: s.zoneType, tempMin: s.tempMin, tempMax: s.tempMax, status: s.status };
+        return { code: s.code, name: s.name, zoneType: s.zoneType, tempMin: s.tempMin, tempMax: s.tempMax, status: s.status };
       };
       await recordAudit(tx, auditor, { action: "UPDATE", module: "warehouses", entityType: "warehouse_zone", entityId: zoneId, summary: `Zone modifiée : ${after.name}`, ...diffFields(flat(before), flat(after)) });
       return shapeZone(after);
@@ -477,11 +489,11 @@ export class WarehousesService {
     const warehouse = await this.findWarehouse(prisma, actor, warehouseId);
     const rows = await prisma.warehouseLocation.findMany({
       where: { warehouseId, status: "ACTIVE", ...(zoneId ? { zoneId } : {}) },
-      select: { id: true, code: true, barcode: true, zone: { select: { code: true, name: true, nameAr: true } } },
+      select: { id: true, code: true, barcode: true, zone: { select: { code: true, name: true } } },
       orderBy: { code: "asc" },
     });
     return {
-      warehouse: { id: warehouse.id, code: warehouse.code, name: warehouse.name, nameAr: warehouse.nameAr },
+      warehouse: { id: warehouse.id, code: warehouse.code, name: warehouse.name },
       labels: rows.map((row) => ({ id: row.id, code: row.code, barcode: row.barcode ?? defaultLocationBarcode(warehouse.code, row.code), zone: row.zone })),
     };
   }

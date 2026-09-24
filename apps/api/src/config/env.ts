@@ -24,12 +24,15 @@ const DEV_SECRET_MARKER = "dev-only";
 const schema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-    PORT: z.coerce.number().int().min(1).max(65535).default(4200),
-    API_URL: z.string().default("http://localhost:4200"),
-    FRONTEND_URL: z.string().default("http://localhost:5184"),
+    PORT: z.coerce.number().int().min(1).max(65535).default(4300),
+    API_URL: z.string().default("http://localhost:4300"),
+    FRONTEND_URL: z.string().default("http://localhost:5190"),
     CORS_EXTRA_ORIGINS: z.string().default(""),
 
     DATABASE_URL: z.string().min(1, "DATABASE_URL est requis"),
+    // Rôle PostgreSQL soumis à la RLS sur lequel chaque connexion bascule. Vide = pas de SET ROLE
+    // (la connexion est déjà ce rôle, cas d'un compte de connexion dédié en production).
+    DB_APP_ROLE: z.string().default("technova_app"),
     TEST_DATABASE_URL: z.string().optional(),
 
     JWT_SECRET: z.string().min(32, "JWT_SECRET doit faire au moins 32 caractères"),

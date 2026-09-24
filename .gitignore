@@ -24,8 +24,10 @@ npm-debug.log*
 
 # runtime artefacts
 coverage/
-uploads/
-backups/
+/uploads/
+/apps/api/uploads/
+/backups/
+/apps/api/backups/
 tmp/
 
 # editors / OS

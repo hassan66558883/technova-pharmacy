@@ -10,6 +10,9 @@ export const createUserSchema = z.object({
   mustChangePassword: z.boolean().default(true),
   language: languageSchema.default("fr"),
   branchId: z.uuid().nullable().optional(),
+  /** Agences supplémentaires accessibles (en plus de l'agence par défaut). */
+  branchIds: z.array(z.uuid()).max(100).default([]),
+  allBranches: z.boolean().default(false),
   warehouseId: z.uuid().nullable().optional(),
   roleIds: z.array(z.uuid()).min(1, "Au moins un rôle est requis"),
   status: z.enum(USER_STATUSES).default("ACTIVE"),
@@ -22,6 +25,8 @@ export const updateUserSchema = z.object({
   phone: phoneSchema.nullable().optional(),
   language: languageSchema.optional(),
   branchId: z.uuid().nullable().optional(),
+  branchIds: z.array(z.uuid()).max(100).optional(),
+  allBranches: z.boolean().optional(),
   warehouseId: z.uuid().nullable().optional(),
   roleIds: z.array(z.uuid()).min(1).optional(),
 });

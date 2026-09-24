@@ -1,4 +1,4 @@
-import { createSupplierSchema, CURRENCIES, SUPPLIER_STATUSES, updateSupplierSchema } from "@medpharma/shared";
+import { createSupplierSchema, CURRENCIES, SUPPLIER_STATUSES, updateSupplierSchema } from "@technova/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useForm, type FieldPath } from "react-hook-form";

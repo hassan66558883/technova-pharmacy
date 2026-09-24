@@ -1,4 +1,4 @@
-import { CURRENCY_DECIMALS } from "@medpharma/shared";
+import { CURRENCY_DECIMALS } from "@technova/shared";
 import { intlLocale } from "@/i18n";
 
 /** Formats d'affichage dans la langue courante. Jamais réinjectés dans un calcul. */

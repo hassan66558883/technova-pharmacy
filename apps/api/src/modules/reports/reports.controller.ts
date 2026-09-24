@@ -1,5 +1,5 @@
 import { Controller, Get, Res } from "@nestjs/common";
-import { reportQuerySchema, reportSlugParamsSchema, type ReportQuery, type ReportSlugParams } from "@medpharma/shared";
+import { reportQuerySchema, reportSlugParamsSchema, type ReportQuery, type ReportSlugParams } from "@technova/shared";
 import type { Response } from "express";
 import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";

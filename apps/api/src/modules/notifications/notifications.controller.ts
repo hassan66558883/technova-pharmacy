@@ -1,5 +1,5 @@
 import { Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
-import { booleanQuery, paginationSchema } from "@medpharma/shared";
+import { booleanQuery, paginationSchema } from "@technova/shared";
 import { z } from "zod";
 import type { RequestActor } from "../../core/context.js";
 import { Actor, ZQuery } from "../../core/http/decorators.js";

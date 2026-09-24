@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { MAX_GENERATED_LOCATIONS, generatedLocationCodes } from "@medpharma/shared";
+import { MAX_GENERATED_LOCATIONS, generatedLocationCodes } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Rows3, Search, Tags, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";

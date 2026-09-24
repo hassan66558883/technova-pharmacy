@@ -1,5 +1,5 @@
 import { Controller, Get } from "@nestjs/common";
-import { AUDIT_ACTIONS, paginationSchema } from "@medpharma/shared";
+import { AUDIT_ACTIONS, paginationSchema } from "@technova/shared";
 import { z } from "zod";
 import { verifyChain } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
@@ -29,7 +29,7 @@ export class AuditController {
   @Permissions("audit.view")
   async list(@Actor() actor: RequestActor, @ZQuery(listAuditSchema) query: ListAuditQuery) {
     const where = {
-      companyId: actor.companyId,
+      tenantId: actor.tenantId,
       ...(query.action ? { action: query.action } : {}),
       ...(query.module ? { module: query.module } : {}),
       ...(query.userId ? { userId: query.userId } : {}),
@@ -59,13 +59,13 @@ export class AuditController {
   @Get("verify")
   @Permissions("audit.view")
   verify(@Actor() actor: RequestActor) {
-    return verifyChain(actor.companyId);
+    return verifyChain(actor.tenantId);
   }
 
   @Get("modules")
   @Permissions("audit.view")
   async modules(@Actor() actor: RequestActor) {
-    const rows = await prisma.auditLog.groupBy({ by: ["module"], where: { companyId: actor.companyId }, _count: { _all: true } });
+    const rows = await prisma.auditLog.groupBy({ by: ["module"], where: { tenantId: actor.tenantId }, _count: { _all: true } });
     return rows.map((r) => ({ module: r.module, count: r._count._all })).sort((a, b) => a.module.localeCompare(b.module));
   }
 }

@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createManufacturerSchema, emailSchema, phoneSchema } from "@medpharma/shared";
+import { createManufacturerSchema, emailSchema, phoneSchema } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";

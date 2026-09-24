@@ -7,7 +7,7 @@ import {
   type CreateSupplierPaymentInput,
   type ExportPaymentsQuery,
   type ListPaymentsQuery,
-} from "@medpharma/shared";
+} from "@technova/shared";
 import { recordAudit, type AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { prisma, transaction, type DbClient, type TxClient } from "../../core/db.js";
@@ -15,17 +15,17 @@ import { exportTablePdf } from "../../core/pdf/export-pdf.js";
 import { BusinessRuleError, ConflictError, ForbiddenError, NotFoundError } from "../../core/errors.js";
 import { nextDocumentNumber } from "../../core/numbering.js";
 import type { Prisma } from "../../generated/prisma/client.js";
-import { AccountingService } from "../accounting/accounting.service.js";
-import { postAdvanceAllocationEntry } from "../accounting/postings.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { SettingsService } from "../settings/settings.service.js";
 import {
+  companyCurrency,
   companyHeader,
   dateOnly,
   isoDate,
   isoDateTime,
   m,
   OPEN_INVOICE_STATUSES,
+  saleBalanceAfter,
   rate,
   resolveRate,
   resolveTreasuryAccount,
@@ -38,28 +38,29 @@ import { activeMethodOf } from "./payment-methods.service.js";
 import { recordMovement } from "./treasury.service.js";
 
 /**
- * Paiements (§23, §24, §29, §36).
+ * Paiements hors comptoir : encaissement des ventes à crédit d'un client,
+ * décaissement des factures fournisseurs.
  *
  * Tout tient dans une transaction : le paiement, ses imputations, la mise à
- * jour des factures, le mouvement de trésorerie et l'écriture comptable. Un
- * paiement confirmé ne change plus (le déclencheur SQL le garantit) et ne
- * disparaît jamais — il s'annule, et l'annulation écrit ses propres contreparties.
+ * jour des ventes ou des factures et le mouvement de trésorerie. Un paiement
+ * confirmé ne change plus (le déclencheur SQL le garantit) et ne disparaît
+ * jamais — il s'annule, et l'annulation écrit ses propres contreparties.
  */
 
 const paymentSelect = {
   id: true, number: true, receiptNumber: true, direction: true, partyType: true, status: true, paidAt: true,
   currency: true, exchangeRate: true, amount: true, amountBase: true, unallocatedAmount: true, isAdvance: true,
   reference: true, notes: true, createdById: true, approvedById: true, approvedAt: true, cancelledAt: true, cancelReason: true,
-  journalEntryId: true, cashAccountId: true, bankAccountId: true, createdAt: true, updatedAt: true,
-  customer: { select: { id: true, code: true, name: true, legalName: true, address: true, city: true, country: true, phone: true, email: true, taxNumber: true, salesRepId: true, currency: true } },
+  cashAccountId: true, bankAccountId: true, createdAt: true, updatedAt: true,
+  customer: { select: { id: true, code: true, name: true, address: true, city: true, phone: true, email: true, taxNumber: true } },
   supplier: { select: { id: true, code: true, name: true, currency: true } },
-  paymentMethod: { select: { id: true, code: true, name: true, nameAr: true, kind: true, providerName: true, requiresReference: true } },
+  paymentMethod: { select: { id: true, code: true, name: true, kind: true, providerName: true, requiresReference: true } },
   cashAccount: { select: { id: true, code: true, name: true, currency: true } },
   bankAccount: { select: { id: true, code: true, bankName: true, accountNumber: true, currency: true } },
   allocations: {
     select: {
-      id: true, amount: true, createdAt: true, invoiceId: true, supplierInvoiceId: true,
-      invoice: { select: { id: true, number: true, total: true, balance: true, status: true, dueDate: true } },
+      id: true, amount: true, createdAt: true, saleId: true, supplierInvoiceId: true,
+      sale: { select: { id: true, number: true, invoiceNumber: true, total: true, balance: true, paymentStatus: true, dueDate: true } },
       supplierInvoice: { select: { id: true, number: true, supplierInvoiceNumber: true, total: true, balance: true, status: true, dueDate: true } },
     },
     orderBy: { createdAt: "asc" },
@@ -103,19 +104,18 @@ export function shapePayment(row: PaymentRow, names?: Map<string, string>) {
     approvedAt: isoDateTime(row.approvedAt),
     cancelledAt: isoDateTime(row.cancelledAt),
     cancelReason: row.cancelReason,
-    journalEntryId: row.journalEntryId,
     createdAt: row.createdAt.toISOString(),
     allocations: row.allocations.map((a) => ({
       id: a.id,
       amount: m(a.amount),
-      invoiceId: a.invoiceId,
+      saleId: a.saleId,
       supplierInvoiceId: a.supplierInvoiceId,
-      documentNumber: a.invoice?.number ?? a.supplierInvoice?.number ?? null,
+      documentNumber: a.sale?.invoiceNumber ?? a.sale?.number ?? a.supplierInvoice?.number ?? null,
       supplierDocumentNumber: a.supplierInvoice?.supplierInvoiceNumber ?? null,
-      documentTotal: m(a.invoice?.total ?? a.supplierInvoice?.total),
-      documentBalance: m(a.invoice?.balance ?? a.supplierInvoice?.balance),
-      documentStatus: a.invoice?.status ?? a.supplierInvoice?.status ?? null,
-      dueDate: isoDate(a.invoice?.dueDate ?? a.supplierInvoice?.dueDate),
+      documentTotal: m(a.sale?.total ?? a.supplierInvoice?.total),
+      documentBalance: m(a.sale?.balance ?? a.supplierInvoice?.balance),
+      documentStatus: a.sale?.paymentStatus ?? a.supplierInvoice?.status ?? null,
+      dueDate: isoDate(a.sale?.dueDate ?? a.supplierInvoice?.dueDate),
       createdAt: a.createdAt.toISOString(),
     })),
   };
@@ -124,7 +124,7 @@ export function shapePayment(row: PaymentRow, names?: Map<string, string>) {
 export type PaymentView = ReturnType<typeof shapePayment>;
 
 interface ResolvedAllocation {
-  invoiceId: string | null;
+  saleId: string | null;
   supplierInvoiceId: string | null;
   amount: string;
   number: string;
@@ -135,11 +135,10 @@ export class PaymentsService {
   constructor(
     private readonly settings: SettingsService,
     private readonly notifications: NotificationsService,
-    private readonly accounting: AccountingService,
   ) {}
 
-  private async load(db: DbClient, companyId: string, id: string): Promise<PaymentRow> {
-    const row = await db.payment.findFirst({ where: { id, companyId }, select: paymentSelect });
+  private async load(db: DbClient, tenantId: string, id: string): Promise<PaymentRow> {
+    const row = await db.payment.findFirst({ where: { id, tenantId }, select: paymentSelect });
     if (!row) throw new NotFoundError("Paiement");
     return row;
   }
@@ -150,7 +149,7 @@ export class PaymentsService {
 
   private listWhere(actor: RequestActor, query: ListPaymentsQuery): Prisma.PaymentWhereInput {
     return {
-      companyId: actor.companyId,
+      tenantId: actor.tenantId,
       ...(query.direction ? { direction: query.direction } : {}),
       ...(query.partyType ? { partyType: query.partyType } : {}),
       ...(query.customerId ? { customerId: query.customerId } : {}),
@@ -193,27 +192,30 @@ export class PaymentsService {
   }
 
   async get(actor: RequestActor, id: string) {
-    const row = await this.load(prisma, actor.companyId, id);
+    const row = await this.load(prisma, actor.tenantId, id);
     return shapePayment(row, await userLabels(prisma, [row.createdById, row.approvedById]));
   }
 
-  /** Les factures ouvertes d'un client ou d'un fournisseur : de quoi remplir l'écran d'encaissement. */
+  /** Les ventes à crédit ouvertes d'un client, ou les factures ouvertes d'un fournisseur. */
   async openDocuments(actor: RequestActor, party: { customerId?: string; supplierId?: string }) {
     if (party.customerId) {
-      const rows = await prisma.invoice.findMany({
-        where: { companyId: actor.companyId, customerId: party.customerId, status: { in: [...OPEN_INVOICE_STATUSES] } },
-        select: { id: true, number: true, issueDate: true, dueDate: true, currency: true, total: true, amountPaid: true, creditApplied: true, balance: true, status: true },
-        orderBy: { dueDate: "asc" },
-        take: 200,
-      });
+      const [rows, currency] = await Promise.all([
+        prisma.sale.findMany({
+          where: { tenantId: actor.tenantId, customerId: party.customerId, status: "COMPLETED", balance: { gt: 0 } },
+          select: { id: true, number: true, invoiceNumber: true, soldAt: true, dueDate: true, total: true, amountPaid: true, returnedAmount: true, balance: true, paymentStatus: true },
+          orderBy: [{ dueDate: "asc" }, { soldAt: "asc" }],
+          take: 200,
+        }),
+        companyCurrency(prisma, actor.tenantId),
+      ]);
       return rows.map((row) => ({
-        id: row.id, number: row.number, issueDate: isoDate(row.issueDate)!, dueDate: isoDate(row.dueDate)!, currency: row.currency,
-        total: m(row.total), amountPaid: m(row.amountPaid), creditApplied: m(row.creditApplied), balance: m(row.balance), status: row.status,
+        id: row.id, number: row.invoiceNumber ?? row.number, issueDate: isoDate(row.soldAt)!, dueDate: isoDate(row.dueDate ?? row.soldAt)!, currency,
+        total: m(row.total), amountPaid: m(row.amountPaid), creditApplied: m(row.returnedAmount), balance: m(row.balance), status: row.paymentStatus,
       }));
     }
     if (party.supplierId) {
       const rows = await prisma.supplierInvoice.findMany({
-        where: { companyId: actor.companyId, supplierId: party.supplierId, status: { in: [...OPEN_INVOICE_STATUSES] } },
+        where: { tenantId: actor.tenantId, supplierId: party.supplierId, status: { in: [...OPEN_INVOICE_STATUSES] } },
         select: { id: true, number: true, supplierInvoiceNumber: true, issueDate: true, dueDate: true, currency: true, total: true, amountPaid: true, balance: true, status: true },
         orderBy: { dueDate: "asc" },
         take: 200,
@@ -227,7 +229,7 @@ export class PaymentsService {
   }
 
   // ---------------------------------------------------------------------------
-  // Contrôles communs (§36)
+  // Contrôles communs
   // ---------------------------------------------------------------------------
 
   /**
@@ -237,28 +239,31 @@ export class PaymentsService {
    */
   private async resolveCustomerAllocations(
     tx: TxClient,
-    companyId: string,
+    tenantId: string,
     customerId: string,
     currency: string,
     amount: string,
-    lines: Array<{ invoiceId: string; amount: string }>,
+    lines: Array<{ saleId: string; amount: string }>,
   ): Promise<ResolvedAllocation[]> {
+    const base = await companyCurrency(tx, tenantId);
+    if (lines.length > 0 && currency !== base) {
+      throw new BusinessRuleError(`Les ventes sont en ${base}, le paiement en ${currency}`, "BUSINESS_RULE", { messageKey: "errors.paymentCurrencyMismatch", messageParams: { document: base, payment: currency } });
+    }
     const resolved: ResolvedAllocation[] = [];
     let running = money.zero;
     for (const line of lines) {
-      const invoice = await tx.invoice.findFirst({ where: { id: line.invoiceId, companyId }, select: { id: true, number: true, customerId: true, status: true, currency: true, balance: true } });
-      if (!invoice) throw new NotFoundError("Facture");
-      if (invoice.customerId !== customerId) throw new BusinessRuleError(`La facture ${invoice.number} n'appartient pas à ce client`, "BUSINESS_RULE", { messageKey: "errors.invoiceCustomerMismatch" });
-      if (!OPEN_INVOICE_STATUSES.includes(invoice.status as (typeof OPEN_INVOICE_STATUSES)[number])) {
-        throw new BusinessRuleError(`La facture ${invoice.number} est ${invoice.status} : elle n'a pas de solde à régler`, "BUSINESS_RULE", { messageKey: "errors.invoiceNotOpen" });
+      const sale = await tx.sale.findFirst({ where: { id: line.saleId, tenantId }, select: { id: true, number: true, customerId: true, status: true, balance: true } });
+      if (!sale) throw new NotFoundError("Vente");
+      if (sale.customerId !== customerId) throw new BusinessRuleError(`La vente ${sale.number} n'appartient pas à ce client`, "BUSINESS_RULE", { messageKey: "errors.invoiceCustomerMismatch" });
+      if (sale.status !== "COMPLETED" || !money.isPositive(m(sale.balance))) {
+        throw new BusinessRuleError(`La vente ${sale.number} n'a pas de solde à régler`, "BUSINESS_RULE", { messageKey: "errors.invoiceNotOpen" });
       }
-      if (invoice.currency !== currency) throw new BusinessRuleError(`La facture ${invoice.number} est en ${invoice.currency}, le paiement en ${currency}`, "BUSINESS_RULE", { messageKey: "errors.paymentCurrencyMismatch", messageParams: { document: invoice.currency, payment: currency } });
       const value = money.normalize(line.amount);
-      if (money.greaterThan(value, m(invoice.balance))) {
-        throw new ConflictError(`Imputation ${value} au-delà du solde ${m(invoice.balance)} de la facture ${invoice.number}`, "PAYMENT_EXCEEDS_BALANCE");
+      if (money.greaterThan(value, m(sale.balance))) {
+        throw new ConflictError(`Imputation ${value} au-delà du solde ${m(sale.balance)} de la vente ${sale.number}`, "PAYMENT_EXCEEDS_BALANCE");
       }
       running = money.add(running, value);
-      resolved.push({ invoiceId: invoice.id, supplierInvoiceId: null, amount: value, number: invoice.number });
+      resolved.push({ saleId: sale.id, supplierInvoiceId: null, amount: value, number: sale.number });
     }
     if (money.greaterThan(running, amount)) {
       throw new ConflictError(`Imputations ${running} au-delà du montant encaissé ${amount}`, "PAYMENT_EXCEEDS_BALANCE");
@@ -268,7 +273,7 @@ export class PaymentsService {
 
   private async resolveSupplierAllocations(
     tx: TxClient,
-    companyId: string,
+    tenantId: string,
     supplierId: string,
     currency: string,
     amount: string,
@@ -277,7 +282,7 @@ export class PaymentsService {
     const resolved: ResolvedAllocation[] = [];
     let running = money.zero;
     for (const line of lines) {
-      const invoice = await tx.supplierInvoice.findFirst({ where: { id: line.supplierInvoiceId, companyId }, select: { id: true, number: true, supplierId: true, status: true, currency: true, balance: true } });
+      const invoice = await tx.supplierInvoice.findFirst({ where: { id: line.supplierInvoiceId, tenantId }, select: { id: true, number: true, supplierId: true, status: true, currency: true, balance: true } });
       if (!invoice) throw new NotFoundError("Facture fournisseur");
       if (invoice.supplierId !== supplierId) throw new BusinessRuleError(`La facture ${invoice.number} n'appartient pas à ce fournisseur`, "BUSINESS_RULE", { messageKey: "errors.supplierInvoiceMismatch" });
       if (!OPEN_INVOICE_STATUSES.includes(invoice.status as (typeof OPEN_INVOICE_STATUSES)[number])) {
@@ -289,7 +294,7 @@ export class PaymentsService {
         throw new ConflictError(`Imputation ${value} au-delà du solde ${m(invoice.balance)} de la facture ${invoice.number}`, "PAYMENT_EXCEEDS_BALANCE");
       }
       running = money.add(running, value);
-      resolved.push({ invoiceId: null, supplierInvoiceId: invoice.id, amount: value, number: invoice.number });
+      resolved.push({ saleId: null, supplierInvoiceId: invoice.id, amount: value, number: invoice.number });
     }
     if (money.greaterThan(running, amount)) {
       throw new ConflictError(`Imputations ${running} au-delà du montant décaissé ${amount}`, "PAYMENT_EXCEEDS_BALANCE");
@@ -308,14 +313,12 @@ export class PaymentsService {
     return dueDate < todayUtc() ? "OVERDUE" : "ISSUED";
   }
 
-  /** Impute une ligne sur une facture client et recalcule son solde et son statut. */
-  private async applyToInvoice(tx: TxClient, invoiceId: string, amount: string): Promise<{ number: string; balance: string; status: string }> {
-    const invoice = await tx.invoice.findUniqueOrThrow({ where: { id: invoiceId }, select: { number: true, status: true, total: true, amountPaid: true, creditApplied: true, dueDate: true } });
-    const amountPaid = money.add(m(invoice.amountPaid), amount);
-    const balance = money.subtract(money.subtract(m(invoice.total), amountPaid), m(invoice.creditApplied));
-    const status = this.statusAfter(balance, amountPaid, invoice.dueDate);
-    await tx.invoice.update({ where: { id: invoiceId }, data: { amountPaid, balance, status } });
-    return { number: invoice.number, balance, status };
+  /** Impute un montant (négatif : une reprise) sur une vente à crédit et recalcule son solde. */
+  private async applyToSale(tx: TxClient, saleId: string, amount: string): Promise<{ number: string; balance: string; status: string }> {
+    const sale = await tx.sale.findUniqueOrThrow({ where: { id: saleId }, select: { number: true, total: true, amountPaid: true, returnedAmount: true } });
+    const next = saleBalanceAfter({ total: m(sale.total), returnedAmount: m(sale.returnedAmount), amountPaid: money.add(m(sale.amountPaid), amount) });
+    await tx.sale.update({ where: { id: saleId }, data: { amountPaid: next.amountPaid, balance: next.balance, paymentStatus: next.paymentStatus } });
+    return { number: sale.number, balance: next.balance, status: next.paymentStatus };
   }
 
   private async applyToSupplierInvoice(tx: TxClient, invoiceId: string, amount: string): Promise<{ number: string; balance: string; status: string }> {
@@ -333,8 +336,8 @@ export class PaymentsService {
     actor: RequestActor,
     input: { paymentMethodId: string; cashAccountId?: string | null; bankAccountId?: string | null; currency: string; exchangeRate?: string; amount: string; paidAt?: string; reference?: string | null },
   ): Promise<{ method: Awaited<ReturnType<typeof activeMethodOf>>; treasury: TreasuryAccountRef; exchangeRate: string; amountBase: string; paidAt: Date }> {
-    const method = await activeMethodOf(tx, actor.companyId, input.paymentMethodId);
-    const treasury = await resolveTreasuryAccount(tx, actor.companyId, method, { cashAccountId: input.cashAccountId, bankAccountId: input.bankAccountId });
+    const method = await activeMethodOf(tx, actor.tenantId, input.paymentMethodId);
+    const treasury = await resolveTreasuryAccount(tx, actor.tenantId, method, { cashAccountId: input.cashAccountId, bankAccountId: input.bankAccountId });
     if (treasury.currency !== input.currency) {
       throw new BusinessRuleError(`${treasury.name} tient ses comptes en ${treasury.currency}, le paiement est en ${input.currency}`, "BUSINESS_RULE", { messageKey: "errors.treasuryCurrencyMismatch", messageParams: { account: treasury.currency, payment: input.currency } });
     }
@@ -342,106 +345,91 @@ export class PaymentsService {
       throw new BusinessRuleError(`Le mode ${method.name} exige une référence de transaction`, "BUSINESS_RULE", { messageKey: "errors.referenceRequired", messageParams: { method: method.name } });
     }
     const paidOn = input.paidAt ?? todayIso();
-    const exchangeRate = await resolveRate(tx, actor.companyId, input.currency, input.exchangeRate, paidOn);
+    const exchangeRate = await resolveRate(tx, actor.tenantId, input.currency, input.exchangeRate, paidOn);
     return { method, treasury, exchangeRate, amountBase: money.convert(input.amount, exchangeRate), paidAt: dateOnly(paidOn) };
   }
 
   // ---------------------------------------------------------------------------
-  // Encaissement client (§36)
+  // Encaissement client
   // ---------------------------------------------------------------------------
 
   async receive(actor: RequestActor, input: CreateCustomerPaymentInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const customer = await tx.customer.findFirst({ where: { id: input.customerId, companyId: actor.companyId, deletedAt: null }, select: { id: true, code: true, name: true, salesRepId: true } });
+      const customer = await tx.customer.findFirst({ where: { id: input.customerId, tenantId: actor.tenantId, deletedAt: null }, select: { id: true, code: true, name: true } });
       if (!customer) throw new NotFoundError("Client");
       const { method, treasury, exchangeRate, amountBase, paidAt } = await this.prepare(tx, actor, input);
       const amount = money.normalize(input.amount);
-      const allocations = await this.resolveCustomerAllocations(tx, actor.companyId, customer.id, input.currency, amount, input.allocations);
+      const allocations = await this.resolveCustomerAllocations(tx, actor.tenantId, customer.id, input.currency, amount, input.allocations);
       const allocated = money.sum(allocations.map((a) => a.amount));
       const unallocated = money.subtract(amount, allocated);
 
-      if (money.isPositive(unallocated) && !(await this.settings.getBoolean(tx, actor.companyId, "finance.allowAdvancePayment"))) {
+      if (money.isPositive(unallocated) && !(await this.settings.getBoolean(tx, actor.tenantId, "finance.allowAdvancePayment"))) {
         throw new BusinessRuleError(`Reste non imputé ${unallocated} : les avances ne sont pas autorisées`, "BUSINESS_RULE", { messageKey: "errors.advanceNotAllowed", messageParams: { amount: unallocated } });
       }
 
-      const number = await nextDocumentNumber(tx, actor.companyId, "PAYMENT");
-      const receiptNumber = await nextDocumentNumber(tx, actor.companyId, "RECEIPT");
+      const number = await nextDocumentNumber(tx, actor.tenantId, "PAYMENT");
+      const receiptNumber = await nextDocumentNumber(tx, actor.tenantId, "RECEIPT");
       const created = await tx.payment.create({
         data: {
-          companyId: actor.companyId, customerId: customer.id, paymentMethodId: method.id,
+          tenantId: actor.tenantId, customerId: customer.id, paymentMethodId: method.id,
           cashAccountId: treasury.kind === "CASH" ? treasury.id : null,
           bankAccountId: treasury.kind === "BANK" ? treasury.id : null,
           number, receiptNumber, direction: "IN", partyType: "CUSTOMER", status: "CONFIRMED", paidAt,
           currency: input.currency, exchangeRate, amount, amountBase,
           unallocatedAmount: unallocated, isAdvance: money.isPositive(unallocated),
           reference: input.reference ?? null, notes: input.notes ?? null, createdById: actor.id,
-          allocations: { create: allocations.map((a) => ({ invoiceId: a.invoiceId, amount: a.amount })) },
+          allocations: { create: allocations.map((a) => ({ saleId: a.saleId, amount: a.amount })) },
         },
         select: paymentSelect,
       });
 
       const touched: Array<{ number: string; balance: string; status: string; amount: string }> = [];
       for (const allocation of allocations) {
-        const result = await this.applyToInvoice(tx, allocation.invoiceId!, allocation.amount);
+        const result = await this.applyToSale(tx, allocation.saleId!, allocation.amount);
         touched.push({ ...result, amount: allocation.amount });
       }
 
       await recordMovement(tx, {
-        companyId: actor.companyId, userId: actor.id, kind: treasury.kind, accountId: treasury.id, direction: "IN", movementType: "PAYMENT",
+        tenantId: actor.tenantId, userId: actor.id, kind: treasury.kind, accountId: treasury.id, direction: "IN", movementType: "PAYMENT",
         amount, movementDate: paidAt, description: `Encaissement ${customer.name} — ${method.name}`,
         referenceType: "PAYMENT", referenceId: created.id, referenceNumber: number,
       });
 
-      const entry = await this.accounting.postDocument(tx, {
-        kind: "CUSTOMER_PAYMENT", companyId: actor.companyId, userId: actor.id,
-        payment: { id: created.id, number, paidAt, amountBase, allocatedBase: money.convert(allocated, exchangeRate), partyId: customer.id, partyName: customer.name, treasury: treasury.kind },
-      });
-      if (entry) await tx.payment.update({ where: { id: created.id }, data: { journalEntryId: entry.id } });
-
       await recordAudit(tx, auditor, {
         action: "PAYMENT", module: "finance", entityType: "payment", entityId: created.id,
         summary: `Encaissement ${number} de ${amount} ${input.currency} — ${customer.name} (${method.name}, ${treasury.name}), reçu ${receiptNumber}${touched.length ? `, imputé sur ${touched.map((t) => `${t.number} (${t.amount}, solde ${t.balance})`).join(", ")}` : ""}${money.isPositive(unallocated) ? `, avance ${unallocated}` : ""}`,
-        after: { number, receiptNumber, amount, amountBase, currency: input.currency, exchangeRate, method: method.code, treasury: { kind: treasury.kind, code: treasury.code }, allocations: touched, unallocated, journalEntry: entry?.number ?? null },
+        after: { number, receiptNumber, amount, amountBase, currency: input.currency, exchangeRate, method: method.code, treasury: { kind: treasury.kind, code: treasury.code }, allocations: touched, unallocated },
       });
 
-      // Le commercial du client apprend le règlement : c'est lui qui relance.
-      if (customer.salesRepId) {
-        await this.notifications.notify(tx, {
-          companyId: actor.companyId, userIds: [customer.salesRepId], type: "PAYMENT_RECEIVED", severity: "info",
-          title: `Encaissement ${number} — ${customer.name}`,
-          body: `${amount} ${input.currency}${touched.length ? ` imputé sur ${touched.map((t) => t.number).join(", ")}` : " (avance)"}`,
-          link: `/finance/paiements?id=${created.id}`, entityType: "payment", entityId: created.id,
-        });
-      }
-      return shapePayment(await this.load(tx, actor.companyId, created.id));
+      return shapePayment(await this.load(tx, actor.tenantId, created.id));
     });
   }
 
   // ---------------------------------------------------------------------------
-  // Décaissement fournisseur (§29, §36)
+  // Décaissement fournisseur
   // ---------------------------------------------------------------------------
 
   async pay(actor: RequestActor, input: CreateSupplierPaymentInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const supplier = await tx.supplier.findFirst({ where: { id: input.supplierId, companyId: actor.companyId, deletedAt: null }, select: { id: true, code: true, name: true, status: true } });
+      const supplier = await tx.supplier.findFirst({ where: { id: input.supplierId, tenantId: actor.tenantId, deletedAt: null }, select: { id: true, code: true, name: true, status: true } });
       if (!supplier) throw new NotFoundError("Fournisseur");
       if (supplier.status === "BLOCKED") throw new BusinessRuleError(`Le fournisseur ${supplier.name} est bloqué`, "BUSINESS_RULE", { messageKey: "errors.supplierBlocked", messageParams: { supplier: supplier.name } });
       const { method, treasury, exchangeRate, amountBase, paidAt } = await this.prepare(tx, actor, input);
       const amount = money.normalize(input.amount);
-      const allocations = await this.resolveSupplierAllocations(tx, actor.companyId, supplier.id, input.currency, amount, input.allocations);
+      const allocations = await this.resolveSupplierAllocations(tx, actor.tenantId, supplier.id, input.currency, amount, input.allocations);
       const allocated = money.sum(allocations.map((a) => a.amount));
       const unallocated = money.subtract(amount, allocated);
-      if (money.isPositive(unallocated) && !(await this.settings.getBoolean(tx, actor.companyId, "finance.allowAdvancePayment"))) {
+      if (money.isPositive(unallocated) && !(await this.settings.getBoolean(tx, actor.tenantId, "finance.allowAdvancePayment"))) {
         throw new BusinessRuleError(`Reste non imputé ${unallocated} : les avances ne sont pas autorisées`, "BUSINESS_RULE", { messageKey: "errors.advanceNotAllowed", messageParams: { amount: unallocated } });
       }
 
-      const threshold = await this.settings.getMoney(tx, actor.companyId, "finance.paymentApprovalThreshold");
+      const threshold = await this.settings.getMoney(tx, actor.tenantId, "finance.paymentApprovalThreshold");
       const needsApproval = money.greaterThan(amountBase, threshold);
 
-      const number = await nextDocumentNumber(tx, actor.companyId, "PAYMENT");
+      const number = await nextDocumentNumber(tx, actor.tenantId, "PAYMENT");
       const created = await tx.payment.create({
         data: {
-          companyId: actor.companyId, supplierId: supplier.id, paymentMethodId: method.id,
+          tenantId: actor.tenantId, supplierId: supplier.id, paymentMethodId: method.id,
           cashAccountId: treasury.kind === "CASH" ? treasury.id : null,
           bankAccountId: treasury.kind === "BANK" ? treasury.id : null,
           number, direction: "OUT", partyType: "SUPPLIER", status: needsApproval ? "PENDING_APPROVAL" : "CONFIRMED", paidAt,
@@ -462,16 +450,16 @@ export class PaymentsService {
           after: { number, status: "PENDING_APPROVAL", amount, amountBase, threshold, supplier: supplier.code, allocations: allocations.map((a) => ({ number: a.number, amount: a.amount })) },
         });
         await this.notifications.notify(tx, {
-          companyId: actor.companyId, permission: "payments.approve", type: "APPROVAL_PENDING", severity: "warning",
+          tenantId: actor.tenantId, permission: "payments.approve", type: "APPROVAL_PENDING", severity: "warning",
           title: `Décaissement ${number} à autoriser`,
           body: `${supplier.name} — ${amount} ${input.currency} (${amountBase} en devise société, seuil ${threshold})`,
           link: `/finance/paiements?id=${created.id}`, entityType: "payment", entityId: created.id, dedupKey: `APPROVAL_PENDING:payment:${created.id}`,
         });
-        return shapePayment(await this.load(tx, actor.companyId, created.id));
+        return shapePayment(await this.load(tx, actor.tenantId, created.id));
       }
 
       await this.settle(tx, actor, created.id, auditor, { approved: false });
-      return shapePayment(await this.load(tx, actor.companyId, created.id));
+      return shapePayment(await this.load(tx, actor.tenantId, created.id));
     });
   }
 
@@ -481,7 +469,7 @@ export class PaymentsService {
    * à l'autorisation au-delà.
    */
   private async settle(tx: TxClient, actor: RequestActor, paymentId: string, auditor: AuditActor, options: { approved: boolean }) {
-    const payment = await this.load(tx, actor.companyId, paymentId);
+    const payment = await this.load(tx, actor.tenantId, paymentId);
     const supplier = payment.supplier!;
     const treasuryKind = payment.cashAccountId ? "CASH" : "BANK";
     const treasuryId = payment.cashAccountId ?? payment.bankAccountId!;
@@ -503,52 +491,47 @@ export class PaymentsService {
     }
 
     await recordMovement(tx, {
-      companyId: actor.companyId, userId: actor.id, kind: treasuryKind, accountId: treasuryId, direction: "OUT", movementType: "PAYMENT",
+      tenantId: actor.tenantId, userId: actor.id, kind: treasuryKind, accountId: treasuryId, direction: "OUT", movementType: "PAYMENT",
       amount, movementDate: payment.paidAt, description: `Décaissement ${supplier.name} — ${payment.paymentMethod.name}`,
       referenceType: "PAYMENT", referenceId: payment.id, referenceNumber: payment.number,
     });
 
-    const entry = await this.accounting.postDocument(tx, {
-      kind: "SUPPLIER_PAYMENT", companyId: actor.companyId, userId: actor.id,
-      payment: { id: payment.id, number: payment.number, paidAt: payment.paidAt, amountBase: m(payment.amountBase), allocatedBase: money.convert(allocated, rate(payment.exchangeRate)), partyId: supplier.id, partyName: supplier.name, treasury: treasuryKind },
-    });
-
     await tx.payment.update({
       where: { id: payment.id },
-      data: { status: "CONFIRMED", ...(options.approved ? { approvedById: actor.id, approvedAt: new Date() } : {}), ...(entry ? { journalEntryId: entry.id } : {}) },
+      data: { status: "CONFIRMED", ...(options.approved ? { approvedById: actor.id, approvedAt: new Date() } : {}) },
     });
 
     await recordAudit(tx, auditor, {
       action: options.approved ? "APPROVE" : "PAYMENT", module: "finance", entityType: "payment", entityId: payment.id,
       summary: `Décaissement ${payment.number} de ${amount} ${payment.currency} — ${supplier.name} (${payment.paymentMethod.name}, ${treasuryName})${options.approved ? " autorisé et exécuté" : ""}${touched.length ? `, imputé sur ${touched.map((t) => `${t.number} (${t.amount}, solde ${t.balance})`).join(", ")}` : ""}`,
       before: options.approved ? { status: "PENDING_APPROVAL" } : undefined,
-      after: { number: payment.number, status: "CONFIRMED", amount, amountBase: m(payment.amountBase), allocations: touched, unallocated: m(payment.unallocatedAmount), journalEntry: entry?.number ?? null, approvedById: options.approved ? actor.id : null },
+      after: { number: payment.number, status: "CONFIRMED", amount, amountBase: m(payment.amountBase), allocations: touched, unallocated: m(payment.unallocatedAmount), approvedById: options.approved ? actor.id : null },
     });
   }
 
-  /** Autorisation d'un décaissement (§29) : l'approbateur n'est jamais le demandeur. */
+  /** Autorisation d'un décaissement : l'approbateur n'est jamais le demandeur. */
   async approve(actor: RequestActor, id: string, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const payment = await this.load(tx, actor.companyId, id);
+      const payment = await this.load(tx, actor.tenantId, id);
       if (payment.status !== "PENDING_APPROVAL") throw new BusinessRuleError(`Le paiement ${payment.number} est ${payment.status}`, "BUSINESS_RULE", { messageKey: "errors.invalidPaymentStatus", messageParams: { status: payment.status } });
-      if (payment.createdById === actor.id && !actor.security.isSuperAdmin) {
+      if (payment.createdById === actor.id && !actor.security.isTenantAdmin) {
         throw new BusinessRuleError("Le demandeur ne peut pas autoriser son propre décaissement", "BUSINESS_RULE", { messageKey: "errors.selfApproval" });
       }
       await this.settle(tx, actor, id, auditor, { approved: true });
       if (payment.createdById && payment.createdById !== actor.id) {
         await this.notifications.notify(tx, {
-          companyId: actor.companyId, userIds: [payment.createdById], type: "PAYMENT_RECEIVED",
+          tenantId: actor.tenantId, userIds: [payment.createdById], type: "PAYMENT_RECEIVED",
           title: `Décaissement ${payment.number} autorisé`, body: `${payment.supplier?.name ?? ""} — ${m(payment.amount)} ${payment.currency}`,
           link: `/finance/paiements?id=${id}`, entityType: "payment", entityId: id,
         });
       }
-      return shapePayment(await this.load(tx, actor.companyId, id));
+      return shapePayment(await this.load(tx, actor.tenantId, id));
     });
   }
 
   async reject(actor: RequestActor, id: string, reason: string, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const payment = await this.load(tx, actor.companyId, id);
+      const payment = await this.load(tx, actor.tenantId, id);
       if (payment.status !== "PENDING_APPROVAL") throw new BusinessRuleError(`Le paiement ${payment.number} est ${payment.status}`, "BUSINESS_RULE", { messageKey: "errors.invalidPaymentStatus", messageParams: { status: payment.status } });
       await tx.paymentAllocation.deleteMany({ where: { paymentId: id } });
       await tx.payment.update({ where: { id }, data: { status: "CANCELLED", cancelledAt: new Date(), cancelReason: reason, approvedById: actor.id, unallocatedAmount: m(payment.amount), isAdvance: false } });
@@ -559,40 +542,40 @@ export class PaymentsService {
       });
       if (payment.createdById && payment.createdById !== actor.id) {
         await this.notifications.notify(tx, {
-          companyId: actor.companyId, userIds: [payment.createdById], type: "PAYMENT_RECEIVED", severity: "warning",
+          tenantId: actor.tenantId, userIds: [payment.createdById], type: "PAYMENT_RECEIVED", severity: "warning",
           title: `Décaissement ${payment.number} refusé`, body: reason, link: `/finance/paiements?id=${id}`, entityType: "payment", entityId: id,
         });
       }
-      return shapePayment(await this.load(tx, actor.companyId, id));
+      return shapePayment(await this.load(tx, actor.tenantId, id));
     });
   }
 
   // ---------------------------------------------------------------------------
-  // Imputation différée d'une avance (§36)
+  // Imputation différée d'une avance
   // ---------------------------------------------------------------------------
 
   async allocate(actor: RequestActor, id: string, input: AllocatePaymentInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const payment = await this.load(tx, actor.companyId, id);
+      const payment = await this.load(tx, actor.tenantId, id);
       if (payment.status !== "CONFIRMED") throw new BusinessRuleError(`Le paiement ${payment.number} est ${payment.status}`, "BUSINESS_RULE", { messageKey: "errors.invalidPaymentStatus", messageParams: { status: payment.status } });
       const available = m(payment.unallocatedAmount);
       if (!money.isPositive(available)) throw new BusinessRuleError(`Le paiement ${payment.number} est entièrement imputé`, "BUSINESS_RULE", { messageKey: "errors.paymentFullyAllocated" });
 
       const isCustomer = payment.direction === "IN";
-      const lines = input.allocations.map((line) => ({ invoiceId: line.invoiceId ?? null, supplierInvoiceId: line.supplierInvoiceId ?? null, amount: money.normalize(line.amount) }));
-      if (isCustomer && lines.some((l) => !l.invoiceId)) throw new BusinessRuleError("Un encaissement s'impute sur des factures clients", "BUSINESS_RULE", { messageKey: "errors.allocationTargetMismatch" });
+      const lines = input.allocations.map((line) => ({ saleId: line.saleId ?? null, supplierInvoiceId: line.supplierInvoiceId ?? null, amount: money.normalize(line.amount) }));
+      if (isCustomer && lines.some((l) => !l.saleId)) throw new BusinessRuleError("Un encaissement s'impute sur des ventes à crédit", "BUSINESS_RULE", { messageKey: "errors.allocationTargetMismatch" });
       if (!isCustomer && lines.some((l) => !l.supplierInvoiceId)) throw new BusinessRuleError("Un décaissement s'impute sur des factures fournisseurs", "BUSINESS_RULE", { messageKey: "errors.allocationTargetMismatch" });
 
       const resolved = isCustomer
-        ? await this.resolveCustomerAllocations(tx, actor.companyId, payment.customer!.id, payment.currency, available, lines.map((l) => ({ invoiceId: l.invoiceId!, amount: l.amount })))
-        : await this.resolveSupplierAllocations(tx, actor.companyId, payment.supplier!.id, payment.currency, available, lines.map((l) => ({ supplierInvoiceId: l.supplierInvoiceId!, amount: l.amount })));
+        ? await this.resolveCustomerAllocations(tx, actor.tenantId, payment.customer!.id, payment.currency, available, lines.map((l) => ({ saleId: l.saleId!, amount: l.amount })))
+        : await this.resolveSupplierAllocations(tx, actor.tenantId, payment.supplier!.id, payment.currency, available, lines.map((l) => ({ supplierInvoiceId: l.supplierInvoiceId!, amount: l.amount })));
       const total = money.sum(resolved.map((r) => r.amount));
 
       const touched: Array<{ number: string; balance: string; status: string; amount: string }> = [];
       for (const allocation of resolved) {
-        await tx.paymentAllocation.create({ data: { paymentId: id, invoiceId: allocation.invoiceId, supplierInvoiceId: allocation.supplierInvoiceId, amount: allocation.amount } });
-        const result = allocation.invoiceId
-          ? await this.applyToInvoice(tx, allocation.invoiceId, allocation.amount)
+        await tx.paymentAllocation.create({ data: { paymentId: id, saleId: allocation.saleId, supplierInvoiceId: allocation.supplierInvoiceId, amount: allocation.amount } });
+        const result = allocation.saleId
+          ? await this.applyToSale(tx, allocation.saleId, allocation.amount)
           : await this.applyToSupplierInvoice(tx, allocation.supplierInvoiceId!, allocation.amount);
         touched.push({ ...result, amount: allocation.amount });
       }
@@ -600,41 +583,25 @@ export class PaymentsService {
       const remaining = money.subtract(available, total);
       await tx.payment.update({ where: { id }, data: { unallocatedAmount: remaining, isAdvance: money.isPositive(remaining) } });
 
-      // L'avance quitte 4191 (ou 4091) pour le compte de tiers : la trésorerie
-      // ne bouge pas, l'argent est déjà encaissé ou versé.
-      const entry = await postAdvanceAllocationEntry(tx, {
-        companyId: actor.companyId,
-        userId: actor.id,
-        payment: {
-          id: payment.id,
-          number: payment.number,
-          date: new Date(),
-          amountBase: money.convert(total, rate(payment.exchangeRate)),
-          partyId: (isCustomer ? payment.customer?.id : payment.supplier?.id)!,
-          partyName: (isCustomer ? payment.customer?.name : payment.supplier?.name) ?? "",
-          direction: payment.direction as "IN" | "OUT",
-        },
-      });
-
       await recordAudit(tx, auditor, {
         action: "PAYMENT", module: "finance", entityType: "payment", entityId: id,
         summary: `Avance ${payment.number} imputée : ${total} sur ${touched.map((t) => `${t.number} (${t.amount}, solde ${t.balance})`).join(", ")} ; reste ${remaining}`,
-        before: { unallocatedAmount: available }, after: { unallocatedAmount: remaining, allocations: touched, journalEntry: entry?.number ?? null },
+        before: { unallocatedAmount: available }, after: { unallocatedAmount: remaining, allocations: touched },
       });
-      return shapePayment(await this.load(tx, actor.companyId, id));
+      return shapePayment(await this.load(tx, actor.tenantId, id));
     });
   }
 
   // ---------------------------------------------------------------------------
-  // Annulation (§36) : rien n'est supprimé, tout est contre-passé
+  // Annulation : rien n'est supprimé, tout est contre-passé
   // ---------------------------------------------------------------------------
 
   async cancel(actor: RequestActor, id: string, reason: string, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const payment = await this.load(tx, actor.companyId, id);
+      const payment = await this.load(tx, actor.tenantId, id);
       if (payment.status !== "CONFIRMED") throw new BusinessRuleError(`Le paiement ${payment.number} est ${payment.status}`, "BUSINESS_RULE", { messageKey: "errors.invalidPaymentStatus", messageParams: { status: payment.status } });
 
-      const movements = await tx.treasuryMovement.findMany({ where: { companyId: actor.companyId, referenceType: "PAYMENT", referenceId: id }, select: { id: true, reconciledAt: true, direction: true, amount: true, cashAccountId: true, bankAccountId: true } });
+      const movements = await tx.treasuryMovement.findMany({ where: { tenantId: actor.tenantId, referenceType: "PAYMENT", referenceId: id }, select: { id: true, reconciledAt: true, direction: true, amount: true, cashAccountId: true, bankAccountId: true } });
       const reconciled = movements.filter((mv) => mv.reconciledAt);
       if (reconciled.length > 0) {
         throw new BusinessRuleError(`Le paiement ${payment.number} porte un mouvement rapproché : il ne s'annule plus`, "BUSINESS_RULE", { messageKey: "errors.paymentReconciled" });
@@ -644,8 +611,8 @@ export class PaymentsService {
       const restored: Array<{ number: string; balance: string; status: string; amount: string }> = [];
       for (const allocation of payment.allocations) {
         const amount = money.negate(m(allocation.amount));
-        const result = allocation.invoiceId
-          ? await this.applyToInvoice(tx, allocation.invoiceId, amount)
+        const result = allocation.saleId
+          ? await this.applyToSale(tx, allocation.saleId, amount)
           : await this.applyToSupplierInvoice(tx, allocation.supplierInvoiceId!, amount);
         restored.push({ ...result, amount: m(allocation.amount) });
       }
@@ -654,7 +621,7 @@ export class PaymentsService {
       // Un mouvement de trésorerie ne s'efface pas : on écrit son contraire.
       for (const movement of movements) {
         await recordMovement(tx, {
-          companyId: actor.companyId, userId: actor.id,
+          tenantId: actor.tenantId, userId: actor.id,
           kind: movement.cashAccountId ? "CASH" : "BANK",
           accountId: movement.cashAccountId ?? movement.bankAccountId!,
           direction: movement.direction === "IN" ? "OUT" : "IN",
@@ -664,16 +631,15 @@ export class PaymentsService {
         });
       }
 
-      const reversals = await this.accounting.reverseDocument(tx, { companyId: actor.companyId, referenceType: "PAYMENT", referenceId: id, reason: `Annulation du paiement ${payment.number}`, userId: actor.id });
 
       await tx.payment.update({ where: { id }, data: { status: "CANCELLED", cancelledAt: new Date(), cancelReason: reason, unallocatedAmount: money.zero, isAdvance: false } });
       await recordAudit(tx, auditor, {
         action: "CANCEL", module: "finance", entityType: "payment", entityId: id,
-        summary: `Paiement ${payment.number} annulé — ${reason} : ${restored.length} imputation(s) reprise(s), ${movements.length} contre-mouvement(s), ${reversals.length} extourne(s)`,
+        summary: `Paiement ${payment.number} annulé — ${reason} : ${restored.length} imputation(s) reprise(s), ${movements.length} contre-mouvement(s)`,
         before: { status: "CONFIRMED", allocations: payment.allocations.map((a) => m(a.amount)) },
-        after: { status: "CANCELLED", reason, restored, reversals },
+        after: { status: "CANCELLED", reason, restored },
       });
-      return shapePayment(await this.load(tx, actor.companyId, id));
+      return shapePayment(await this.load(tx, actor.tenantId, id));
     });
   }
 
@@ -681,13 +647,13 @@ export class PaymentsService {
   // Reçu et export
   // ---------------------------------------------------------------------------
 
-  /** Les données du reçu imprimable (§34) : le client le rend en français ou en arabe. */
+  /** Les données du reçu imprimable : le client le rend en français ou en anglais. */
   async receipt(actor: RequestActor, id: string, auditor: AuditActor) {
-    const payment = shapePayment(await this.load(prisma, actor.companyId, id));
-    const company = await companyHeader(prisma, actor.companyId);
+    const payment = shapePayment(await this.load(prisma, actor.tenantId, id));
+    const company = await companyHeader(prisma, actor.tenantId);
     const settings = {
-      documentFooter: String(await this.settings.get(prisma, actor.companyId, "general.documentFooter")),
-      dateFormat: String(await this.settings.get(prisma, actor.companyId, "general.dateFormat")),
+      documentFooter: company.receiptFooter ?? "",
+      dateFormat: String(await this.settings.get(prisma, actor.tenantId, "general.dateFormat")),
     };
     await transaction((tx) => recordAudit(tx, auditor, { action: "PRINT", module: "finance", entityType: "payment", entityId: id, summary: `Reçu ${payment.receiptNumber ?? payment.number} imprimé` }));
     return { company, settings, payment };
@@ -759,9 +725,9 @@ export class PaymentsService {
     return { fileName, contentType, body };
   }
 
-  /** Un commercial ne décaisse pas : le sens sortant exige les droits des dettes (§28). */
+  /** Le sens sortant exige les droits des dettes fournisseurs. */
   assertCanDisburse(actor: RequestActor): void {
-    if (actor.security.isSuperAdmin) return;
+    if (actor.security.isTenantAdmin) return;
     if (!actor.security.permissions.includes("payables.create")) {
       throw new ForbiddenError("Le décaissement fournisseur exige la permission « Créer — Dettes fournisseurs »");
     }

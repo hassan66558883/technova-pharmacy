@@ -13,7 +13,7 @@ import type {
   UpdateManufacturerInput,
   UpdateTaxRateInput,
   UpdateUnitInput,
-} from "@medpharma/shared";
+} from "@technova/shared";
 import { diffFields, recordAudit, type AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { prisma, transaction, type DbClient } from "../../core/db.js";
@@ -34,27 +34,25 @@ const categorySelect = {
   parentId: true,
   code: true,
   name: true,
-  nameAr: true,
   description: true,
   status: true,
   createdAt: true,
   updatedAt: true,
   parent: { select: { id: true, name: true } },
-  _count: { select: { products: { where: { deletedAt: null } }, children: { where: { deletedAt: null } } } },
+  _count: { select: { products: { where: { deletedAt: null } }, subProducts: { where: { deletedAt: null } }, children: { where: { deletedAt: null } } } },
 } as const;
 
 type CategoryRow = Prisma.ProductCategoryGetPayload<{ select: typeof categorySelect }>;
 
 function shapeCategory(row: CategoryRow) {
   const { _count, ...rest } = row;
-  return { ...rest, productCount: _count.products, childCount: _count.children };
+  return { ...rest, productCount: _count.products + _count.subProducts, childCount: _count.children };
 }
 
 const brandSelect = {
   id: true,
   code: true,
   name: true,
-  nameAr: true,
   manufacturerId: true,
   status: true,
   createdAt: true,
@@ -74,7 +72,6 @@ const manufacturerSelect = {
   id: true,
   code: true,
   name: true,
-  nameAr: true,
   country: true,
   address: true,
   phone: true,
@@ -95,7 +92,7 @@ function shapeManufacturer(row: ManufacturerRow) {
   return { ...rest, productCount: _count.products, brandCount: _count.brands };
 }
 
-const unitSelect = { id: true, code: true, name: true, nameAr: true, symbol: true, createdAt: true, updatedAt: true, _count: { select: { products: { where: { deletedAt: null } } } } } as const;
+const unitSelect = { id: true, code: true, name: true, symbol: true, createdAt: true, updatedAt: true, _count: { select: { products: { where: { deletedAt: null } } } } } as const;
 type UnitRow = Prisma.UnitGetPayload<{ select: typeof unitSelect }>;
 function shapeUnit(row: UnitRow) {
   const { _count, ...rest } = row;
@@ -121,10 +118,10 @@ export class ReferencesService {
   async listCategories(actor: RequestActor, query: ListCategoriesQuery) {
     const rows = await prisma.productCategory.findMany({
       where: {
-        companyId: actor.companyId,
+        tenantId: actor.tenantId,
         deletedAt: null,
         ...(query.status ? { status: query.status } : {}),
-        ...(query.q ? { OR: [{ name: { contains: query.q, mode: "insensitive" } }, { nameAr: { contains: query.q, mode: "insensitive" } }, { code: { contains: query.q, mode: "insensitive" } }] } : {}),
+        ...(query.q ? { OR: [{ name: { contains: query.q, mode: "insensitive" } }, { code: { contains: query.q, mode: "insensitive" } }] } : {}),
       },
       select: categorySelect,
       orderBy: [{ name: "asc" }],
@@ -133,7 +130,7 @@ export class ReferencesService {
   }
 
   async getCategory(actor: RequestActor, id: string) {
-    const row = await prisma.productCategory.findFirst({ where: { id, companyId: actor.companyId, deletedAt: null }, select: categorySelect });
+    const row = await prisma.productCategory.findFirst({ where: { id, tenantId: actor.tenantId, deletedAt: null }, select: categorySelect });
     if (!row) throw new NotFoundError("Catégorie");
     return shapeCategory(row);
   }
@@ -151,7 +148,7 @@ export class ReferencesService {
         throw new BusinessRuleError("Une catégorie ne peut pas être sa propre ancêtre", "BUSINESS_RULE", { messageKey: "catalogue.errors.categoryCycle" });
       }
       seen.add(current);
-      const parent: { parentId: string | null } | null = await db.productCategory.findFirst({ where: { id: current, companyId: actor.companyId, deletedAt: null }, select: { parentId: true } });
+      const parent: { parentId: string | null } | null = await db.productCategory.findFirst({ where: { id: current, tenantId: actor.tenantId, deletedAt: null }, select: { parentId: true } });
       if (!parent) throw new NotFoundError("Catégorie parente");
       current = parent.parentId;
     }
@@ -161,7 +158,7 @@ export class ReferencesService {
     return transaction(async (tx) => {
       if (input.parentId) await this.assertParent(tx, actor, input.parentId);
       const created = await tx.productCategory.create({
-        data: { companyId: actor.companyId, code: input.code, name: input.name, nameAr: input.nameAr ?? null, description: input.description ?? null, parentId: input.parentId ?? null, status: input.status },
+        data: { tenantId: actor.tenantId, code: input.code, name: input.name, description: input.description ?? null, parentId: input.parentId ?? null, status: input.status },
         select: categorySelect,
       });
       await recordAudit(tx, auditor, {
@@ -178,11 +175,11 @@ export class ReferencesService {
 
   async updateCategory(actor: RequestActor, id: string, input: UpdateCategoryInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const before = await tx.productCategory.findFirst({ where: { id, companyId: actor.companyId, deletedAt: null }, select: categorySelect });
+      const before = await tx.productCategory.findFirst({ where: { id, tenantId: actor.tenantId, deletedAt: null }, select: categorySelect });
       if (!before) throw new NotFoundError("Catégorie");
       if (input.parentId) await this.assertParent(tx, actor, input.parentId, id);
       const after = await tx.productCategory.update({ where: { id }, data: defined(input), select: categorySelect });
-      const flat = (c: CategoryRow) => ({ code: c.code, name: c.name, nameAr: c.nameAr, description: c.description, parentId: c.parentId, status: c.status });
+      const flat = (c: CategoryRow) => ({ code: c.code, name: c.name, description: c.description, parentId: c.parentId, status: c.status });
       await recordAudit(tx, auditor, {
         action: "UPDATE",
         module: "categories",
@@ -197,9 +194,9 @@ export class ReferencesService {
 
   async removeCategory(actor: RequestActor, id: string, auditor: AuditActor): Promise<void> {
     await transaction(async (tx) => {
-      const category = await tx.productCategory.findFirst({ where: { id, companyId: actor.companyId, deletedAt: null }, select: categorySelect });
+      const category = await tx.productCategory.findFirst({ where: { id, tenantId: actor.tenantId, deletedAt: null }, select: categorySelect });
       if (!category) throw new NotFoundError("Catégorie");
-      if (category._count.products > 0 || category._count.children > 0) throw inUse("Cette catégorie");
+      if (category._count.products > 0 || category._count.subProducts > 0 || category._count.children > 0) throw inUse("Cette catégorie");
       await tx.productCategory.update({ where: { id }, data: { deletedAt: new Date(), status: "INACTIVE" } });
       await recordAudit(tx, auditor, { action: "DELETE", module: "categories", entityType: "product_category", entityId: id, summary: `Catégorie archivée : ${category.code} — ${category.name}` });
     });
@@ -209,11 +206,11 @@ export class ReferencesService {
 
   async listBrands(actor: RequestActor, query: ListBrandsQuery) {
     const where: Prisma.BrandWhereInput = {
-      companyId: actor.companyId,
+      tenantId: actor.tenantId,
       deletedAt: null,
       ...(query.status ? { status: query.status } : {}),
       ...(query.manufacturerId ? { manufacturerId: query.manufacturerId } : {}),
-      ...(query.q ? { OR: [{ name: { contains: query.q, mode: "insensitive" } }, { nameAr: { contains: query.q, mode: "insensitive" } }, { code: { contains: query.q, mode: "insensitive" } }] } : {}),
+      ...(query.q ? { OR: [{ name: { contains: query.q, mode: "insensitive" } }, { code: { contains: query.q, mode: "insensitive" } }] } : {}),
     };
     const [rows, total] = await Promise.all([
       prisma.brand.findMany({ where, select: brandSelect, orderBy: { name: "asc" }, skip: (query.page - 1) * query.pageSize, take: query.pageSize }),
@@ -223,13 +220,13 @@ export class ReferencesService {
   }
 
   async getBrand(actor: RequestActor, id: string) {
-    const row = await prisma.brand.findFirst({ where: { id, companyId: actor.companyId, deletedAt: null }, select: brandSelect });
+    const row = await prisma.brand.findFirst({ where: { id, tenantId: actor.tenantId, deletedAt: null }, select: brandSelect });
     if (!row) throw new NotFoundError("Marque");
     return shapeBrand(row);
   }
 
   private async assertManufacturer(db: DbClient, actor: RequestActor, manufacturerId: string): Promise<void> {
-    const found = await db.manufacturer.findFirst({ where: { id: manufacturerId, companyId: actor.companyId, deletedAt: null }, select: { id: true } });
+    const found = await db.manufacturer.findFirst({ where: { id: manufacturerId, tenantId: actor.tenantId, deletedAt: null }, select: { id: true } });
     if (!found) throw new NotFoundError("Fabricant");
   }
 
@@ -237,7 +234,7 @@ export class ReferencesService {
     return transaction(async (tx) => {
       if (input.manufacturerId) await this.assertManufacturer(tx, actor, input.manufacturerId);
       const created = await tx.brand.create({
-        data: { companyId: actor.companyId, code: input.code, name: input.name, nameAr: input.nameAr ?? null, manufacturerId: input.manufacturerId ?? null, status: input.status },
+        data: { tenantId: actor.tenantId, code: input.code, name: input.name, manufacturerId: input.manufacturerId ?? null, status: input.status },
         select: brandSelect,
       });
       await recordAudit(tx, auditor, {
@@ -254,11 +251,11 @@ export class ReferencesService {
 
   async updateBrand(actor: RequestActor, id: string, input: UpdateBrandInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const before = await tx.brand.findFirst({ where: { id, companyId: actor.companyId, deletedAt: null }, select: brandSelect });
+      const before = await tx.brand.findFirst({ where: { id, tenantId: actor.tenantId, deletedAt: null }, select: brandSelect });
       if (!before) throw new NotFoundError("Marque");
       if (input.manufacturerId) await this.assertManufacturer(tx, actor, input.manufacturerId);
       const after = await tx.brand.update({ where: { id }, data: defined(input), select: brandSelect });
-      const flat = (b: BrandRow) => ({ code: b.code, name: b.name, nameAr: b.nameAr, manufacturerId: b.manufacturerId, status: b.status });
+      const flat = (b: BrandRow) => ({ code: b.code, name: b.name, manufacturerId: b.manufacturerId, status: b.status });
       await recordAudit(tx, auditor, { action: "UPDATE", module: "brands", entityType: "brand", entityId: id, summary: `Marque modifiée : ${after.code} — ${after.name}`, ...diffFields(flat(before), flat(after)) });
       return shapeBrand(after);
     });
@@ -266,7 +263,7 @@ export class ReferencesService {
 
   async removeBrand(actor: RequestActor, id: string, auditor: AuditActor): Promise<void> {
     await transaction(async (tx) => {
-      const brand = await tx.brand.findFirst({ where: { id, companyId: actor.companyId, deletedAt: null }, select: brandSelect });
+      const brand = await tx.brand.findFirst({ where: { id, tenantId: actor.tenantId, deletedAt: null }, select: brandSelect });
       if (!brand) throw new NotFoundError("Marque");
       if (brand._count.products > 0) throw inUse("Cette marque");
       await tx.brand.update({ where: { id }, data: { deletedAt: new Date(), status: "INACTIVE" } });
@@ -278,12 +275,12 @@ export class ReferencesService {
 
   async listManufacturers(actor: RequestActor, query: ListManufacturersQuery) {
     const where: Prisma.ManufacturerWhereInput = {
-      companyId: actor.companyId,
+      tenantId: actor.tenantId,
       deletedAt: null,
       ...(query.status ? { status: query.status } : {}),
       ...(query.country ? { country: { contains: query.country, mode: "insensitive" } } : {}),
       ...(query.q
-        ? { OR: [{ name: { contains: query.q, mode: "insensitive" } }, { nameAr: { contains: query.q, mode: "insensitive" } }, { code: { contains: query.q, mode: "insensitive" } }, { country: { contains: query.q, mode: "insensitive" } }] }
+        ? { OR: [{ name: { contains: query.q, mode: "insensitive" } }, { code: { contains: query.q, mode: "insensitive" } }, { country: { contains: query.q, mode: "insensitive" } }] }
         : {}),
     };
     const [rows, total] = await Promise.all([
@@ -294,7 +291,7 @@ export class ReferencesService {
   }
 
   async getManufacturer(actor: RequestActor, id: string) {
-    const row = await prisma.manufacturer.findFirst({ where: { id, companyId: actor.companyId, deletedAt: null }, select: manufacturerSelect });
+    const row = await prisma.manufacturer.findFirst({ where: { id, tenantId: actor.tenantId, deletedAt: null }, select: manufacturerSelect });
     if (!row) throw new NotFoundError("Fabricant");
     return shapeManufacturer(row);
   }
@@ -303,10 +300,9 @@ export class ReferencesService {
     return transaction(async (tx) => {
       const created = await tx.manufacturer.create({
         data: {
-          companyId: actor.companyId,
+          tenantId: actor.tenantId,
           code: input.code,
           name: input.name,
-          nameAr: input.nameAr ?? null,
           country: input.country ?? null,
           address: input.address ?? null,
           phone: input.phone ?? null,
@@ -332,7 +328,7 @@ export class ReferencesService {
 
   async updateManufacturer(actor: RequestActor, id: string, input: UpdateManufacturerInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const before = await tx.manufacturer.findFirst({ where: { id, companyId: actor.companyId, deletedAt: null }, select: manufacturerSelect });
+      const before = await tx.manufacturer.findFirst({ where: { id, tenantId: actor.tenantId, deletedAt: null }, select: manufacturerSelect });
       if (!before) throw new NotFoundError("Fabricant");
       const after = await tx.manufacturer.update({ where: { id }, data: defined(input), select: manufacturerSelect });
       const flat = ({ _count: _c, id: _i, createdAt: _cr, updatedAt: _u, ...rest }: ManufacturerRow) => rest;
@@ -350,7 +346,7 @@ export class ReferencesService {
 
   async removeManufacturer(actor: RequestActor, id: string, auditor: AuditActor): Promise<void> {
     await transaction(async (tx) => {
-      const manufacturer = await tx.manufacturer.findFirst({ where: { id, companyId: actor.companyId, deletedAt: null }, select: manufacturerSelect });
+      const manufacturer = await tx.manufacturer.findFirst({ where: { id, tenantId: actor.tenantId, deletedAt: null }, select: manufacturerSelect });
       if (!manufacturer) throw new NotFoundError("Fabricant");
       if (manufacturer._count.products > 0 || manufacturer._count.brands > 0) throw inUse("Ce fabricant");
       await tx.manufacturer.update({ where: { id }, data: { deletedAt: new Date(), status: "INACTIVE" } });
@@ -361,13 +357,13 @@ export class ReferencesService {
   // --- Unités ----------------------------------------------------------------
 
   async listUnits(actor: RequestActor) {
-    const rows = await prisma.unit.findMany({ where: { companyId: actor.companyId }, select: unitSelect, orderBy: { name: "asc" } });
+    const rows = await prisma.unit.findMany({ where: { tenantId: actor.tenantId }, select: unitSelect, orderBy: { name: "asc" } });
     return rows.map(shapeUnit);
   }
 
   async createUnit(actor: RequestActor, input: CreateUnitInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const created = await tx.unit.create({ data: { companyId: actor.companyId, code: input.code, name: input.name, nameAr: input.nameAr ?? null, symbol: input.symbol ?? null }, select: unitSelect });
+      const created = await tx.unit.create({ data: { tenantId: actor.tenantId, code: input.code, name: input.name, symbol: input.symbol ?? null }, select: unitSelect });
       await recordAudit(tx, auditor, { action: "CREATE", module: "settings", entityType: "unit", entityId: created.id, summary: `Unité créée : ${created.code} — ${created.name}`, after: { code: created.code, name: created.name, symbol: created.symbol } });
       return shapeUnit(created);
     });
@@ -375,10 +371,10 @@ export class ReferencesService {
 
   async updateUnit(actor: RequestActor, id: string, input: UpdateUnitInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const before = await tx.unit.findFirst({ where: { id, companyId: actor.companyId }, select: unitSelect });
+      const before = await tx.unit.findFirst({ where: { id, tenantId: actor.tenantId }, select: unitSelect });
       if (!before) throw new NotFoundError("Unité");
       const after = await tx.unit.update({ where: { id }, data: defined(input), select: unitSelect });
-      const flat = (u: UnitRow) => ({ code: u.code, name: u.name, nameAr: u.nameAr, symbol: u.symbol });
+      const flat = (u: UnitRow) => ({ code: u.code, name: u.name, symbol: u.symbol });
       await recordAudit(tx, auditor, { action: "UPDATE", module: "settings", entityType: "unit", entityId: id, summary: `Unité modifiée : ${after.code} — ${after.name}`, ...diffFields(flat(before), flat(after)) });
       return shapeUnit(after);
     });
@@ -386,7 +382,7 @@ export class ReferencesService {
 
   async removeUnit(actor: RequestActor, id: string, auditor: AuditActor): Promise<void> {
     await transaction(async (tx) => {
-      const unit = await tx.unit.findFirst({ where: { id, companyId: actor.companyId }, select: unitSelect });
+      const unit = await tx.unit.findFirst({ where: { id, tenantId: actor.tenantId }, select: unitSelect });
       if (!unit) throw new NotFoundError("Unité");
       if (unit._count.products > 0) throw inUse("Cette unité");
       await tx.unit.delete({ where: { id } });
@@ -397,16 +393,16 @@ export class ReferencesService {
   // --- Taux de taxe ----------------------------------------------------------
 
   async listTaxRates(actor: RequestActor) {
-    const rows = await prisma.taxRate.findMany({ where: { companyId: actor.companyId }, select: taxRateSelect, orderBy: [{ isDefault: "desc" }, { name: "asc" }] });
+    const rows = await prisma.taxRate.findMany({ where: { tenantId: actor.tenantId }, select: taxRateSelect, orderBy: [{ isDefault: "desc" }, { name: "asc" }] });
     return rows.map(shapeTaxRate);
   }
 
   /** Un seul taux par défaut : en désigner un retire la marque aux autres, dans la même transaction. */
   async createTaxRate(actor: RequestActor, input: CreateTaxRateInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      if (input.isDefault) await tx.taxRate.updateMany({ where: { companyId: actor.companyId, isDefault: true }, data: { isDefault: false } });
+      if (input.isDefault) await tx.taxRate.updateMany({ where: { tenantId: actor.tenantId, isDefault: true }, data: { isDefault: false } });
       const created = await tx.taxRate.create({
-        data: { companyId: actor.companyId, code: input.code, name: input.name, ratePercent: input.ratePercent, isDefault: input.isDefault, status: input.status },
+        data: { tenantId: actor.tenantId, code: input.code, name: input.name, ratePercent: input.ratePercent, isDefault: input.isDefault, status: input.status },
         select: taxRateSelect,
       });
       await recordAudit(tx, auditor, {
@@ -423,12 +419,12 @@ export class ReferencesService {
 
   async updateTaxRate(actor: RequestActor, id: string, input: UpdateTaxRateInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const before = await tx.taxRate.findFirst({ where: { id, companyId: actor.companyId }, select: taxRateSelect });
+      const before = await tx.taxRate.findFirst({ where: { id, tenantId: actor.tenantId }, select: taxRateSelect });
       if (!before) throw new NotFoundError("Taux de taxe");
       if (input.isDefault === false && before.isDefault) {
         throw new BusinessRuleError("Désignez un autre taux par défaut avant de retirer celui-ci", "BUSINESS_RULE", { messageKey: "catalogue.errors.defaultTaxRequired" });
       }
-      if (input.isDefault) await tx.taxRate.updateMany({ where: { companyId: actor.companyId, isDefault: true, id: { not: id } }, data: { isDefault: false } });
+      if (input.isDefault) await tx.taxRate.updateMany({ where: { tenantId: actor.tenantId, isDefault: true, id: { not: id } }, data: { isDefault: false } });
       const after = await tx.taxRate.update({ where: { id }, data: defined(input), select: taxRateSelect });
       const flat = (r: TaxRateRow) => ({ code: r.code, name: r.name, ratePercent: r.ratePercent.toFixed(2), isDefault: r.isDefault, status: r.status });
       await recordAudit(tx, auditor, { action: "UPDATE", module: "settings", entityType: "tax_rate", entityId: id, summary: `Taux de taxe modifié : ${after.name}`, ...diffFields(flat(before), flat(after)) });
@@ -438,7 +434,7 @@ export class ReferencesService {
 
   async removeTaxRate(actor: RequestActor, id: string, auditor: AuditActor): Promise<void> {
     await transaction(async (tx) => {
-      const rate = await tx.taxRate.findFirst({ where: { id, companyId: actor.companyId }, select: taxRateSelect });
+      const rate = await tx.taxRate.findFirst({ where: { id, tenantId: actor.tenantId }, select: taxRateSelect });
       if (!rate) throw new NotFoundError("Taux de taxe");
       if (rate._count.products > 0) throw inUse("Ce taux de taxe");
       if (rate.isDefault) throw new BusinessRuleError("Le taux par défaut ne peut pas être supprimé", "BUSINESS_RULE", { messageKey: "catalogue.errors.defaultTaxRequired" });

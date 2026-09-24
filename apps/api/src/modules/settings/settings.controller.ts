@@ -1,5 +1,5 @@
 import { Controller, Get, Patch } from "@nestjs/common";
-import { updateSettingsSchema, type UpdateSettingsInput } from "@medpharma/shared";
+import { updateSettingsSchema, type UpdateSettingsInput } from "@technova/shared";
 import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { Actor, Auditor, Permissions, ZBody } from "../../core/http/decorators.js";

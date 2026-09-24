@@ -8,7 +8,7 @@ import type {
   SupplierDocumentInput,
   UpdateSupplierContactInput,
   UpdateSupplierInput,
-} from "@medpharma/shared";
+} from "@technova/shared";
 import ExcelJS from "exceljs";
 import { diffFields, recordAudit, type AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
@@ -83,7 +83,7 @@ function supplierData<T extends Partial<CreateSupplierInput>>(input: T) {
 export class SuppliersService {
   private where(actor: RequestActor, query: Partial<ListSuppliersQuery>) {
     return {
-      companyId: actor.companyId,
+      tenantId: actor.tenantId,
       deletedAt: null,
       ...(query.status ? { status: query.status } : {}),
       ...(query.country ? { country: { equals: query.country, mode: "insensitive" as const } } : {}),
@@ -104,7 +104,7 @@ export class SuppliersService {
   }
 
   private async find(db: DbClient, actor: RequestActor, id: string) {
-    const supplier = await db.supplier.findFirst({ where: { id, companyId: actor.companyId, deletedAt: null }, select: supplierSelect });
+    const supplier = await db.supplier.findFirst({ where: { id, tenantId: actor.tenantId, deletedAt: null }, select: supplierSelect });
     if (!supplier) throw new NotFoundError("Fournisseur");
     return supplier;
   }
@@ -120,7 +120,7 @@ export class SuppliersService {
 
   async get(actor: RequestActor, id: string) {
     const supplier = await prisma.supplier.findFirst({
-      where: { id, companyId: actor.companyId, deletedAt: null },
+      where: { id, tenantId: actor.tenantId, deletedAt: null },
       select: { ...supplierSelect, contacts: { select: contactSelect, orderBy: [{ isPrimary: "desc" }, { name: "asc" }] }, documents: { select: documentSelect, orderBy: [{ expiresAt: "asc" }, { title: "asc" }] } },
     });
     if (!supplier) throw new NotFoundError("Fournisseur");
@@ -130,9 +130,9 @@ export class SuppliersService {
 
   async create(actor: RequestActor, input: CreateSupplierInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const code = await nextDocumentNumber(tx, actor.companyId, "SUPPLIER");
+      const code = await nextDocumentNumber(tx, actor.tenantId, "SUPPLIER");
       const created = await tx.supplier.create({
-        data: { companyId: actor.companyId, code, ...supplierData(input), createdById: actor.id },
+        data: { tenantId: actor.tenantId, code, ...supplierData(input), createdById: actor.id },
         select: supplierSelect,
       });
       const shaped = shapeSupplier(created);
@@ -310,7 +310,7 @@ export class SuppliersService {
   async history(actor: RequestActor, id: string) {
     await this.find(prisma, actor, id);
     const batches = await prisma.inventoryBatch.findMany({
-      where: { supplierId: id, companyId: actor.companyId },
+      where: { supplierId: id, tenantId: actor.tenantId },
       select: {
         id: true, batchNumber: true, expiresAt: true, receivedAt: true, status: true, receivedQuantity: true, unitCost: true,
         product: { select: { id: true, code: true, name: true } },
@@ -319,7 +319,7 @@ export class SuppliersService {
       take: 200,
     });
     const orders = await prisma.purchaseOrder.findMany({
-      where: { supplierId: id, companyId: actor.companyId },
+      where: { supplierId: id, tenantId: actor.tenantId },
       select: { id: true, number: true, orderDate: true, status: true, total: true, totalBase: true, currency: true, expectedAt: true },
       orderBy: { createdAt: "desc" },
       take: 200,

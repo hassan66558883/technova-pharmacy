@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { money, quantity } from "@medpharma/shared";
+import { money, quantity } from "@technova/shared";
 import type { RequestActor } from "../../core/context.js";
 import { prisma } from "../../core/db.js";
 import { NotFoundError } from "../../core/errors.js";
@@ -13,14 +13,14 @@ import { m, q } from "./common.js";
 @Injectable()
 export class SupplierPerformanceService {
   async performance(actor: RequestActor, supplierId: string) {
-    const supplier = await prisma.supplier.findFirst({ where: { id: supplierId, companyId: actor.companyId, deletedAt: null }, select: { id: true, name: true, rating: true } });
+    const supplier = await prisma.supplier.findFirst({ where: { id: supplierId, tenantId: actor.tenantId, deletedAt: null }, select: { id: true, name: true, rating: true } });
     if (!supplier) throw new NotFoundError("Fournisseur");
     const orders = await prisma.purchaseOrder.findMany({
-      where: { companyId: actor.companyId, supplierId, status: { not: "CANCELLED" } },
+      where: { tenantId: actor.tenantId, supplierId, status: { not: "CANCELLED" } },
       select: { id: true, status: true, totalBase: true, sentAt: true, orderDate: true, expectedAt: true, items: { select: { quantity: true, receivedQuantity: true } }, receipts: { where: { status: { in: ["RECEIVED", "IN_QUALITY_CONTROL", "COMPLETED"] } }, select: { receivedAt: true }, orderBy: { receivedAt: "asc" }, take: 1 } },
     });
-    const receiptItems = await prisma.goodsReceiptItem.findMany({ where: { receipt: { companyId: actor.companyId, supplierId, status: "COMPLETED" } }, select: { qcResult: true, quantityReceived: true, quantityRejected: true } });
-    const returns = await prisma.purchaseReturn.count({ where: { companyId: actor.companyId, supplierId, status: { in: ["RECEIVED", "CLOSED"] } } });
+    const receiptItems = await prisma.goodsReceiptItem.findMany({ where: { receipt: { tenantId: actor.tenantId, supplierId, status: "COMPLETED" } }, select: { qcResult: true, quantityReceived: true, quantityRejected: true } });
+    const returns = await prisma.purchaseReturn.count({ where: { tenantId: actor.tenantId, supplierId, status: { in: ["RECEIVED", "CLOSED"] } } });
 
     const delays: number[] = [];
     let complete = 0;

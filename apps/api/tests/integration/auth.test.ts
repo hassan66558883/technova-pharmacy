@@ -2,7 +2,7 @@ import { generate as generateTotp } from "otplib";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { INestApplication } from "@nestjs/common";
-import { prisma } from "../../src/core/db.js";
+import { owner as prisma } from "../fixtures/company.js";
 import { closeTestApp, hasDatabase, seedTestCompany, testApp, tokenFor, type TestFixture } from "../fixtures/company.js";
 
 const describeDb = hasDatabase ? describe : describe.skip;
@@ -21,7 +21,7 @@ describeDb("authentification", () => {
   const server = () => app.getHttpServer();
 
   it("connecte un utilisateur et renvoie ses permissions effectives", async () => {
-    const response = await request(server()).post("/api/v1/auth/login").send({ email: fixture.salesRep.email, password: fixture.password });
+    const response = await request(server()).post("/api/v1/auth/login").send({ email: fixture.cashier.email, password: fixture.password });
     expect(response.status).toBe(200);
     expect(response.body.success).toBe(true);
     expect(response.body.data.accessToken).toBeTruthy();
@@ -29,13 +29,13 @@ describeDb("authentification", () => {
     expect(response.body.data.user.permissions).not.toContain("users.create");
     expect(response.body.data.user.language).toBe("fr");
     expect(JSON.stringify(response.body)).not.toContain("refreshToken");
-    expect(response.headers["set-cookie"]?.[0]).toMatch(/medpharma_rt=/);
+    expect(response.headers["set-cookie"]?.[0]).toMatch(/technova_rt=/);
     expect(response.headers["set-cookie"]?.[0]).toMatch(/HttpOnly/i);
   });
 
   it("répond de façon identique pour un mauvais mot de passe et un compte inconnu", async () => {
-    const wrong = await request(server()).post("/api/v1/auth/login").send({ email: fixture.salesRep.email, password: "Wrong@Password1" });
-    const unknown = await request(server()).post("/api/v1/auth/login").send({ email: "personne@medpharma.local", password: "Wrong@Password1" });
+    const wrong = await request(server()).post("/api/v1/auth/login").send({ email: fixture.cashier.email, password: "Wrong@Password1" });
+    const unknown = await request(server()).post("/api/v1/auth/login").send({ email: "personne@technova.local", password: "Wrong@Password1" });
     expect(wrong.status).toBe(401);
     expect(unknown.status).toBe(401);
     expect(unknown.body.error.message).toBe(wrong.body.error.message);
@@ -59,7 +59,7 @@ describeDb("authentification", () => {
 
   it("tourne le jeton de rafraîchissement à chaque usage", async () => {
     const agent = request.agent(server());
-    const login = await agent.post("/api/v1/auth/login").send({ email: fixture.driver.email, password: fixture.password });
+    const login = await agent.post("/api/v1/auth/login").send({ email: fixture.storekeeper.email, password: fixture.password });
     expect(login.headers["set-cookie"]).toBeTruthy();
     const rotated = await agent.post("/api/v1/auth/refresh").send({});
     expect(rotated.status).toBe(200);
@@ -94,46 +94,46 @@ describeDb("authentification", () => {
   });
 
   it("change le mot de passe, révoque les autres sessions, puis refuse l'ancien", async () => {
-    const token = await tokenFor(app, fixture.logistics.email);
+    const token = await tokenFor(app, fixture.accountant.email);
     const change = await request(server())
       .post("/api/v1/auth/change-password")
       .set("Authorization", `Bearer ${token}`)
       .send({ currentPassword: fixture.password, newPassword: "Nouveau@Passe123" });
     expect(change.status).toBe(200);
-    const old = await request(server()).post("/api/v1/auth/login").send({ email: fixture.logistics.email, password: fixture.password });
+    const old = await request(server()).post("/api/v1/auth/login").send({ email: fixture.accountant.email, password: fixture.password });
     expect(old.status).toBe(401);
-    const fresh = await request(server()).post("/api/v1/auth/login").send({ email: fixture.logistics.email, password: "Nouveau@Passe123" });
+    const fresh = await request(server()).post("/api/v1/auth/login").send({ email: fixture.accountant.email, password: "Nouveau@Passe123" });
     expect(fresh.status).toBe(200);
   });
 
   it("enregistre la langue dans le profil et la renvoie sur /me", async () => {
-    const token = await tokenFor(app, fixture.compliance.email);
-    const set = await request(server()).post("/api/v1/auth/preferences").set("Authorization", `Bearer ${token}`).send({ language: "ar" });
+    const token = await tokenFor(app, fixture.pharmacist.email);
+    const set = await request(server()).post("/api/v1/auth/preferences").set("Authorization", `Bearer ${token}`).send({ language: "en" });
     expect(set.status).toBe(200);
     const me = await request(server()).get("/api/v1/auth/me").set("Authorization", `Bearer ${token}`);
-    expect(me.body.data.language).toBe("ar");
-    const bad = await request(server()).post("/api/v1/auth/preferences").set("Authorization", `Bearer ${token}`).send({ language: "en" });
+    expect(me.body.data.language).toBe("en");
+    const bad = await request(server()).post("/api/v1/auth/preferences").set("Authorization", `Bearer ${token}`).send({ language: "ar" });
     expect(bad.status).toBe(400);
   });
 
   it("réinitialise un mot de passe oublié par jeton, une seule fois", async () => {
-    const forgot = await request(server()).post("/api/v1/auth/forgot-password").send({ email: fixture.warehouse.email });
+    const forgot = await request(server()).post("/api/v1/auth/forgot-password").send({ email: fixture.resetUser.email });
     expect(forgot.status).toBe(200);
     const token = forgot.body.data?.token as string;
     expect(token).toBeTruthy();
-    const unknown = await request(server()).post("/api/v1/auth/forgot-password").send({ email: "inconnu@medpharma.local" });
+    const unknown = await request(server()).post("/api/v1/auth/forgot-password").send({ email: "inconnu@technova.local" });
     expect(unknown.body.message).toBe(forgot.body.message);
     const reset = await request(server()).post("/api/v1/auth/reset-password").send({ token, newPassword: "Reinit@Passe123" });
     expect(reset.status).toBe(200);
     const again = await request(server()).post("/api/v1/auth/reset-password").send({ token, newPassword: "Autre@Passe123" });
     expect(again.status).toBe(401);
-    const login = await request(server()).post("/api/v1/auth/login").send({ email: fixture.warehouse.email, password: "Reinit@Passe123" });
+    const login = await request(server()).post("/api/v1/auth/login").send({ email: fixture.resetUser.email, password: "Reinit@Passe123" });
     expect(login.status).toBe(200);
   });
 
   describe("authentification à deux facteurs", () => {
     it("enrôle, exige puis vérifie un code TOTP, et accepte un code de secours une seule fois", async () => {
-      const token = await tokenFor(app, fixture.procurement.email);
+      const token = await tokenFor(app, fixture.mfaUser.email);
       const enrol = await request(server()).post("/api/v1/auth/mfa/enrol").set("Authorization", `Bearer ${token}`);
       expect(enrol.status).toBe(200);
       expect(enrol.body.data.qrDataUrl).toMatch(/^data:image\/png/);
@@ -148,7 +148,7 @@ describeDb("authentification", () => {
       expect(backupCodes).toHaveLength(10);
 
       // Le mot de passe seul ne suffit plus.
-      const login = await request(server()).post("/api/v1/auth/login").send({ email: fixture.procurement.email, password: fixture.password });
+      const login = await request(server()).post("/api/v1/auth/login").send({ email: fixture.mfaUser.email, password: fixture.password });
       expect(login.status).toBe(200);
       expect(login.body.data.mfaRequired).toBe(true);
       expect(login.body.data.accessToken).toBeUndefined();
@@ -163,19 +163,19 @@ describeDb("authentification", () => {
       expect(backup.status).toBe(200);
       expect(backup.body.data.user.mfaEnabled).toBe(true);
 
-      const login2 = await request(server()).post("/api/v1/auth/login").send({ email: fixture.procurement.email, password: fixture.password });
+      const login2 = await request(server()).post("/api/v1/auth/login").send({ email: fixture.mfaUser.email, password: fixture.password });
       const reuse = await request(server()).post("/api/v1/auth/mfa/verify").send({ challengeToken: login2.body.data.challengeToken, code: backupCodes[0] });
       expect(reuse.status).toBe(401);
 
-      const audit = await prisma.auditLog.findFirst({ where: { action: "MFA_ENABLED", entityId: fixture.procurement.id } });
+      const audit = await prisma.auditLog.findFirst({ where: { action: "MFA_ENABLED", entityId: fixture.mfaUser.id } });
       expect(audit).toBeTruthy();
     });
 
     it("permet à un administrateur de réinitialiser le second facteur d'un collaborateur", async () => {
       const admin = await tokenFor(app, fixture.admin.email);
-      const reset = await request(server()).post(`/api/v1/users/${fixture.procurement.id}/reset-mfa`).set("Authorization", `Bearer ${admin}`);
+      const reset = await request(server()).post(`/api/v1/users/${fixture.mfaUser.id}/reset-mfa`).set("Authorization", `Bearer ${admin}`);
       expect(reset.status).toBe(200);
-      const login = await request(server()).post("/api/v1/auth/login").send({ email: fixture.procurement.email, password: fixture.password });
+      const login = await request(server()).post("/api/v1/auth/login").send({ email: fixture.mfaUser.email, password: fixture.password });
       expect(login.body.data.accessToken).toBeTruthy();
     });
   });

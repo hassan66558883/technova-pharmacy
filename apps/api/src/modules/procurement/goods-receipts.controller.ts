@@ -1,5 +1,5 @@
 import { Controller, Get, HttpCode, Post } from "@nestjs/common";
-import { createGoodsReceiptSchema, idParamSchema, listGoodsReceiptsSchema, procurementReasonSchema, qualityControlSchema, receiveGoodsReceiptSchema, type CreateGoodsReceiptInput, type ListGoodsReceiptsQuery, type ProcurementReasonInput, type QualityControlInput, type ReceiveGoodsReceiptInput } from "@medpharma/shared";
+import { createGoodsReceiptSchema, idParamSchema, listGoodsReceiptsSchema, procurementReasonSchema, qualityControlSchema, receiveGoodsReceiptSchema, type CreateGoodsReceiptInput, type ListGoodsReceiptsQuery, type ProcurementReasonInput, type QualityControlInput, type ReceiveGoodsReceiptInput } from "@technova/shared";
 import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { Actor, AnyPermission, Auditor, Permissions, ZBody, ZParams, ZQuery } from "../../core/http/decorators.js";
@@ -41,7 +41,7 @@ export class GoodsReceiptsController {
 
   @HttpCode(200)
   @Post(":id/controle-qualite")
-  @AnyPermission("quality.release", "quality.block")
+  @AnyPermission("batches.release", "batches.block")
   async qualityControl(@Actor() actor: RequestActor, @ZParams(idParamSchema) { id }: IdParam, @ZBody(qualityControlSchema) body: QualityControlInput, @Auditor() auditor: AuditActor) {
     const receipt = await this.receipts.qualityControl(actor, id, body, auditor);
     return withMessage(receipt, `Contrôle qualité terminé (${receipt.qcStatus})`);

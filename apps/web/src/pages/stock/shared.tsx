@@ -218,13 +218,13 @@ export const BATCH_TRANSITIONS: Record<string, string[]> = {
 export function permissionsForTransition(from: string, to: string): string[] {
   switch (to) {
     case "RELEASED":
-      return from === "BLOCKED" ? ["quality.release"] : ["batches.release", "quality.release"];
+      return ["batches.release"];
     case "BLOCKED":
     case "RECALLED":
-      return ["batches.block", "quality.block"];
+      return ["batches.block"];
     case "QUALITY_CONTROL":
     case "QUARANTINE":
-      return ["batches.update", "quality.update"];
+      return ["batches.update"];
     case "DESTROYED":
       return ["stock.adjust"];
     case "EXPIRED":

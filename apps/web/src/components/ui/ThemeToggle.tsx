@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 type Theme = "light" | "dark" | "system";
-const KEY = "medpharma.theme";
+const KEY = "technova.theme";
 
 export function readTheme(): Theme {
   try {

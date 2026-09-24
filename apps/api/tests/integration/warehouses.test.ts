@@ -2,7 +2,8 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { INestApplication } from "@nestjs/common";
 import { verifyChain } from "../../src/core/audit.js";
-import { prisma } from "../../src/core/db.js";
+import { asSystem } from "../../src/core/db.js";
+import { owner as prisma } from "../fixtures/company.js";
 import { closeTestApp, hasDatabase, seedTestCompany, testApp, tokenFor, type TestFixture } from "../fixtures/company.js";
 
 const describeDb = hasDatabase ? describe : describe.skip;
@@ -19,16 +20,31 @@ describeDb("entrepôts, zones et emplacements", () => {
     app = await testApp();
     fixture = await seedTestCompany();
     admin = await tokenFor(app, fixture.admin.email);
-    warehouseManager = await tokenFor(app, fixture.warehouse.email);
+    // Un responsable de dépôt : un rôle personnalisé qui gère entrepôts et emplacements, sans les paramètres.
+    const role = await request(server()).post("/api/v1/roles").set(as(admin)).send({
+      code: "RESP_DEPOT", name: "Responsable de dépôt",
+      permissionKeys: ["warehouses.view", "warehouses.create", "warehouses.update", "warehouses.delete", "locations.view", "locations.create", "locations.update", "locations.delete", "stock.view"],
+    });
+    if (role.status !== 201) throw new Error(JSON.stringify(role.body));
+    const user = await request(server()).post("/api/v1/users").set(as(admin)).send({
+      fullName: "Responsable Dépôt", email: "depot@test.local", password: "Depot@Passe123", mustChangePassword: false, roleIds: [role.body.data.id], allBranches: true,
+    });
+    if (user.status !== 201) throw new Error(JSON.stringify(user.body));
+    warehouseManager = await tokenFor(app, "depot@test.local", "Depot@Passe123");
   });
   afterAll(closeTestApp);
 
   async function createWarehouse(token: string, body: Record<string, unknown>) {
-    return request(server()).post("/api/v1/entrepots").set(as(token)).send({ name: "Entrepôt", ...body });
+    return request(server()).post("/api/v1/entrepots").set(as(token)).send({ name: "Entrepôt", branchId: fixture.branchId, ...body });
   }
 
-  it("crée un entrepôt avec ses zones par défaut, dont une quarantaine, et l'audite", async () => {
-    const created = await createWarehouse(warehouseManager, { code: "wh-a", name: "Dépôt A", city: "N'Djamena", branchId: fixture.branchId, isMain: true });
+  it("a provisionné l'entrepôt principal de l'agence, et en crée un second avec ses zones par défaut", async () => {
+    const provisioned = await request(server()).get(`/api/v1/entrepots/${fixture.warehouseId}`).set(as(warehouseManager));
+    expect(provisioned.status).toBe(200);
+    expect(provisioned.body.data.isMain).toBe(true);
+    expect(provisioned.body.data.branchId).toBe(fixture.branchId);
+
+    const created = await createWarehouse(warehouseManager, { code: "wh-a", name: "Dépôt A", city: "N'Djamena", isMain: true });
     expect(created.status).toBe(201);
     expect(created.body.data.code).toBe("WH-A");
     expect(created.body.data.isMain).toBe(true);
@@ -48,16 +64,16 @@ describeDb("entrepôts, zones et emplacements", () => {
     expect(audit?.summary).toContain("WH-A");
   });
 
-  it("ne garde qu'un seul entrepôt principal", async () => {
+  it("ne garde qu'un seul entrepôt principal par agence", async () => {
     const second = await createWarehouse(admin, { code: "WH-B", name: "Dépôt B", isMain: true });
     expect(second.status).toBe(201);
-    const mains = await prisma.warehouse.findMany({ where: { companyId: fixture.companyId, isMain: true }, select: { code: true } });
+    const mains = await prisma.warehouse.findMany({ where: { tenantId: fixture.tenantId, branchId: fixture.branchId, isMain: true }, select: { code: true } });
     expect(mains.map((m) => m.code)).toEqual(["WH-B"]);
 
-    const first = await prisma.warehouse.findFirstOrThrow({ where: { companyId: fixture.companyId, code: "WH-A" } });
+    const first = await prisma.warehouse.findFirstOrThrow({ where: { tenantId: fixture.tenantId, code: "WH-A" } });
     const promote = await request(server()).patch(`/api/v1/entrepots/${first.id}`).set(as(admin)).send({ isMain: true });
     expect(promote.status).toBe(200);
-    const after = await prisma.warehouse.findMany({ where: { companyId: fixture.companyId, isMain: true }, select: { code: true } });
+    const after = await prisma.warehouse.findMany({ where: { tenantId: fixture.tenantId, branchId: fixture.branchId, isMain: true }, select: { code: true } });
     expect(after.map((m) => m.code)).toEqual(["WH-A"]);
 
     const deactivate = await request(server()).post(`/api/v1/entrepots/${first.id}/statut`).set(as(admin)).send({ status: "INACTIVE" });
@@ -72,7 +88,7 @@ describeDb("entrepôts, zones et emplacements", () => {
   });
 
   it("zones : type inconnu refusé (400), température min > max refusée par la base (409)", async () => {
-    const warehouse = await prisma.warehouse.findFirstOrThrow({ where: { companyId: fixture.companyId, code: "WH-A" } });
+    const warehouse = await prisma.warehouse.findFirstOrThrow({ where: { tenantId: fixture.tenantId, code: "WH-A" } });
     const unknown = await request(server()).post(`/api/v1/entrepots/${warehouse.id}/zones`).set(as(warehouseManager)).send({ code: "X1", name: "Zone X", zoneType: "TROPICALE" });
     expect(unknown.status).toBe(400);
     expect(unknown.body.error.code).toBe("VALIDATION_ERROR");
@@ -95,7 +111,7 @@ describeDb("entrepôts, zones et emplacements", () => {
   });
 
   it("emplacements : code unique par entrepôt, génération en série, étiquettes", async () => {
-    const warehouse = await prisma.warehouse.findFirstOrThrow({ where: { companyId: fixture.companyId, code: "WH-A" } });
+    const warehouse = await prisma.warehouse.findFirstOrThrow({ where: { tenantId: fixture.tenantId, code: "WH-A" } });
     const standard = await prisma.warehouseZone.findFirstOrThrow({ where: { warehouseId: warehouse.id, code: "STD" } });
 
     const created = await request(server()).post(`/api/v1/entrepots/${warehouse.id}/emplacements`).set(as(warehouseManager)).send({ code: "rec-01", zoneId: standard.id, aisle: "REC", shelf: "01" });
@@ -138,13 +154,13 @@ describeDb("entrepôts, zones et emplacements", () => {
   });
 
   it("refuse d'archiver un entrepôt ou de supprimer un emplacement qui porte du stock", async () => {
-    const warehouse = await prisma.warehouse.findFirstOrThrow({ where: { companyId: fixture.companyId, code: "WH-B" } });
-    const location = await prisma.warehouseLocation.create({ data: { warehouseId: warehouse.id, code: "S-01", barcode: "WH-WH-B-S-01" } });
-    const product = await prisma.product.create({ data: { companyId: fixture.companyId, code: "MED-PRD-2026-000001", name: "Paracétamol 500 mg" } });
+    const warehouse = await prisma.warehouse.findFirstOrThrow({ where: { tenantId: fixture.tenantId, code: "WH-B" } });
+    const location = await prisma.warehouseLocation.create({ data: { tenantId: fixture.tenantId, warehouseId: warehouse.id, code: "S-01", barcode: "WH-WH-B-S-01" } });
+    const product = await prisma.product.create({ data: { tenantId: fixture.tenantId, code: "PRD-2026-000001", name: "Paracétamol 500 mg" } });
     const batch = await prisma.inventoryBatch.create({
-      data: { companyId: fixture.companyId, productId: product.id, batchNumber: "LOT-001", expiresAt: new Date("2028-01-01"), receivedQuantity: "100.000", unitCost: "250.50", status: "QUARANTINE" },
+      data: { tenantId: fixture.tenantId, productId: product.id, batchNumber: "LOT-001", expiresAt: new Date("2028-01-01"), receivedQuantity: "100.000", unitCost: "250.50", status: "QUARANTINE" },
     });
-    await prisma.stockLevel.create({ data: { companyId: fixture.companyId, warehouseId: warehouse.id, locationId: location.id, productId: product.id, batchId: batch.id, quantityOnHand: "40.000" } });
+    await prisma.stockLevel.create({ data: { tenantId: fixture.tenantId, warehouseId: warehouse.id, locationId: location.id, productId: product.id, batchId: batch.id, quantityOnHand: "40.000" } });
 
     const summary = await request(server()).get(`/api/v1/entrepots/${warehouse.id}/resume`).set(as(admin));
     expect(summary.body.data.products).toBe(1);
@@ -171,7 +187,7 @@ describeDb("entrepôts, zones et emplacements", () => {
   });
 
   it("réserve l'activation du stock négatif à settings.update et l'audite comme CONFIG_CHANGE", async () => {
-    const warehouse = await prisma.warehouse.findFirstOrThrow({ where: { companyId: fixture.companyId, code: "WH-A" } });
+    const warehouse = await prisma.warehouse.findFirstOrThrow({ where: { tenantId: fixture.tenantId, code: "WH-A" } });
     const refused = await request(server()).patch(`/api/v1/entrepots/${warehouse.id}`).set(as(warehouseManager)).send({ allowNegativeStock: true });
     expect(refused.status).toBe(403);
 
@@ -194,10 +210,10 @@ describeDb("entrepôts, zones et emplacements", () => {
     expect(configs).toBe(2);
   });
 
-  it("refuse le chauffeur, laisse le magasinier consulter, et garde la chaîne d'audit intacte", async () => {
-    const warehouse = await prisma.warehouse.findFirstOrThrow({ where: { companyId: fixture.companyId, code: "WH-A" } });
-    const driver = await tokenFor(app, fixture.driver.email);
-    const denied = await request(server()).get("/api/v1/entrepots").set(as(driver));
+  it("refuse le caissier, laisse le magasinier consulter, et garde la chaîne d'audit intacte", async () => {
+    const warehouse = await prisma.warehouse.findFirstOrThrow({ where: { tenantId: fixture.tenantId, code: "WH-A" } });
+    const cashier = await tokenFor(app, fixture.cashier.email);
+    const denied = await request(server()).get("/api/v1/entrepots").set(as(cashier));
     expect(denied.status).toBe(403);
 
     const storekeeper = await tokenFor(app, fixture.storekeeper.email);
@@ -206,7 +222,7 @@ describeDb("entrepôts, zones et emplacements", () => {
     const write = await request(server()).post(`/api/v1/entrepots/${warehouse.id}/emplacements`).set(as(storekeeper)).send({ code: "Z-01" });
     expect(write.status).toBe(403);
 
-    const report = await verifyChain(fixture.companyId);
+    const report = await asSystem(() => verifyChain(fixture.tenantId));
     expect(report.intact).toBe(true);
     expect(report.checked).toBeGreaterThan(10);
   });

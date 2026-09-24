@@ -1,4 +1,4 @@
-import { money, quantity, type ReportChart, type ReportColumn, type ReportColumnType, type ReportGroupBy, type ReportQuery, type ReportRow } from "@medpharma/shared";
+import { money, quantity, type ReportChart, type ReportColumn, type ReportColumnType, type ReportGroupBy, type ReportQuery, type ReportRow } from "@technova/shared";
 import { Prisma } from "../../generated/prisma/client.js";
 
 /**
@@ -135,33 +135,45 @@ export function allOf(parts: Prisma.Sql[]): Prisma.Sql {
 
 export const uuidEq = (column: Prisma.Sql, value: string | undefined): Prisma.Sql[] => (value ? [Prisma.sql`${column} = ${value}::uuid`] : []);
 
-/** Le socle d'un rapport de ventes : factures émises, non annulées, dans la période. */
-export function issuedInvoiceFilters(companyId: string, query: ReportQuery, alias = "i"): Prisma.Sql[] {
-  const i = Prisma.raw(alias);
+/**
+ * La requête d'un rapport, bornée aux agences de l'utilisateur : `branchIds`
+ * est `null` pour qui voit toute la pharmacie, sinon la liste de ses agences
+ * (ou la seule agence demandée). Le service la calcule une fois ; chaque
+ * rapport l'applique à sa table.
+ */
+export type ScopedQuery = ReportQuery & { branchIds: string[] | null };
+
+/** `colonne = ANY(agences)` — rien quand l'utilisateur voit toutes les agences. */
+export function branchScope(column: Prisma.Sql, query: ScopedQuery): Prisma.Sql[] {
+  return query.branchIds === null ? [] : [Prisma.sql`${column} = ANY(${query.branchIds}::uuid[])`];
+}
+
+/** La même borne pour une table qui ne porte qu'un entrepôt : celui-ci doit appartenir à une agence permise. */
+export function warehouseScope(column: Prisma.Sql, query: ScopedQuery): Prisma.Sql[] {
+  return query.branchIds === null ? [] : [Prisma.sql`${column} IN (SELECT wh.id FROM warehouses wh WHERE wh.branch_id = ANY(${query.branchIds}::uuid[]))`];
+}
+
+/**
+ * Le socle d'un rapport de ventes : les ventes conclues (non annulées) de la
+ * période, dans les agences permises. Une vente vaut chiffre d'affaires dès
+ * l'encaissement au comptoir ; un retour approuvé vient en déduction.
+ */
+export function completedSaleFilters(tenantId: string, query: ScopedQuery, alias = "s"): Prisma.Sql[] {
+  const s = Prisma.raw(alias);
   return [
-    Prisma.sql`${i}.company_id = ${companyId}::uuid`,
-    Prisma.sql`${i}.status <> 'CANCELLED'`,
-    Prisma.sql`${i}.issued_at IS NOT NULL`,
-    Prisma.sql`${i}.issue_date >= ${dateOnly(query.from)}::date`,
-    Prisma.sql`${i}.issue_date <= ${dateOnly(query.to)}::date`,
-    ...uuidEq(Prisma.sql`${i}.customer_id`, query.customerId),
-    ...uuidEq(Prisma.sql`${i}.sales_rep_id`, query.salesRepId),
-    // L'entrepôt d'une facture est celui de la commande qui l'a produite.
-    ...(query.warehouseId ? [Prisma.sql`EXISTS (SELECT 1 FROM sales_orders so WHERE so.id = ${i}.sales_order_id AND so.warehouse_id = ${query.warehouseId}::uuid)`] : []),
+    Prisma.sql`${s}.tenant_id = ${tenantId}::uuid`,
+    Prisma.sql`${s}.status = 'COMPLETED'`,
+    Prisma.sql`${s}.sold_at >= ${dateOnly(query.from)}`,
+    Prisma.sql`${s}.sold_at < ${endExclusive(query.to)}`,
+    ...branchScope(Prisma.sql`${s}.branch_id`, query),
+    ...uuidEq(Prisma.sql`${s}.customer_id`, query.customerId),
+    ...uuidEq(Prisma.sql`${s}.sold_by`, query.cashierId),
+    ...uuidEq(Prisma.sql`${s}.warehouse_id`, query.warehouseId),
   ];
 }
 
-/** Le même socle pour les avoirs, qui n'ont ni entrepôt ni commercial. */
-export function issuedCreditNoteFilters(companyId: string, query: ReportQuery, alias = "cn"): Prisma.Sql[] {
-  const c = Prisma.raw(alias);
-  return [
-    Prisma.sql`${c}.company_id = ${companyId}::uuid`,
-    Prisma.sql`${c}.status IN ('ISSUED', 'APPLIED')`,
-    Prisma.sql`${c}.issue_date >= ${dateOnly(query.from)}::date`,
-    Prisma.sql`${c}.issue_date <= ${dateOnly(query.to)}::date`,
-    ...uuidEq(Prisma.sql`${c}.customer_id`, query.customerId),
-  ];
-}
+/** La part hors taxe d'une ligne de retour, au prorata de la ligne vendue. */
+export const returnLineHt = Prisma.sql`cri.line_total * CASE WHEN si.line_total > 0 THEN (si.line_total - si.tax_amount) / si.line_total ELSE 1 END`;
 
 /** Produit vivant, éventuellement restreint à une catégorie ou à un produit. */
 export function productFilters(query: ReportQuery, alias = "p"): Prisma.Sql[] {

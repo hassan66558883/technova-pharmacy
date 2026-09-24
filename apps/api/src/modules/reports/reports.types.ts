@@ -1,4 +1,4 @@
-import type { ReportChart, ReportColumn, ReportRow } from "@medpharma/shared";
+import type { ReportChart, ReportColumn, ReportRow } from "@technova/shared";
 
 /**
  * Ce qu'une fonction de rapport produit : ses colonnes, ses lignes et le

@@ -1,4 +1,4 @@
-import { openingStockSchema } from "@medpharma/shared";
+import { openingStockSchema } from "@technova/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, Save, Trash2 } from "lucide-react";
 import { useState } from "react";

@@ -8,7 +8,7 @@ retours, finance, réglementation, rapports.
 
 ## Arborescence
 
-- `packages/shared` — constantes (permissions, rôles, statuts, paramètres), schémas zod, types API, arithmétique monétaire exacte. Importé par l'API et le client. **Reconstruire après modification : `npm run build -w @medpharma/shared`.**
+- `packages/shared` — constantes (permissions, rôles, statuts, paramètres), schémas zod, types API, arithmétique monétaire exacte. Importé par l'API et le client. **Reconstruire après modification : `npm run build -w @technova/shared`.**
 - `apps/api` — NestJS 12 (ESM, `module: NodeNext`, imports avec suffixe `.js`), Prisma 7 + `@prisma/adapter-pg`, zod à la frontière.
 - `apps/web` — React 19, Vite, Tailwind 4, TanStack Query, react-hook-form, i18next.
 - `scripts/dev-db.ts` — PostgreSQL embarqué de développement (`npm run db:dev`, port 5449).
@@ -23,7 +23,7 @@ retours, finance, réglementation, rapports.
 - Toute écriture passe par `transaction(async (tx) => { … ; await recordAudit(tx, auditor, {...}) })` (`src/core/db.ts`, `src/core/audit.ts`). Une action sans ligne d'audit est un bogue.
 - Réponses : renvoyer la donnée nue ; l'intercepteur emballe `{ success, data }`. Listes : `return paginated(rows, { page, pageSize, total })`. Message : `withMessage(data, "…")`. Les POST d'action (pas de création) portent `@HttpCode(200)`.
 - Erreurs : lever `NotFoundError`, `BusinessRuleError(message, code, { messageKey: "errors.xxx" })`, `ValidationError`, `ForbiddenError` (`src/core/errors.ts`). Chaque `messageKey` doit avoir sa traduction fr + ar dans `apps/web/src/locales/*/core.json` (section `errors`) ou dans le fichier du module.
-- Argent : chaînes décimales `"12500.00"` et `money.*` de `@medpharma/shared`. Jamais de flottant. Quantités : `quantity.*` (3 décimales). Colonnes Prisma `Decimal @db.Decimal(16, 2)` / `(16, 3)`, toujours converties en chaîne avant de sortir (`.toString()`).
+- Argent : chaînes décimales `"12500.00"` et `money.*` de `@technova/shared`. Jamais de flottant. Quantités : `quantity.*` (3 décimales). Colonnes Prisma `Decimal @db.Decimal(16, 2)` / `(16, 3)`, toujours converties en chaîne avant de sortir (`.toString()`).
 - Numérotation : `nextDocumentNumber(tx, companyId, "INVOICE")` → `MED-FAC-2026-000001` (préfixes dans `DOCUMENT_TYPES`).
 - Stock : **jamais de modification directe d'une quantité** ; tout passe par une transaction de stock (`inventory_transactions`) créée par le service de stock.
 - Schéma Prisma : statuts en `String` + contrainte CHECK ajoutée dans la migration SQL ; `uuid(7)` ; `snake_case` via `@map` ; `deleted_at` uniquement sur les référentiels. **Ne pas modifier `schema.prisma` dans un agent parallèle** — signaler le besoin. Une migration SQL pure (contraintes, déclencheurs, index) peut être ajoutée par un dossier `prisma/migrations/<horodatage>_<nom>/migration.sql` puis `npx prisma migrate deploy` (et `node scripts/deploy-test-db.mjs`).
@@ -43,8 +43,8 @@ retours, finance, réglementation, rapports.
 ## Vérifier avant de livrer
 
 ```bash
-npm run build -w @medpharma/shared
+npm run build -w @technova/shared
 npm run typecheck
 npm run test:api          # ou la suite du module sur sa base de test
-npm run test -w @medpharma/web
+npm run test -w @technova/web
 ```

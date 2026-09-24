@@ -1,5 +1,5 @@
 import { Controller, Delete, Get, Patch, Post } from "@nestjs/common";
-import { createTaxRateSchema, idParamSchema, updateTaxRateSchema, type CreateTaxRateInput, type UpdateTaxRateInput } from "@medpharma/shared";
+import { createTaxRateSchema, idParamSchema, updateTaxRateSchema, type CreateTaxRateInput, type UpdateTaxRateInput } from "@technova/shared";
 import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { Actor, Auditor, Permissions, ZBody, ZParams } from "../../core/http/decorators.js";

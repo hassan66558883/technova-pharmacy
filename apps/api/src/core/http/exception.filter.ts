@@ -1,5 +1,5 @@
 import { Catch, HttpException, type ArgumentsHost, type ExceptionFilter } from "@nestjs/common";
-import type { ApiFailure } from "@medpharma/shared";
+import type { ApiFailure } from "@technova/shared";
 import type { Request, Response } from "express";
 import { AppError, isAppError } from "../errors.js";
 import { logger } from "../logger.js";
@@ -80,6 +80,8 @@ function translatePostgresError(error: unknown): AppError | null {
       messageKey: constraint ? `rules.${constraint}` : "rules.unknown",
     });
   }
+  // RLS : une écriture visant une autre pharmacie, ou un champ réservé à la plateforme.
+  if (code === "42501") return new AppError("FORBIDDEN", "Cette opération n'est pas permise dans votre espace", 403, { messageKey: "errors.forbidden" });
   if (code === "23505") return new AppError("DUPLICATE", "Cette valeur est déjà utilisée", 409, { messageKey: "errors.duplicate" });
   if (code === "23503") return new AppError("CONFLICT", "Un enregistrement lié manque ou est encore utilisé", 409, { messageKey: "errors.relatedInUse" });
   if (code === "22003") return new AppError("VALIDATION_ERROR", "Valeur numérique hors limites", 400, { messageKey: "errors.numericOverflow" });

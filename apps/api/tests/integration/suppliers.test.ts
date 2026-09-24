@@ -2,7 +2,8 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { INestApplication } from "@nestjs/common";
 import { verifyChain } from "../../src/core/audit.js";
-import { prisma } from "../../src/core/db.js";
+import { asSystem } from "../../src/core/db.js";
+import { owner as prisma } from "../fixtures/company.js";
 import { closeTestApp, hasDatabase, seedTestCompany, testApp, tokenFor, type TestFixture } from "../fixtures/company.js";
 
 const describeDb = hasDatabase ? describe : describe.skip;
@@ -11,7 +12,8 @@ describeDb("fournisseurs (§13)", () => {
   let app: INestApplication;
   let fixture: TestFixture;
   let procurement: string;
-  let salesRep: string;
+  let storekeeper: string;
+  let cashier: string;
   let supplierId: string;
   const server = () => app.getHttpServer();
   const as = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -19,19 +21,20 @@ describeDb("fournisseurs (§13)", () => {
   beforeAll(async () => {
     app = await testApp();
     fixture = await seedTestCompany();
-    procurement = await tokenFor(app, fixture.procurement.email);
-    salesRep = await tokenFor(app, fixture.salesRep.email);
+    procurement = await tokenFor(app, fixture.manager.email);
+    storekeeper = await tokenFor(app, fixture.storekeeper.email);
+    cashier = await tokenFor(app, fixture.cashier.email);
   });
   afterAll(closeTestApp);
 
-  it("refuse la création à un commercial et l'accorde au responsable approvisionnement, avec un numéro généré", async () => {
+  it("refuse la création au magasinier et l'accorde au gérant, avec un numéro généré", async () => {
     const body = { name: "Pharma Import SARL", country: "Cameroun", city: "Douala", currency: "XAF", paymentTermDays: 45, email: "contact@pharma-import.cm", rating: 4 };
-    const denied = await request(server()).post("/api/v1/fournisseurs").set(as(salesRep)).send(body);
+    const denied = await request(server()).post("/api/v1/fournisseurs").set(as(storekeeper)).send(body);
     expect(denied.status).toBe(403);
 
     const created = await request(server()).post("/api/v1/fournisseurs").set(as(procurement)).send(body);
     expect(created.status).toBe(201);
-    expect(created.body.data.code).toMatch(/^MED-FRN-\d{4}-000001$/);
+    expect(created.body.data.code).toMatch(/^FRN-\d{4}-0+1$/);
     expect(created.body.data.status).toBe("ACTIVE");
     expect(created.body.data.paymentTermDays).toBe(45);
     supplierId = created.body.data.id;
@@ -40,7 +43,7 @@ describeDb("fournisseurs (§13)", () => {
     expect(audit?.summary).toContain("Pharma Import SARL");
 
     const second = await request(server()).post("/api/v1/fournisseurs").set(as(procurement)).send({ name: "Second Fournisseur" });
-    expect(second.body.data.code).toMatch(/-000002$/);
+    expect(second.body.data.code).toMatch(/0+2$/);
   });
 
   it("rejette une devise inconnue et un contrat dont la fin précède le début", async () => {
@@ -146,10 +149,10 @@ describeDb("fournisseurs (§13)", () => {
     expect(audit?.summary).toContain("Litige résolu");
   });
 
-  it("renvoie l'historique : lots reçus, achats et paiements vides en attendant les phases 4 et 7", async () => {
-    const product = await prisma.product.create({ data: { companyId: fixture.companyId, code: "MED-PRD-2026-000001", name: "Paracétamol 500 mg" } });
+  it("renvoie l'historique : lots reçus, sans achat ni paiement", async () => {
+    const product = await prisma.product.create({ data: { tenantId: fixture.tenantId, code: "PRD-2026-000001", name: "Paracétamol 500 mg" } });
     await prisma.inventoryBatch.create({
-      data: { companyId: fixture.companyId, productId: product.id, supplierId, batchNumber: "LOT-2026-A", expiresAt: new Date("2028-03-31"), receivedQuantity: "1500.000", unitCost: "125.50", status: "QUARANTINE" },
+      data: { tenantId: fixture.tenantId, productId: product.id, supplierId, batchNumber: "LOT-2026-A", expiresAt: new Date("2028-03-31"), receivedQuantity: "1500.000", unitCost: "125.50", status: "QUARANTINE" },
     });
     const history = await request(server()).get(`/api/v1/fournisseurs/${supplierId}/historique`).set(as(procurement));
     expect(history.status).toBe(200);
@@ -176,7 +179,7 @@ describeDb("fournisseurs (§13)", () => {
     expect(xlsx.headers["content-type"]).toContain("spreadsheetml");
     expect((xlsx.body as Buffer).subarray(0, 2).toString("latin1")).toBe("PK");
 
-    const denied = await request(server()).get("/api/v1/fournisseurs/export").set(as(salesRep));
+    const denied = await request(server()).get("/api/v1/fournisseurs/export").set(as(cashier));
     expect(denied.status).toBe(403);
     expect(await prisma.auditLog.count({ where: { action: "EXPORT", module: "suppliers" } })).toBe(2);
   });
@@ -191,7 +194,7 @@ describeDb("fournisseurs (§13)", () => {
     const row = await prisma.supplier.findUniqueOrThrow({ where: { id: supplierId } });
     expect(row.deletedAt).not.toBeNull();
 
-    const chain = await verifyChain(fixture.companyId);
+    const chain = await asSystem(() => verifyChain(fixture.tenantId));
     expect(chain.intact).toBe(true);
     expect(chain.checked).toBeGreaterThan(10);
   });

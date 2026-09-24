@@ -8,7 +8,7 @@ import { CODE_LABELS_FR } from "./labels.js";
 /**
  * Le PDF tabulaire commun à tous les exports (rapports, listes, écritures).
  *
- * Un export PDF se lit et s'imprime : A4 paysage, en-tête AFRIQUE PHARMA sur la
+ * Un export PDF se lit et s'imprime : A4 paysage, en-tête TECHNOVA PHARMACY sur la
  * première page, en-tête de colonnes répété sur chaque page, montants au format
  * français, codes du domaine écrits en toutes lettres, pied de page numéroté
  * « Page n / N ». Le contenu reste en français, comme les exports CSV et XLSX.
@@ -100,7 +100,7 @@ export function renderTablePdf(input: PdfTableInput): Promise<Buffer> {
     layout: "landscape",
     margins: { top: PAGE_MARGIN, bottom: PAGE_MARGIN + 14, left: PAGE_MARGIN, right: PAGE_MARGIN },
     bufferPages: true,
-    info: { Title: input.title, Author: input.companyName ?? "AFRIQUE PHARMA", Creator: "Afrique Pharma ERP" },
+    info: { Title: input.title, Author: input.companyName ?? "TECHNOVA PHARMACY", Creator: "TECHNOVA PHARMACY" },
   });
   doc.registerFont("body", FONT_REGULAR);
   doc.registerFont("bold", FONT_BOLD);
@@ -129,7 +129,7 @@ export function renderTablePdf(input: PdfTableInput): Promise<Buffer> {
   const hasMark = existsSync(MARK);
   if (hasMark) doc.image(MARK, left, top, { width: 40, height: 40 });
   const brandX = hasMark ? left + 50 : left;
-  doc.font("bold").fontSize(13).fillColor(BRAND).text(input.companyName || "AFRIQUE PHARMA", brandX, top + 4, { width: usable / 2, lineBreak: false });
+  doc.font("bold").fontSize(13).fillColor(BRAND).text(input.companyName || "TECHNOVA PHARMACY", brandX, top + 4, { width: usable / 2, lineBreak: false });
   doc.font("body").fontSize(8).fillColor(MUTED).text("Distribution de produits pharmaceutiques", brandX, top + 22, { width: usable / 2, lineBreak: false });
   const stamp = plainSpaces(new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Ndjamena" }).format(new Date()));
   doc.font("body").fontSize(8).fillColor(MUTED).text(`Édité le ${stamp}`, left + usable / 2, top + 6, { width: usable / 2, align: "right" });
@@ -219,7 +219,7 @@ export function renderTablePdf(input: PdfTableInput): Promise<Buffer> {
     doc.page.margins.bottom = 0;
     doc.moveTo(left, footY - 4).lineTo(left + usable, footY - 4).lineWidth(0.4).strokeColor(LINE).stroke();
     doc.font("body").fontSize(7.5).fillColor(MUTED);
-    doc.text(`AFRIQUE PHARMA — ${input.title}`, left, footY, { width: usable * 0.7, lineBreak: false, ellipsis: true });
+    doc.text(`TECHNOVA PHARMACY — ${input.title}`, left, footY, { width: usable * 0.7, lineBreak: false, ellipsis: true });
     doc.text(`Page ${i - range.start + 1} / ${range.count}`, left + usable * 0.7, footY, { width: usable * 0.3, align: "right", lineBreak: false });
     doc.page.margins.bottom = bottom;
   }

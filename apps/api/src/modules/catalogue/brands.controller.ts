@@ -1,5 +1,5 @@
 import { Controller, Delete, Get, Patch, Post } from "@nestjs/common";
-import { createBrandSchema, idParamSchema, listBrandsSchema, updateBrandSchema, type CreateBrandInput, type ListBrandsQuery, type UpdateBrandInput } from "@medpharma/shared";
+import { createBrandSchema, idParamSchema, listBrandsSchema, updateBrandSchema, type CreateBrandInput, type ListBrandsQuery, type UpdateBrandInput } from "@technova/shared";
 import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { Actor, Auditor, Permissions, ZBody, ZParams, ZQuery } from "../../core/http/decorators.js";

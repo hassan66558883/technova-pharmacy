@@ -1,9 +1,9 @@
 {
-  "name": "@medpharma/web",
+  "name": "@technova/web",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Afrique Pharma ERP — client web (React, PWA)",
+  "description": "TECHNOVA PHARMACY — client web (React, PWA)",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -15,7 +15,7 @@
     "@fontsource-variable/noto-sans-arabic": "^5.3.0",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
     "@hookform/resolvers": "^5.2.2",
-    "@medpharma/shared": "*",
+    "@technova/shared": "*",
     "@tanstack/react-query": "^5.103.1",
     "i18next": "^26.4.2",
     "lucide-react": "^1.46.0",

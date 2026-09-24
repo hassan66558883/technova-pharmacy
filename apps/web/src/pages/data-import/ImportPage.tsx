@@ -1,4 +1,4 @@
-import { IMPORT_TYPES, type ImportType } from "@medpharma/shared";
+import { IMPORT_TYPES, type ImportType } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, CircleAlert, Copy, Download, FileSpreadsheet, History, RotateCcw, Upload } from "lucide-react";
 import { useRef, useState } from "react";

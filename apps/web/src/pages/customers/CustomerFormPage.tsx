@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CURRENCIES, CUSTOMER_TYPES, nonNegativeMoneySchema, percentSchema } from "@medpharma/shared";
+import { CURRENCIES, CUSTOMER_TYPES, nonNegativeMoneySchema, percentSchema } from "@technova/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";

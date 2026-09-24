@@ -3,7 +3,7 @@ import { WAREHOUSE_ZONE_TYPES } from "../constants/statuses.js";
 import { codeSchema, paginationSchema, phoneSchema, uuidSchema } from "./common.js";
 
 /**
- * Entrepôts, zones et emplacements (§16).
+ * Entrepôts, zones et emplacements. Un entrepôt appartient toujours à une agence.
  *
  * Les températures circulent en chaînes décimales à une décimale ("2.0",
  * "8.0"), comme la colonne `numeric(5,1)` qui les porte. Les codes sont
@@ -28,22 +28,21 @@ const upper = (value: string) => value.toUpperCase();
 const warehouseFields = {
   code: codeSchema.transform(upper),
   name: z.string().trim().min(2).max(120),
-  nameAr: z.string().trim().max(120).nullable().optional(),
   address: z.string().trim().max(400).nullable().optional(),
   city: z.string().trim().max(80).nullable().optional(),
   phone: phoneSchema.nullable().optional(),
-  branchId: uuidSchema.nullable().optional(),
   managerId: uuidSchema.nullable().optional(),
 };
 
 export const createWarehouseSchema = z.object({
   ...warehouseFields,
+  branchId: uuidSchema,
   isMain: z.boolean().default(false),
   allowNegativeStock: z.boolean().default(false),
 });
 export type CreateWarehouseInput = z.infer<typeof createWarehouseSchema>;
 
-export const updateWarehouseSchema = z.object({ ...warehouseFields, isMain: z.boolean(), allowNegativeStock: z.boolean() }).partial();
+export const updateWarehouseSchema = z.object({ ...warehouseFields, branchId: uuidSchema, isMain: z.boolean(), allowNegativeStock: z.boolean() }).partial();
 export type UpdateWarehouseInput = z.infer<typeof updateWarehouseSchema>;
 
 export const setWarehouseStatusSchema = z.object({
@@ -63,7 +62,6 @@ export const warehouseZoneTypeSchema = z.enum(WAREHOUSE_ZONE_TYPES);
 const zoneFields = {
   code: codeSchema.transform(upper),
   name: z.string().trim().min(2).max(120),
-  nameAr: z.string().trim().max(120).nullable().optional(),
   tempMin: zoneTemperatureSchema.nullable().optional(),
   tempMax: zoneTemperatureSchema.nullable().optional(),
 };
@@ -158,16 +156,15 @@ export function generatedLocationCodes(input: GenerateLocationsInput): Array<{ c
 export const DEFAULT_WAREHOUSE_ZONES: ReadonlyArray<{
   code: string;
   name: string;
-  nameAr: string;
   zoneType: (typeof WAREHOUSE_ZONE_TYPES)[number];
   tempMin?: string;
   tempMax?: string;
 }> = [
-  { code: "REC", name: "Réception", nameAr: "الاستلام", zoneType: "RECEIVING" },
-  { code: "STD", name: "Stockage standard", nameAr: "التخزين العادي", zoneType: "STANDARD" },
-  { code: "FRD", name: "Zone froide (2–8 °C)", nameAr: "المنطقة الباردة (2–8 °م)", zoneType: "COLD", tempMin: "2.0", tempMax: "8.0" },
-  { code: "QUA", name: "Quarantaine", nameAr: "الحجر الصحي", zoneType: "QUARANTINE" },
-  { code: "DOM", name: "Produits endommagés", nameAr: "المنتجات التالفة", zoneType: "DAMAGED" },
-  { code: "EXP", name: "Produits expirés", nameAr: "المنتجات منتهية الصلاحية", zoneType: "EXPIRED" },
-  { code: "EXPED", name: "Expédition", nameAr: "الشحن", zoneType: "SHIPPING" },
+  { code: "REC", name: "Réception", zoneType: "RECEIVING" },
+  { code: "STD", name: "Stockage standard", zoneType: "STANDARD" },
+  { code: "FRD", name: "Zone froide (2–8 °C)", zoneType: "COLD", tempMin: "2.0", tempMax: "8.0" },
+  { code: "QUA", name: "Quarantaine", zoneType: "QUARANTINE" },
+  { code: "DOM", name: "Produits endommagés", zoneType: "DAMAGED" },
+  { code: "EXP", name: "Produits expirés", zoneType: "EXPIRED" },
+  { code: "EXPED", name: "Expédition", zoneType: "SHIPPING" },
 ];

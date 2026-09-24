@@ -19,6 +19,7 @@ const optionalNotes = z.string().trim().max(2000).nullable().optional();
 // --- Niveaux et journal ----------------------------------------------------------
 
 export const listStockLevelsSchema = paginationSchema.extend({
+  branchId: uuidSchema.optional(),
   warehouseId: uuidSchema.optional(),
   categoryId: uuidSchema.optional(),
   lowOnly: booleanQuery(false),
@@ -27,6 +28,7 @@ export const listStockLevelsSchema = paginationSchema.extend({
 export type ListStockLevelsQuery = z.infer<typeof listStockLevelsSchema>;
 
 export const listStockMovementsSchema = paginationSchema.merge(dateRangeSchema).extend({
+  branchId: uuidSchema.optional(),
   productId: uuidSchema.optional(),
   warehouseId: uuidSchema.optional(),
   batchId: uuidSchema.optional(),
@@ -44,6 +46,7 @@ export type ExportStockMovementsQuery = z.infer<typeof exportStockMovementsSchem
 // --- Lots --------------------------------------------------------------------------
 
 export const listBatchesSchema = paginationSchema.extend({
+  branchId: uuidSchema.optional(),
   productId: uuidSchema.optional(),
   warehouseId: uuidSchema.optional(),
   status: z.enum(BATCH_STATUSES).optional(),
@@ -165,7 +168,7 @@ export type ListInventoryCountsQuery = z.infer<typeof listInventoryCountsSchema>
 
 // --- Expiration (§12) et FEFO (§11) ------------------------------------------------
 
-export const expiryDashboardSchema = z.object({ warehouseId: uuidSchema.optional() });
+export const expiryDashboardSchema = z.object({ branchId: uuidSchema.optional(), warehouseId: uuidSchema.optional() });
 export type ExpiryDashboardQuery = z.infer<typeof expiryDashboardSchema>;
 
 export const fefoSimulateSchema = z.object({

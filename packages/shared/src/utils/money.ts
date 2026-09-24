@@ -188,10 +188,10 @@ export interface CurrencyFormatOptions {
 }
 
 /** Les devises préparées par le système (§44). */
-export const CURRENCIES = ["XAF", "USD", "EUR", "CNY"] as const;
+export const CURRENCIES = ["XAF", "XOF", "NGN", "GHS", "KES", "MAD", "USD", "EUR", "CNY"] as const;
 export type CurrencyCode = (typeof CURRENCIES)[number];
 
-export const CURRENCY_DECIMALS: Record<string, number> = { XAF: 0, USD: 2, EUR: 2, CNY: 2 };
+export const CURRENCY_DECIMALS: Record<string, number> = { XAF: 0, XOF: 0, NGN: 2, GHS: 2, KES: 2, MAD: 2, USD: 2, EUR: 2, CNY: 2 };
 
 /** Affichage uniquement — ne jamais réinjecter une chaîne formatée dans un calcul. */
 export function formatMoney(value: MoneyInput, options: CurrencyFormatOptions = {}): string {

@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import type { ApiFailure } from "@medpharma/shared";
+import type { ApiFailure } from "@technova/shared";
 import type { NextFunction, Request, Response } from "express";
 import rateLimit from "express-rate-limit";
 import { env } from "../../config/env.js";
+import { runInScope } from "../db.js";
 
 /** Un identifiant par requête, repris dans les journaux et les réponses d'erreur. */
 export function requestId(req: Request, res: Response, next: NextFunction): void {
@@ -37,3 +38,12 @@ export const authLimiter = rateLimit({
   legacyHeaders: false,
   handler: limitResponse,
 });
+
+/**
+ * Ouvre le contexte de base de la requête (voir core/db.ts). Vide au départ :
+ * tant que la garde d'authentification n'y a pas posé une pharmacie ou le
+ * contexte plateforme, la base ne renvoie rien.
+ */
+export function scopeMiddleware(_req: Request, _res: Response, next: NextFunction): void {
+  runInScope({ tenantId: null, bypass: false }, next);
+}

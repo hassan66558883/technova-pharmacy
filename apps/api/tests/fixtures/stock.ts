@@ -1,4 +1,4 @@
-import { prisma } from "../../src/core/db.js";
+import { owner as prisma } from "../fixtures/company.js";
 import { nextDocumentNumber } from "../../src/core/numbering.js";
 
 /**
@@ -10,8 +10,8 @@ import { nextDocumentNumber } from "../../src/core/numbering.js";
  * Les codes fournisseur et produit sortent de `nextDocumentNumber` : la
  * séquence documentaire avance comme elle le ferait via l'API, et un produit
  * créé ensuite par le catalogue ou une importation ne retombe pas sur un code
- * déjà pris. Sur une base fraîche les numéros restent MED-FRN-2026-000001 et
- * MED-PRD-2026-000001…3, comme avant.
+ * déjà pris. Les trois entrepôts s'ajoutent, dans l'agence principale, au dépôt
+ * provisionné avec elle (qui reste l'entrepôt principal).
  */
 
 export interface StockFixture {
@@ -31,15 +31,15 @@ export interface StockFixture {
   locationA1: { id: string; code: string };
 }
 
-export async function seedStockFixture(companyId: string): Promise<StockFixture> {
-  const supplierCode = await nextDocumentNumber(prisma, companyId, "SUPPLIER");
-  const supplier = await prisma.supplier.create({ data: { companyId, code: supplierCode, name: "Fournisseur Test" } });
-  const unit = await prisma.unit.create({ data: { companyId, code: "BTE", name: "Boîte", symbol: "bte" } });
-  const category = await prisma.productCategory.create({ data: { companyId, code: "ANTIB", name: "Antibiotiques" } });
+export async function seedStockFixture(tenantId: string, branchId: string): Promise<StockFixture> {
+  const supplierCode = await nextDocumentNumber(prisma, tenantId, "SUPPLIER");
+  const supplier = await prisma.supplier.create({ data: { tenantId, code: supplierCode, name: "Fournisseur Test" } });
+  const unit = await prisma.unit.create({ data: { tenantId, code: "BTE", name: "Boîte", symbol: "bte" } });
+  const category = await prisma.productCategory.create({ data: { tenantId, code: "ANTIB", name: "Antibiotiques" } });
 
   const product = async (name: string, purchasePrice: string, minStock: string, reorderPoint: string) =>
     prisma.product.create({
-      data: { companyId, code: await nextDocumentNumber(prisma, companyId, "PRODUCT"), name, unitId: unit.id, categoryId: category.id, purchasePrice, salePrice: "0.00", minStock, reorderPoint, requiresBatch: true },
+      data: { tenantId, code: await nextDocumentNumber(prisma, tenantId, "PRODUCT"), name, unitId: unit.id, categoryId: category.id, purchasePrice, salePrice: "0.00", minStock, reorderPoint, requiresBatch: true },
       select: { id: true, code: true },
     });
   const productA = await product("Amoxicilline 500 mg", "100.00", "10", "20");
@@ -47,11 +47,11 @@ export async function seedStockFixture(companyId: string): Promise<StockFixture>
   const productC = await product("Gants nitrile M", "10.00", "50", "0");
 
   const warehouse = (code: string, name: string, allowNegativeStock = false) =>
-    prisma.warehouse.create({ data: { companyId, code, name, allowNegativeStock, isMain: code === "WH-A" }, select: { id: true, code: true } });
+    prisma.warehouse.create({ data: { tenantId, branchId, code, name, allowNegativeStock, isMain: false }, select: { id: true, code: true } });
   const warehouseA = await warehouse("WH-A", "Entrepôt central");
   const warehouseB = await warehouse("WH-B", "Dépôt secondaire");
   const warehouseC = await warehouse("WH-C", "Dépôt tolérant", true);
-  const locationA1 = await prisma.warehouseLocation.create({ data: { warehouseId: warehouseA.id, code: "A-01-01", aisle: "A", rack: "01", shelf: "01" }, select: { id: true, code: true } });
+  const locationA1 = await prisma.warehouseLocation.create({ data: { tenantId, warehouseId: warehouseA.id, code: "A-01-01", aisle: "A", rack: "01", shelf: "01" }, select: { id: true, code: true } });
 
   return { supplierId: supplier.id, unitId: unit.id, categoryId: category.id, productA, productB, productC, warehouseA, warehouseB, warehouseC, locationA1 };
 }
@@ -64,7 +64,7 @@ export function dateIn(days: number): string {
 
 /** Un lot déjà en stock, créé sans passer par l'API — pour tester les règles de sélection. */
 export async function seedBatchWithStock(input: {
-  companyId: string;
+  tenantId: string;
   productId: string;
   warehouseId: string;
   batchNumber: string;
@@ -77,7 +77,7 @@ export async function seedBatchWithStock(input: {
   const status = input.status ?? "RELEASED";
   const batch = await prisma.inventoryBatch.create({
     data: {
-      companyId: input.companyId,
+      tenantId: input.tenantId,
       productId: input.productId,
       batchNumber: input.batchNumber,
       expiresAt: new Date(`${input.expiresAt}T00:00:00.000Z`),
@@ -90,6 +90,6 @@ export async function seedBatchWithStock(input: {
     },
     select: { id: true },
   });
-  await prisma.stockLevel.create({ data: { companyId: input.companyId, warehouseId: input.warehouseId, productId: input.productId, batchId: batch.id, quantityOnHand: input.quantity } });
+  await prisma.stockLevel.create({ data: { tenantId: input.tenantId, warehouseId: input.warehouseId, productId: input.productId, batchId: batch.id, quantityOnHand: input.quantity } });
   return batch.id;
 }

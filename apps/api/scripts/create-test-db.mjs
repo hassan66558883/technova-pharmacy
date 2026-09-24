@@ -1,6 +1,6 @@
 /**
  * Crée une base de test supplémentaire sur le cluster de développement et y
- * applique les migrations : `node scripts/create-test-db.mjs medpharma_test_products`.
+ * applique les migrations : `node scripts/create-test-db.mjs technova_pharmacy_test_products`.
  *
  * Utile pour lancer plusieurs suites d'intégration en parallèle sans qu'elles
  * se vident la base l'une l'autre. Imprime l'URL à mettre dans TEST_DATABASE_URL.

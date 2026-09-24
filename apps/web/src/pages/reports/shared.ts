@@ -1,5 +1,5 @@
-import type { ReportDefinition, ReportFilterKey, ReportGroup, ReportPayload } from "@medpharma/shared";
-import { REPORT_CATALOGUE } from "@medpharma/shared";
+import type { ReportDefinition, ReportFilterKey, ReportGroup, ReportPayload } from "@technova/shared";
+import { REPORT_CATALOGUE } from "@technova/shared";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/services/api";
 
@@ -7,7 +7,7 @@ import { api } from "@/services/api";
  * Ce que partagent l'accueil des rapports et les cinq pages de groupe : le
  * catalogue servi par l'API, l'état des filtres et la construction de la
  * requête. Un rapport ne se décrit pas côté client — il est décrit une fois,
- * dans `@medpharma/shared`, et l'API le confirme.
+ * dans `@technova/shared`, et l'API le confirme.
  */
 
 export type { ReportDefinition, ReportFilterKey, ReportGroup, ReportPayload };

@@ -1,4 +1,4 @@
-import { CUSTOMER_STATUSES, CUSTOMER_TYPES } from "@medpharma/shared";
+import { CUSTOMER_STATUSES, CUSTOMER_TYPES } from "@technova/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Download, FileDown, Plus, Search } from "lucide-react";
 import { useState } from "react";

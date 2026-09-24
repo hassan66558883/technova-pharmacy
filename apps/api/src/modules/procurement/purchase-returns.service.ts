@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { money, quantity, type ClosePurchaseReturnInput, type CreatePurchaseReturnInput, type ListPurchaseReturnsQuery } from "@medpharma/shared";
+import { money, quantity, type ClosePurchaseReturnInput, type CreatePurchaseReturnInput, type ListPurchaseReturnsQuery } from "@technova/shared";
 import { recordAudit, type AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { prisma, transaction, type DbClient } from "../../core/db.js";
@@ -64,8 +64,8 @@ function shape(row: ReturnRow, names: Map<string, string>) {
 export class PurchaseReturnsService {
   constructor(private readonly stock: StockService) {}
 
-  private async load(db: DbClient, companyId: string, id: string): Promise<ReturnRow> {
-    const row = await db.purchaseReturn.findFirst({ where: { id, companyId }, select: returnSelect });
+  private async load(db: DbClient, tenantId: string, id: string): Promise<ReturnRow> {
+    const row = await db.purchaseReturn.findFirst({ where: { id, tenantId }, select: returnSelect });
     if (!row) throw new NotFoundError("Retour fournisseur");
     return row;
   }
@@ -76,7 +76,7 @@ export class PurchaseReturnsService {
 
   async list(actor: RequestActor, query: ListPurchaseReturnsQuery) {
     const where: Prisma.PurchaseReturnWhereInput = {
-      companyId: actor.companyId,
+      tenantId: actor.tenantId,
       ...(query.status ? { status: query.status } : {}),
       ...(query.supplierId ? { supplierId: query.supplierId } : {}),
       ...(query.warehouseId ? { warehouseId: query.warehouseId } : {}),
@@ -91,23 +91,23 @@ export class PurchaseReturnsService {
   }
 
   async get(actor: RequestActor, id: string) {
-    return this.shaped(prisma, await this.load(prisma, actor.companyId, id));
+    return this.shaped(prisma, await this.load(prisma, actor.tenantId, id));
   }
 
   async create(actor: RequestActor, input: CreatePurchaseReturnInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const supplier = await supplierOf(tx, actor.companyId, input.supplierId);
-      const warehouse = await warehouseOf(tx, actor.companyId, input.warehouseId);
-      const products = await productsOf(tx, actor.companyId, input.items.map((i) => i.productId));
+      const supplier = await supplierOf(tx, actor.tenantId, input.supplierId);
+      const warehouse = await warehouseOf(tx, actor.tenantId, input.warehouseId);
+      const products = await productsOf(tx, actor.tenantId, input.items.map((i) => i.productId));
       if (input.goodsReceiptId) {
-        const receipt = await tx.goodsReceipt.findFirst({ where: { id: input.goodsReceiptId, companyId: actor.companyId }, select: { id: true } });
+        const receipt = await tx.goodsReceipt.findFirst({ where: { id: input.goodsReceiptId, tenantId: actor.tenantId }, select: { id: true } });
         if (!receipt) throw new NotFoundError("Réception");
       }
       const items: Array<{ productId: string; batchId: string | null; quantity: string; unitCost: string; reason: string | null }> = [];
       for (const line of input.items) {
         let unitCost = m(products.get(line.productId)!.purchasePrice);
         if (line.batchId) {
-          const batch = await tx.inventoryBatch.findFirst({ where: { id: line.batchId, companyId: actor.companyId }, select: { productId: true, unitCost: true, batchNumber: true, status: true } });
+          const batch = await tx.inventoryBatch.findFirst({ where: { id: line.batchId, tenantId: actor.tenantId }, select: { productId: true, unitCost: true, batchNumber: true, status: true } });
           if (!batch) throw new NotFoundError("Lot");
           if (batch.productId !== line.productId) throw new BusinessRuleError("Ce lot n'appartient pas à ce produit", "BUSINESS_RULE", { messageKey: "errors.batchProductMismatch" });
           if (batch.status === "DESTROYED") throw new BusinessRuleError(`Le lot ${batch.batchNumber} est détruit`, "BLOCKED_STOCK", { messageKey: "errors.batchDestroyed" });
@@ -116,9 +116,9 @@ export class PurchaseReturnsService {
         items.push({ productId: line.productId, batchId: line.batchId ?? null, quantity: quantity.normalize(line.quantity), unitCost, reason: line.reason ?? null });
       }
       const totalValue = money.sum(items.map((i) => money.multiply(i.unitCost, i.quantity)));
-      const number = await nextDocumentNumber(tx, actor.companyId, "PURCHASE_RETURN");
+      const number = await nextDocumentNumber(tx, actor.tenantId, "PURCHASE_RETURN");
       const created = await tx.purchaseReturn.create({
-        data: { companyId: actor.companyId, supplierId: supplier.id, warehouseId: warehouse.id, goodsReceiptId: input.goodsReceiptId ?? null, number, status: "REQUESTED", reason: input.reason, notes: input.notes ?? null, totalValue, requestedById: actor.id, items: { create: items } },
+        data: { tenantId: actor.tenantId, supplierId: supplier.id, warehouseId: warehouse.id, goodsReceiptId: input.goodsReceiptId ?? null, number, status: "REQUESTED", reason: input.reason, notes: input.notes ?? null, totalValue, requestedById: actor.id, items: { create: items } },
         select: returnSelect,
       });
       await recordAudit(tx, auditor, { action: "CREATE", module: "procurement", entityType: "purchase_return", entityId: created.id, summary: `Retour fournisseur ${number} demandé (${supplier.name}, ${warehouse.name}) : ${items.length} ligne(s), valeur ${totalValue} — ${input.reason}`, after: { number, reason: input.reason, totalValue, items } });
@@ -128,9 +128,9 @@ export class PurchaseReturnsService {
 
   async approve(actor: RequestActor, id: string, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const row = await this.load(tx, actor.companyId, id);
+      const row = await this.load(tx, actor.tenantId, id);
       if (row.status !== "REQUESTED") throw new BusinessRuleError(`Le retour ${row.number} est ${row.status}`, "BUSINESS_RULE", { messageKey: "errors.invalidStatus", messageParams: { status: row.status } });
-      if (row.requestedById === actor.id && !actor.security.isSuperAdmin) throw new BusinessRuleError("Le demandeur ne peut pas approuver son propre retour", "BUSINESS_RULE", { messageKey: "errors.selfApproval" });
+      if (row.requestedById === actor.id && !actor.security.isTenantAdmin) throw new BusinessRuleError("Le demandeur ne peut pas approuver son propre retour", "BUSINESS_RULE", { messageKey: "errors.selfApproval" });
       const updated = await tx.purchaseReturn.update({ where: { id }, data: { status: "APPROVED", approvedById: actor.id, approvedAt: new Date() }, select: returnSelect });
       await recordAudit(tx, auditor, { action: "APPROVE", module: "procurement", entityType: "purchase_return", entityId: id, summary: `Retour fournisseur ${row.number} approuvé`, before: { status: "REQUESTED" }, after: { status: "APPROVED", approvedById: actor.id } });
       return this.shaped(tx, updated);
@@ -139,7 +139,7 @@ export class PurchaseReturnsService {
 
   async reject(actor: RequestActor, id: string, reason: string, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const row = await this.load(tx, actor.companyId, id);
+      const row = await this.load(tx, actor.tenantId, id);
       if (row.status !== "REQUESTED") throw new BusinessRuleError(`Le retour ${row.number} est ${row.status}`, "BUSINESS_RULE", { messageKey: "errors.invalidStatus", messageParams: { status: row.status } });
       const updated = await tx.purchaseReturn.update({ where: { id }, data: { status: "REJECTED", rejectedReason: reason, approvedById: actor.id }, select: returnSelect });
       await recordAudit(tx, auditor, { action: "REJECT", module: "procurement", entityType: "purchase_return", entityId: id, summary: `Retour fournisseur ${row.number} rejeté : ${reason}`, before: { status: "REQUESTED" }, after: { status: "REJECTED", reason } });
@@ -150,12 +150,12 @@ export class PurchaseReturnsService {
   /** Expédition au fournisseur : le stock sort, ligne par ligne, en SUPPLIER_RETURN. */
   async ship(actor: RequestActor, id: string, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const row = await this.load(tx, actor.companyId, id);
+      const row = await this.load(tx, actor.tenantId, id);
       if (row.status !== "APPROVED") throw new BusinessRuleError(`Le retour ${row.number} est ${row.status} : seul un retour approuvé s'expédie`, "BUSINESS_RULE", { messageKey: "errors.returnNotApproved" });
       const moved: Array<{ productId: string; batchId: string | null; locationId: string | null; quantity: string; balanceAfter: string }> = [];
       for (const item of row.items) {
         // Le stock d'un lot peut être réparti sur plusieurs emplacements : on sort d'abord des lignes les mieux garnies.
-        const levels = await tx.stockLevel.findMany({ where: { companyId: actor.companyId, warehouseId: row.warehouse.id, productId: item.productId, batchId: item.batchId, quantityOnHand: { gt: 0 } }, select: { locationId: true, quantityOnHand: true, quantityReserved: true }, orderBy: { quantityOnHand: "desc" } });
+        const levels = await tx.stockLevel.findMany({ where: { tenantId: actor.tenantId, warehouseId: row.warehouse.id, productId: item.productId, batchId: item.batchId, quantityOnHand: { gt: 0 } }, select: { locationId: true, quantityOnHand: true, quantityReserved: true }, orderBy: { quantityOnHand: "desc" } });
         let remaining = q(item.quantity);
         const slots: Array<{ locationId: string | null; quantity: string }> = [];
         for (const level of levels) {
@@ -169,7 +169,7 @@ export class PurchaseReturnsService {
         if (quantity.isPositive(remaining)) slots.push({ locationId: slots.length ? slots[0]!.locationId : null, quantity: remaining });
         for (const slot of slots) {
           const result = await this.stock.applyMovement(tx, {
-            companyId: actor.companyId, userId: actor.id, warehouseId: row.warehouse.id, productId: item.productId, batchId: item.batchId, locationId: slot.locationId,
+            tenantId: actor.tenantId, userId: actor.id, warehouseId: row.warehouse.id, productId: item.productId, batchId: item.batchId, locationId: slot.locationId,
             transactionType: "SUPPLIER_RETURN", quantity: quantity.subtract(quantity.zero, slot.quantity), unitCost: m(item.unitCost), referenceType: "PURCHASE_RETURN", referenceId: row.id, referenceNumber: row.number, reason: item.reason ?? row.reason,
           });
           moved.push({ productId: item.productId, batchId: item.batchId, locationId: slot.locationId, quantity: result.quantity, balanceAfter: result.balanceAfter });
@@ -183,7 +183,7 @@ export class PurchaseReturnsService {
 
   async close(actor: RequestActor, id: string, input: ClosePurchaseReturnInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const row = await this.load(tx, actor.companyId, id);
+      const row = await this.load(tx, actor.tenantId, id);
       if (row.status !== "RECEIVED") throw new BusinessRuleError(`Le retour ${row.number} est ${row.status} : seul un retour expédié se clôture`, "BUSINESS_RULE", { messageKey: "errors.returnNotShipped" });
       const updated = await tx.purchaseReturn.update({ where: { id }, data: { status: "CLOSED", creditNoteRef: input.creditNoteRef, ...(input.notes !== undefined ? { notes: input.notes } : {}) }, select: returnSelect });
       await recordAudit(tx, auditor, { action: "STATUS_CHANGE", module: "procurement", entityType: "purchase_return", entityId: id, summary: `Retour fournisseur ${row.number} clôturé, avoir ${input.creditNoteRef}`, before: { status: "RECEIVED" }, after: { status: "CLOSED", creditNoteRef: input.creditNoteRef } });
@@ -193,7 +193,7 @@ export class PurchaseReturnsService {
 
   async cancel(actor: RequestActor, id: string, reason: string, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const row = await this.load(tx, actor.companyId, id);
+      const row = await this.load(tx, actor.tenantId, id);
       if (!["REQUESTED", "APPROVED"].includes(row.status)) throw new BusinessRuleError(`Le retour ${row.number} est ${row.status}`, "BUSINESS_RULE", { messageKey: "errors.invalidStatus", messageParams: { status: row.status } });
       const updated = await tx.purchaseReturn.update({ where: { id }, data: { status: "CANCELLED", rejectedReason: reason }, select: returnSelect });
       await recordAudit(tx, auditor, { action: "CANCEL", module: "procurement", entityType: "purchase_return", entityId: id, summary: `Retour fournisseur ${row.number} annulé : ${reason}`, before: { status: row.status }, after: { status: "CANCELLED", reason } });

@@ -28,7 +28,7 @@ export interface ApiFailure {
     code: ErrorCode;
     /** Texte lisible, toujours présent. Le client préfère `messageKey` quand il sait le traduire. */
     message: string;
-    /** Identifiant stable de la règle, ex. "rules.expiredBatch". Traduit côté client (fr/ar). */
+    /** Identifiant stable de la règle, ex. "rules.expiredBatch". Traduit côté client (fr/en). */
     messageKey?: string;
     details?: ApiFieldError[];
   };
@@ -57,6 +57,11 @@ export const ERROR_CODES = [
   "EXPIRED_STOCK",
   "BLOCKED_STOCK",
   "CREDIT_LIMIT_EXCEEDED",
+  "LICENSE_INACTIVE",
+  "LICENSE_READ_ONLY",
+  "FEATURE_NOT_IN_PLAN",
+  "PLAN_LIMIT_REACHED",
+  "PRESCRIPTION_REQUIRED",
   "IMMUTABLE_RECORD",
   "PAYMENT_EXCEEDS_BALANCE",
   "APPROVAL_REQUIRED",
@@ -65,6 +70,18 @@ export const ERROR_CODES = [
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
+/** La licence de la pharmacie, telle que le client en a besoin pour s'afficher. */
+export interface LicenseSummary {
+  status: string;
+  /** FULL | READ_ONLY | BLOCKED — voir `licenseAccess`. */
+  access: "FULL" | "READ_ONLY" | "BLOCKED";
+  planCode: string;
+  planName: string;
+  expiresAt: string;
+  daysLeft: number;
+  limits: { maxUsers: number | null; maxBranches: number | null; maxWarehouses: number | null; maxProducts: number | null };
+}
+
 /** L'acteur authentifié, tel que renvoyé par GET /auth/me. */
 export interface AuthenticatedUser {
   id: string;
@@ -72,21 +89,40 @@ export interface AuthenticatedUser {
   fullName: string;
   phone: string | null;
   status: string;
-  language: "fr" | "ar";
-  companyId: string;
-  companyName: string | null;
-  companyLogoUrl: string | null;
-  companyCurrency: string;
+  language: "fr" | "en";
+  tenantId: string;
+  tenantName: string | null;
+  tenantLogoUrl: string | null;
+  tenantCurrency: string;
+  /** ONBOARDING : l'assistant d'ouverture n'est pas terminé. */
+  tenantStatus: string;
   branchId: string | null;
   branchName: string | null;
+  /** Toutes les agences accessibles (une seule pour la plupart des utilisateurs). */
+  branches: Array<{ id: string; code: string; name: string }>;
+  allBranches: boolean;
   warehouseId: string | null;
-  /** Compte du portail client : renseigné uniquement pour un utilisateur rattaché à un client. */
-  customerId: string | null;
   mustChangePassword: boolean;
   mfaEnabled: boolean;
   roles: Array<{ id: string; code: string; name: string }>;
   permissions: string[];
-  isSuperAdmin: boolean;
+  isTenantAdmin: boolean;
+  /** Fonctionnalités actives pour la pharmacie (plan ± ajustements de la licence). */
+  features: string[];
+  license: LicenseSummary | null;
+  lastLoginAt: string | null;
+}
+
+/** Le compte TECHNOTCHAD authentifié sur l'administration TECHNOVA. */
+export interface PlatformIdentity {
+  id: string;
+  email: string;
+  fullName: string;
+  role: string;
+  language: "fr" | "en";
+  permissions: string[];
+  mfaEnabled: boolean;
+  mustChangePassword: boolean;
   lastLoginAt: string | null;
 }
 

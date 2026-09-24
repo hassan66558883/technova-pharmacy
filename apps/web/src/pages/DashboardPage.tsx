@@ -221,7 +221,7 @@ export function DashboardPage() {
     <>
       {error ? <ErrorNotice message={apiErrorMessage(error, t)} /> : null}
 
-      {/* Le bandeau : le centre de pilotage, en vert AFRIQUE PHARMA profond. */}
+      {/* Le bandeau : le centre de pilotage, en vert TECHNOVA PHARMACY profond. */}
       <section className="hero mb-6">
         <div className="relative z-10 flex flex-wrap items-end justify-between gap-4">
           <div>

@@ -19,7 +19,7 @@ import {
   type TreasuryTransferInput,
   type UpdateBankAccountInput,
   type UpdateCashAccountInput,
-} from "@medpharma/shared";
+} from "@technova/shared";
 import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { Actor, AnyPermission, Auditor, Permissions, ZBody, ZParams, ZQuery } from "../../core/http/decorators.js";

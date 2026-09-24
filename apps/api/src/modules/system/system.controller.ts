@@ -23,7 +23,7 @@ export class SystemController {
   async ready(@Res() res: Response) {
     const [extensions, pending] = await Promise.all([
       prisma.$queryRaw<Array<{ extname: string }>>`SELECT extname FROM pg_extension WHERE extname IN ('btree_gist', 'pg_trgm')`,
-      prisma.$queryRaw<Array<{ count: bigint }>>`SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL`,
+      prisma.$queryRaw<Array<{ count: bigint }>>`SELECT unfinished_migrations() AS count`,
     ]);
     const installed = extensions.map((row) => row.extname);
     const missing = ["btree_gist", "pg_trgm"].filter((name) => !installed.includes(name));

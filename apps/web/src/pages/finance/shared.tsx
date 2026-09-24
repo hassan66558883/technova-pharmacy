@@ -1,4 +1,4 @@
-import { PAYMENT_METHOD_KINDS } from "@medpharma/shared";
+import { PAYMENT_METHOD_KINDS } from "@technova/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Select } from "@/components/ui/Field";

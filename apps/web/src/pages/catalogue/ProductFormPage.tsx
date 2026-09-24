@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { moneySchema, percentSchema, PRODUCT_REGULATORY_STATUSES, PRODUCT_TYPES, quantitySchema, STORAGE_CONDITIONS, temperatureSchema } from "@medpharma/shared";
+import { moneySchema, percentSchema, PRODUCT_REGULATORY_STATUSES, PRODUCT_TYPES, quantitySchema, STORAGE_CONDITIONS, temperatureSchema } from "@technova/shared";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";

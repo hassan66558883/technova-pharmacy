@@ -12,7 +12,7 @@ export default defineConfig({
       registerType: "prompt",
       includeAssets: ["favicon.svg", "logo.svg", "brand/mark.png", "brand/logo-full.png", "icons/apple-touch-icon.png", "offline.html"],
       manifest: {
-        name: "Afrique Pharma ERP",
+        name: "TECHNOVA PHARMACY",
         short_name: "Afrique Pharma",
         description: "Système de gestion de distribution médicale et pharmaceutique",
         lang: "fr",
@@ -52,9 +52,9 @@ export default defineConfig({
   envDir: path.resolve(import.meta.dirname, "..", ".."),
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
   server: {
-    port: 5184,
+    port: 5190,
     host: true,
-    proxy: { "/api": { target: "http://localhost:4200", changeOrigin: true } },
+    proxy: { "/api": { target: "http://localhost:4300", changeOrigin: true } },
   },
   build: { outDir: "dist", sourcemap: true },
 });

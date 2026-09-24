@@ -6,7 +6,6 @@ import {
   exportProductsSchema,
   idParamSchema,
   listProductsSchema,
-  qrTokenParamSchema,
   setProductStatusSchema,
   updateProductSchema,
   type CreateProductInput,
@@ -14,7 +13,7 @@ import {
   type ListProductsQuery,
   type SetProductStatusInput,
   type UpdateProductInput,
-} from "@medpharma/shared";
+} from "@technova/shared";
 import type { Response } from "express";
 import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
@@ -57,12 +56,6 @@ export class CatalogueController {
   }
 
   /** Vérification par le QR d'enregistrement (§43) : publique, sans prix ni stock. Déclarée avant `:id`. */
-  @Public()
-  @Get("verification/:qrToken")
-  verify(@ZParams(qrTokenParamSchema) { qrToken }: { qrToken: string }) {
-    return this.products.verifyRegistration(qrToken);
-  }
-
   @Get(":id")
   @Permissions("products.view")
   get(@Actor() actor: RequestActor, @ZParams(idParamSchema) { id }: { id: string }) {

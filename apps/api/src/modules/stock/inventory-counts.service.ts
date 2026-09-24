@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { money, quantity, type CreateInventoryCountInput, type InventoryCountEntriesInput, type ListInventoryCountsQuery } from "@medpharma/shared";
+import { money, quantity, type CreateInventoryCountInput, type InventoryCountEntriesInput, type ListInventoryCountsQuery } from "@technova/shared";
 import { recordAudit, type AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { prisma, transaction, type DbClient } from "../../core/db.js";
@@ -78,8 +78,8 @@ function shape(row: CountRow) {
 export class InventoryCountsService {
   constructor(private readonly adjustments: AdjustmentsService) {}
 
-  private async load(db: DbClient, companyId: string, id: string): Promise<CountRow> {
-    const row = await db.inventoryCount.findFirst({ where: { id, companyId }, select: countSelect });
+  private async load(db: DbClient, tenantId: string, id: string): Promise<CountRow> {
+    const row = await db.inventoryCount.findFirst({ where: { id, tenantId }, select: countSelect });
     if (!row) throw new NotFoundError("Inventaire");
     return row;
   }
@@ -90,7 +90,7 @@ export class InventoryCountsService {
 
   async list(actor: RequestActor, query: ListInventoryCountsQuery) {
     const where: Prisma.InventoryCountWhereInput = {
-      companyId: actor.companyId,
+      tenantId: actor.tenantId,
       ...(query.status ? { status: query.status } : {}),
       ...(query.warehouseId ? { warehouseId: query.warehouseId } : {}),
       ...(query.q ? { number: { contains: query.q, mode: "insensitive" } } : {}),
@@ -103,22 +103,22 @@ export class InventoryCountsService {
   }
 
   async get(actor: RequestActor, id: string) {
-    return shape(await this.load(prisma, actor.companyId, id));
+    return shape(await this.load(prisma, actor.tenantId, id));
   }
 
   async create(actor: RequestActor, input: CreateInventoryCountInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const warehouse = await tx.warehouse.findFirst({ where: { id: input.warehouseId, companyId: actor.companyId, deletedAt: null }, select: { id: true, name: true } });
+      const warehouse = await tx.warehouse.findFirst({ where: { id: input.warehouseId, tenantId: actor.tenantId, deletedAt: null }, select: { id: true, name: true } });
       if (!warehouse) throw new NotFoundError("Entrepôt");
       const levels = await tx.stockLevel.findMany({
-        where: { companyId: actor.companyId, warehouseId: input.warehouseId, ...(input.productIds?.length ? { productId: { in: input.productIds } } : {}), product: { deletedAt: null }, OR: [{ batchId: null }, { batch: { status: { not: "DESTROYED" } } }] },
+        where: { tenantId: actor.tenantId, warehouseId: input.warehouseId, ...(input.productIds?.length ? { productId: { in: input.productIds } } : {}), product: { deletedAt: null }, OR: [{ batchId: null }, { batch: { status: { not: "DESTROYED" } } }] },
         select: { productId: true, batchId: true, locationId: true, quantityOnHand: true },
       });
       if (levels.length === 0) throw new BusinessRuleError(`Aucune ligne de stock à inventorier dans ${warehouse.name}`, "BUSINESS_RULE", { messageKey: "errors.nothingToCount" });
-      const number = await nextDocumentNumber(tx, actor.companyId, "INVENTORY_COUNT");
+      const number = await nextDocumentNumber(tx, actor.tenantId, "INVENTORY_COUNT");
       const created = await tx.inventoryCount.create({
         data: {
-          companyId: actor.companyId, warehouseId: input.warehouseId, number, status: "IN_PROGRESS", notes: input.notes ?? null, startedById: actor.id, startedAt: new Date(),
+          tenantId: actor.tenantId, warehouseId: input.warehouseId, number, status: "IN_PROGRESS", notes: input.notes ?? null, startedById: actor.id, startedAt: new Date(),
           items: { create: levels.map((l) => ({ productId: l.productId, batchId: l.batchId, locationId: l.locationId, expectedQuantity: q(l.quantityOnHand) })) },
         },
         select: countSelect,
@@ -130,7 +130,7 @@ export class InventoryCountsService {
 
   async enterCounts(actor: RequestActor, id: string, input: InventoryCountEntriesInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const row = await this.load(tx, actor.companyId, id);
+      const row = await this.load(tx, actor.tenantId, id);
       this.expectStatus(row, ["IN_PROGRESS"]);
       const known = new Set(row.items.map((i) => i.id));
       const now = new Date();
@@ -143,13 +143,13 @@ export class InventoryCountsService {
         summary: `Inventaire ${row.number} : ${input.entries.length} comptage(s) saisi(s)`,
         after: { entries: input.entries.map((e) => ({ itemId: e.itemId, countedQuantity: quantity.normalize(e.countedQuantity) })) },
       });
-      return shape(await this.load(tx, actor.companyId, id));
+      return shape(await this.load(tx, actor.tenantId, id));
     });
   }
 
   async close(actor: RequestActor, id: string, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const row = await this.load(tx, actor.companyId, id);
+      const row = await this.load(tx, actor.tenantId, id);
       this.expectStatus(row, ["IN_PROGRESS"]);
       const missing = row.items.filter((i) => i.countedQuantity === null).length;
       if (missing > 0) throw new BusinessRuleError(`${missing} ligne(s) ne sont pas encore comptées`, "BUSINESS_RULE", { messageKey: "errors.countIncomplete", messageParams: { missing } });
@@ -162,7 +162,7 @@ export class InventoryCountsService {
   /** L'approbation applique les écarts : un ajustement approuvé, un mouvement INVENTORY_COUNT par ligne en écart. */
   async approve(actor: RequestActor, id: string, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const row = await this.load(tx, actor.companyId, id);
+      const row = await this.load(tx, actor.tenantId, id);
       this.expectStatus(row, ["PENDING_APPROVAL"]);
       const items: PreparedAdjustmentItem[] = [];
       let totalValue = money.zero;
@@ -170,7 +170,7 @@ export class InventoryCountsService {
         if (item.countedQuantity === null) continue;
         const counted = q(item.countedQuantity);
         // Le stock a pu bouger depuis l'ouverture : l'écart se calcule sur le stock actuel pour que le résultat soit la quantité comptée.
-        const level = await tx.stockLevel.findFirst({ where: { companyId: actor.companyId, warehouseId: row.warehouse.id, productId: item.productId, batchId: item.batchId, locationId: item.locationId }, select: { quantityOnHand: true } });
+        const level = await tx.stockLevel.findFirst({ where: { tenantId: actor.tenantId, warehouseId: row.warehouse.id, productId: item.productId, batchId: item.batchId, locationId: item.locationId }, select: { quantityOnHand: true } });
         const before = level ? q(level.quantityOnHand) : quantity.zero;
         const difference = quantity.subtract(counted, before);
         if (quantity.isZero(difference)) continue;
@@ -183,7 +183,7 @@ export class InventoryCountsService {
       if (items.length > 0) {
         const adjustment = await this.adjustments.createApprovedInTx(
           tx,
-          { companyId: actor.companyId, userId: actor.id },
+          { tenantId: actor.tenantId, userId: actor.id },
           { warehouseId: row.warehouse.id, reasonCode: "COUNT_DIFFERENCE", reason: `Inventaire ${row.number}`, notes: row.notes, items, totalValue, transactionType: "INVENTORY_COUNT" },
           auditor,
         );
@@ -201,7 +201,7 @@ export class InventoryCountsService {
 
   async cancel(actor: RequestActor, id: string, reason: string, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const row = await this.load(tx, actor.companyId, id);
+      const row = await this.load(tx, actor.tenantId, id);
       this.expectStatus(row, ["DRAFT", "IN_PROGRESS", "PENDING_APPROVAL"]);
       const updated = await tx.inventoryCount.update({ where: { id }, data: { status: "CANCELLED", notes: [row.notes, `Annulé : ${reason}`].filter(Boolean).join("\n") }, select: countSelect });
       await recordAudit(tx, auditor, { action: "CANCEL", module: "stock", entityType: "inventory_count", entityId: id, summary: `Inventaire ${row.number} annulé : ${reason}`, before: { status: row.status }, after: { status: "CANCELLED", reason } });

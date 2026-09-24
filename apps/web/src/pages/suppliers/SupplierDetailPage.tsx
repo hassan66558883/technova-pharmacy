@@ -1,4 +1,4 @@
-import { SUPPLIER_DOCUMENT_TYPES, supplierContactSchema, supplierDocumentSchema } from "@medpharma/shared";
+import { SUPPLIER_DOCUMENT_TYPES, supplierContactSchema, supplierDocumentSchema } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArchiveX, Ban, CircleCheck, ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";

@@ -1,4 +1,4 @@
-import { INVENTORY_COUNT_STATUSES } from "@medpharma/shared";
+import { INVENTORY_COUNT_STATUSES } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";

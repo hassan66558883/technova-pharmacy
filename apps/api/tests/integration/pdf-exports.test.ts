@@ -1,26 +1,25 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { INestApplication } from "@nestjs/common";
-import { prisma } from "../../src/core/db.js";
+import { owner as prisma } from "../fixtures/company.js";
 import { closeTestApp, hasDatabase, seedTestCompany, testApp, tokenFor, type TestFixture } from "../fixtures/company.js";
 
 const describeDb = hasDatabase ? describe : describe.skip;
 
-/** Les six exports de listes, chacun sous sa permission et son module d'audit. */
+/** Les exports de listes, chacun sous sa permission et son module d'audit. */
 const EXPORTS = [
   { path: "/api/v1/produits/export", module: "products", stem: "produits-" },
   { path: "/api/v1/clients/export", module: "customers", stem: "clients-" },
   { path: "/api/v1/fournisseurs/export", module: "suppliers", stem: "fournisseurs-" },
   { path: "/api/v1/finance/paiements/export", module: "finance", stem: "paiements-" },
   { path: "/api/v1/stocks/mouvements/export", module: "stock", stem: "mouvements-stock-" },
-  { path: "/api/v1/comptabilite/export", module: "accounting", stem: "ecritures-" },
 ] as const;
 
 describeDb("exports PDF des listes", () => {
   let app: INestApplication;
   let fixture: TestFixture;
   let admin: string;
-  let driver: string;
+  let cashier: string;
   const as = (token: string) => ({ Authorization: `Bearer ${token}` });
   const download = (token: string, path: string) =>
     request(app.getHttpServer())
@@ -38,7 +37,7 @@ describeDb("exports PDF des listes", () => {
     fixture = await seedTestCompany();
     app = await testApp();
     admin = await tokenFor(app, fixture.admin.email);
-    driver = await tokenFor(app, fixture.driver.email);
+    cashier = await tokenFor(app, fixture.cashier.email);
   });
 
   afterAll(async () => {
@@ -46,7 +45,7 @@ describeDb("exports PDF des listes", () => {
   });
 
   it.each(EXPORTS)("$path?format=pdf renvoie un PDF nommé et audité", async ({ path, module, stem }) => {
-    const before = await prisma.auditLog.count({ where: { companyId: fixture.companyId, action: "EXPORT", module } });
+    const before = await prisma.auditLog.count({ where: { tenantId: fixture.tenantId, action: "EXPORT", module } });
     const response = await download(admin, path);
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toContain("application/pdf");
@@ -54,13 +53,13 @@ describeDb("exports PDF des listes", () => {
     expect(response.headers["content-disposition"]).toContain(".pdf");
     expect((response.body as Buffer).subarray(0, 5).toString("latin1")).toBe("%PDF-");
 
-    const audits = await prisma.auditLog.findMany({ where: { companyId: fixture.companyId, action: "EXPORT", module }, select: { summary: true }, orderBy: { createdAt: "desc" } });
+    const audits = await prisma.auditLog.findMany({ where: { tenantId: fixture.tenantId, action: "EXPORT", module }, select: { summary: true }, orderBy: { createdAt: "desc" } });
     expect(audits.length).toBe(before + 1);
     expect(audits[0]?.summary).toContain("Export PDF");
   });
 
   it("le PDF reste sous la permission d'export du module", async () => {
-    for (const { path } of EXPORTS) expect((await download(driver, path)).status).toBe(403);
+    for (const { path } of EXPORTS) expect((await download(cashier, path)).status).toBe(403);
   });
 
   it("un format inconnu est refusé", async () => {

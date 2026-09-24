@@ -1,4 +1,4 @@
-import { PRODUCT_TYPES } from "@medpharma/shared";
+import { PRODUCT_TYPES } from "@technova/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Download, FileDown, FileSpreadsheet, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";

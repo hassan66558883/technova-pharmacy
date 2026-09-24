@@ -1,12 +1,10 @@
 import { z } from "zod";
 import { CUSTOMER_TYPES } from "../constants/statuses.js";
-import { CURRENCIES } from "../utils/money.js";
 import {
   dateOnlySchema,
   emailSchema,
   nonNegativeMoneySchema,
   paginationSchema,
-  passwordSchema,
   percentSchema,
   phoneSchema,
   uuidSchema,
@@ -14,8 +12,9 @@ import {
 } from "./common.js";
 
 /**
- * Clients (§18) : pharmacies, hôpitaux, cliniques, ONG… avec leurs conditions
- * commerciales, leurs contacts et leurs adresses de livraison.
+ * Clients : particuliers (patients), entreprises et institutions. Le client de
+ * passage n'a pas de fiche. Les données personnelles (téléphone, date de
+ * naissance, allergies) ne sortent qu'avec la permission `customers.view`.
  */
 
 export const CUSTOMER_STATUSES = ["ACTIVE", "INACTIVE", "BLOCKED"] as const;
@@ -25,24 +24,21 @@ const optionalText = (max: number) => z.string().trim().max(max).nullable().opti
 
 export const createCustomerSchema = z.object({
   name: z.string().trim().min(2, "Nom requis").max(160),
-  legalName: optionalText(200),
-  customerType: z.enum(CUSTOMER_TYPES).default("PHARMACY"),
+  customerType: z.enum(CUSTOMER_TYPES).default("INDIVIDUAL"),
   contactName: optionalText(120),
   phone: phoneSchema.nullable().optional(),
   email: emailSchema.nullable().optional(),
   address: optionalText(400),
   city: optionalText(80),
-  country: optionalText(80),
+  birthDate: dateOnlySchema.nullable().optional(),
+  gender: z.enum(["M", "F"]).nullable().optional(),
   taxNumber: optionalText(60),
-  registrationNumber: optionalText(60),
-  licenseNumber: optionalText(60),
-  licenseExpiresAt: dateOnlySchema.nullable().optional(),
+  insuranceNumber: optionalText(60),
+  allergies: optionalText(1000),
+  allowCredit: z.boolean().default(false),
   creditLimit: nonNegativeMoneySchema.default("0.00"),
   paymentTermDays: z.coerce.number().int().min(0, "Échéance invalide").max(365, "Échéance invalide").default(0),
   discountPercent: percentSchema.default("0.00"),
-  currency: z.enum(CURRENCIES).default("XAF"),
-  allowCredit: z.boolean().default(false),
-  salesRepId: uuidSchema.nullable().optional(),
   notes: optionalText(2000),
   status: z.enum(CUSTOMER_STATUSES).default("ACTIVE"),
 });
@@ -62,7 +58,8 @@ export const listCustomersSchema = paginationSchema.extend({
   status: z.enum(CUSTOMER_STATUSES).optional(),
   customerType: z.enum(CUSTOMER_TYPES).optional(),
   city: z.string().trim().max(80).optional(),
-  salesRepId: uuidSchema.optional(),
+  /** Seulement les clients qui doivent quelque chose. */
+  withBalance: z.enum(["true", "false"]).optional(),
 });
 export type ListCustomersQuery = z.infer<typeof listCustomersSchema>;
 
@@ -83,31 +80,4 @@ export type CreateCustomerContactInput = z.infer<typeof createCustomerContactSch
 export const updateCustomerContactSchema = partialUpdate(createCustomerContactSchema);
 export type UpdateCustomerContactInput = z.infer<typeof updateCustomerContactSchema>;
 
-export const createCustomerAddressSchema = z.object({
-  label: z.string().trim().min(1, "Libellé requis").max(80),
-  address: z.string().trim().min(1, "Adresse requise").max(400),
-  city: optionalText(80),
-  country: optionalText(80),
-  phone: phoneSchema.nullable().optional(),
-  contactName: optionalText(120),
-  latitude: z.number().min(-90).max(90).nullable().optional(),
-  longitude: z.number().min(-180).max(180).nullable().optional(),
-  isDefault: z.boolean().default(false),
-});
-export type CreateCustomerAddressInput = z.infer<typeof createCustomerAddressSchema>;
-
-export const updateCustomerAddressSchema = partialUpdate(createCustomerAddressSchema);
-export type UpdateCustomerAddressInput = z.infer<typeof updateCustomerAddressSchema>;
-
-/** Compte du portail client : un utilisateur CUSTOMER_USER rattaché au client. */
-export const createCustomerPortalUserSchema = z.object({
-  fullName: z.string().trim().min(2, "Nom requis").max(120),
-  email: emailSchema,
-  phone: phoneSchema.nullable().optional(),
-  password: passwordSchema,
-  language: z.enum(["fr", "ar"]).default("fr"),
-});
-export type CreateCustomerPortalUserInput = z.infer<typeof createCustomerPortalUserSchema>;
-
 export const customerContactParamsSchema = z.object({ id: uuidSchema, contactId: uuidSchema });
-export const customerAddressParamsSchema = z.object({ id: uuidSchema, addressId: uuidSchema });

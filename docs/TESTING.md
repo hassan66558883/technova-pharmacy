@@ -6,8 +6,8 @@
 npm run db:dev                       # cluster de développement (crée aussi medpharma_test)
 npm run test                         # tout : shared, api, web
 npm run test:api                     # API seule (unitaires + intégration)
-npm run test -w @medpharma/web       # parité fr/ar des traductions
-npm run test:coverage -w @medpharma/api
+npm run test -w @technova/web       # parité fr/ar des traductions
+npm run test:coverage -w @technova/api
 ```
 
 Les tests d'intégration utilisent `TEST_DATABASE_URL` (base jetable) et sont

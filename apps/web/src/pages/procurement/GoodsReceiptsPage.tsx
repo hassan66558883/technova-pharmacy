@@ -1,4 +1,4 @@
-import { GOODS_RECEIPT_STATUSES } from "@medpharma/shared";
+import { GOODS_RECEIPT_STATUSES } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -332,7 +332,7 @@ function ReceiptDetailModal({ id, onClose }: { id: string; onClose: () => void }
             {mode !== "none" ? <Button variant="secondary" onClick={() => setMode("none")}>{t("common.cancel")}</Button> : null}
             {mode === "qc" ? <Button loading={act.isPending} disabled={!qcValid} onClick={() => run("controle-qualite", { notes: qcNotes.trim() || null, createSupplierInvoice: createInvoice, items: data.items.map((i) => ({ itemId: i.id, quantityAccepted: qc[i.id]?.accepted ?? "0", quantityRejected: qc[i.id]?.rejected ?? "0", rejectReason: qc[i.id]?.reason.trim() || null })) })}>{t("procurement.receipts.confirmQc")}</Button> : null}
             {mode === "none" && data.status === "DRAFT" && can("goods_receipts.receive") ? <Button loading={act.isPending} onClick={() => run("receptionner", {})}>{t("procurement.receipts.receive")}</Button> : null}
-            {mode === "none" && ["RECEIVED", "IN_QUALITY_CONTROL"].includes(data.status) && canAny("quality.release", "quality.block") ? <Button onClick={startQc}>{t("procurement.receipts.startQc")}</Button> : null}
+            {mode === "none" && ["RECEIVED", "IN_QUALITY_CONTROL"].includes(data.status) && canAny("batches.release", "batches.block") ? <Button onClick={startQc}>{t("procurement.receipts.startQc")}</Button> : null}
             {mode === "none" && data.status === "DRAFT" && can("goods_receipts.cancel") ? <Button variant="ghost" onClick={() => setMode("cancel")}>{t("procurement.common.cancelDoc")}</Button> : null}
           </div>
         </div>

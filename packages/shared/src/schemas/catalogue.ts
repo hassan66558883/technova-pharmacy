@@ -3,13 +3,11 @@ import { PRODUCT_TYPES, STORAGE_CONDITIONS } from "../constants/statuses.js";
 import { codeSchema, emailSchema, nonNegativeMoneySchema, paginationSchema, percentSchema, phoneSchema, positiveQuantitySchema, quantitySchema, uuidSchema, partialUpdate } from "./common.js";
 
 /**
- * Catalogue (§9) : produits, catégories, marques, fabricants, unités, taux de
- * taxe. Les montants et quantités circulent en chaînes décimales ; le serveur
+ * Catalogue : produits de pharmacie (médicaments sur ordonnance et en vente
+ * libre, dispositifs, cosmétiques, puériculture…), catégories et sous-catégories,
+ * marques, fabricants, unités, taux de taxe. Les montants et quantités circulent en chaînes décimales ; le serveur
  * ne reçoit jamais un flottant.
  */
-
-export const PRODUCT_REGULATORY_STATUSES = ["REGISTERED", "PENDING", "NOT_REQUIRED", "SUSPENDED", "EXPIRED"] as const;
-export type ProductRegulatoryStatus = (typeof PRODUCT_REGULATORY_STATUSES)[number];
 
 export const CATALOGUE_STATUSES = ["ACTIVE", "INACTIVE"] as const;
 
@@ -30,94 +28,62 @@ const barcodeSchema = z
 
 // --- Produit -----------------------------------------------------------------
 
-export const createProductSchema = z
-  .object({
-    sku: codeSchema.nullable().optional(),
-    internalCode: codeSchema.nullable().optional(),
-    barcode: barcodeSchema.nullable().optional(),
-    alternateBarcodes: z.array(barcodeSchema).max(20).default([]),
-    name: z.string().trim().min(2, "Nom requis").max(200),
-    nameAr: optionalText(200),
-    genericName: optionalText(200),
-    brandId: referenceId,
-    categoryId: referenceId,
-    manufacturerId: referenceId,
-    unitId: referenceId,
-    taxRateId: referenceId,
-    countryOfOrigin: optionalText(80),
-    productType: z.enum(PRODUCT_TYPES).default("MEDICINE"),
-    form: optionalText(80),
-    dosage: optionalText(80),
-    packaging: optionalText(120),
-    packSize: positiveQuantitySchema.default("1"),
-    purchasePrice: nonNegativeMoneySchema.default("0"),
-    salePrice: nonNegativeMoneySchema.default("0"),
-    discountPercent: percentSchema.default("0"),
-    minStock: quantitySchema.default("0"),
-    maxStock: quantitySchema.default("0"),
-    reorderPoint: quantitySchema.default("0"),
-    registrationNumber: optionalText(80),
-    regulatoryStatus: z.enum(PRODUCT_REGULATORY_STATUSES).default("NOT_REQUIRED"),
-    storageCondition: z.enum(STORAGE_CONDITIONS).default("AMBIENT"),
-    storageTempMin: temperatureSchema.nullable().optional(),
-    storageTempMax: temperatureSchema.nullable().optional(),
-    requiresBatch: z.boolean().default(true),
-    requiresSerial: z.boolean().default(false),
-    isControlled: z.boolean().default(false),
-    description: optionalText(4000),
-    status: z.enum(CATALOGUE_STATUSES).default("ACTIVE"),
-  })
-  .superRefine((value, ctx) => {
-    if (value.storageTempMin != null && value.storageTempMax != null && Number(value.storageTempMin) > Number(value.storageTempMax)) {
-      ctx.addIssue({ code: "custom", path: ["storageTempMax"], message: "La température maximale doit être supérieure ou égale à la minimale" });
-    }
-    if (Number(value.maxStock) > 0 && Number(value.minStock) > Number(value.maxStock)) {
-      ctx.addIssue({ code: "custom", path: ["maxStock"], message: "Le stock maximal doit être supérieur ou égal au stock minimal" });
-    }
-  });
+const productFields = {
+  internalCode: codeSchema.nullable().optional(),
+  barcode: barcodeSchema.nullable().optional(),
+  alternateBarcodes: z.array(barcodeSchema).max(20).default([]),
+  name: z.string().trim().min(2, "Nom requis").max(200),
+  /** Dénomination commune internationale. */
+  genericName: optionalText(200),
+  activeIngredient: optionalText(200),
+  brandId: referenceId,
+  categoryId: referenceId,
+  subcategoryId: referenceId,
+  manufacturerId: referenceId,
+  unitId: referenceId,
+  taxRateId: referenceId,
+  productType: z.enum(PRODUCT_TYPES).default("OTC_MEDICINE"),
+  form: optionalText(80),
+  dosage: optionalText(80),
+  packaging: optionalText(120),
+  packSize: positiveQuantitySchema.default("1"),
+  requiresPrescription: z.boolean().default(false),
+  isControlled: z.boolean().default(false),
+  registrationNumber: optionalText(80),
+  purchasePrice: nonNegativeMoneySchema.default("0"),
+  salePrice: nonNegativeMoneySchema.default("0"),
+  maxDiscountPercent: percentSchema.default("0"),
+  minStock: quantitySchema.default("0"),
+  maxStock: quantitySchema.default("0"),
+  reorderPoint: quantitySchema.default("0"),
+  storageCondition: z.enum(STORAGE_CONDITIONS).default("AMBIENT"),
+  storageTempMin: temperatureSchema.nullable().optional(),
+  storageTempMax: temperatureSchema.nullable().optional(),
+  storageNotes: optionalText(500),
+  requiresBatch: z.boolean().default(true),
+  description: optionalText(4000),
+  status: z.enum(CATALOGUE_STATUSES).default("ACTIVE"),
+};
+
+type ProductShape = { storageTempMin?: string | null; storageTempMax?: string | null; minStock?: string; maxStock?: string; productType?: string; requiresPrescription?: boolean };
+
+function productRules(value: ProductShape, ctx: z.RefinementCtx) {
+  if (value.storageTempMin != null && value.storageTempMax != null && Number(value.storageTempMin) > Number(value.storageTempMax)) {
+    ctx.addIssue({ code: "custom", path: ["storageTempMax"], message: "La température maximale doit être supérieure ou égale à la minimale" });
+  }
+  if (value.minStock != null && value.maxStock != null && Number(value.maxStock) > 0 && Number(value.minStock) > Number(value.maxStock)) {
+    ctx.addIssue({ code: "custom", path: ["maxStock"], message: "Le stock maximal doit être supérieur ou égal au stock minimal" });
+  }
+  if (value.productType === "RX_MEDICINE" && value.requiresPrescription === false) {
+    ctx.addIssue({ code: "custom", path: ["requiresPrescription"], message: "Un médicament sur ordonnance exige l'ordonnance" });
+  }
+}
+
+export const createProductSchema = z.object(productFields).superRefine(productRules);
 export type CreateProductInput = z.infer<typeof createProductSchema>;
 
-export const updateProductSchema = z
-  .object({
-    sku: codeSchema.nullable().optional(),
-    internalCode: codeSchema.nullable().optional(),
-    barcode: barcodeSchema.nullable().optional(),
-    alternateBarcodes: z.array(barcodeSchema).max(20).optional(),
-    name: z.string().trim().min(2).max(200).optional(),
-    nameAr: optionalText(200),
-    genericName: optionalText(200),
-    brandId: referenceId,
-    categoryId: referenceId,
-    manufacturerId: referenceId,
-    unitId: referenceId,
-    taxRateId: referenceId,
-    countryOfOrigin: optionalText(80),
-    productType: z.enum(PRODUCT_TYPES).optional(),
-    form: optionalText(80),
-    dosage: optionalText(80),
-    packaging: optionalText(120),
-    packSize: positiveQuantitySchema.optional(),
-    purchasePrice: nonNegativeMoneySchema.optional(),
-    salePrice: nonNegativeMoneySchema.optional(),
-    discountPercent: percentSchema.optional(),
-    minStock: quantitySchema.optional(),
-    maxStock: quantitySchema.optional(),
-    reorderPoint: quantitySchema.optional(),
-    registrationNumber: optionalText(80),
-    regulatoryStatus: z.enum(PRODUCT_REGULATORY_STATUSES).optional(),
-    storageCondition: z.enum(STORAGE_CONDITIONS).optional(),
-    storageTempMin: temperatureSchema.nullable().optional(),
-    storageTempMax: temperatureSchema.nullable().optional(),
-    requiresBatch: z.boolean().optional(),
-    requiresSerial: z.boolean().optional(),
-    isControlled: z.boolean().optional(),
-    description: optionalText(4000),
-  })
-  .superRefine((value, ctx) => {
-    if (value.storageTempMin != null && value.storageTempMax != null && Number(value.storageTempMin) > Number(value.storageTempMax)) {
-      ctx.addIssue({ code: "custom", path: ["storageTempMax"], message: "La température maximale doit être supérieure ou égale à la minimale" });
-    }
-  });
+/** Le statut ne se change que par l'action dédiée. */
+export const updateProductSchema = partialUpdate(z.object(productFields).omit({ status: true })).superRefine(productRules);
 export type UpdateProductInput = z.infer<typeof updateProductSchema>;
 
 export const setProductStatusSchema = z.object({
@@ -132,6 +98,7 @@ export const listProductsSchema = paginationSchema.extend({
   sort: z.enum(PRODUCT_SORT_FIELDS).default("name"),
   order: z.enum(["asc", "desc"]).default("asc"),
   categoryId: uuidSchema.optional(),
+  requiresPrescription: z.enum(["true", "false"]).optional(),
   brandId: uuidSchema.optional(),
   manufacturerId: uuidSchema.optional(),
   productType: z.enum(PRODUCT_TYPES).optional(),
@@ -152,7 +119,6 @@ export const barcodeParamSchema = z.object({ code: z.string().trim().min(1).max(
 export const createCategorySchema = z.object({
   code: codeSchema,
   name: z.string().trim().min(2, "Nom requis").max(120),
-  nameAr: optionalText(120),
   description: optionalText(1000),
   parentId: referenceId,
   status: z.enum(CATALOGUE_STATUSES).default("ACTIVE"),
@@ -173,7 +139,6 @@ export type ListCategoriesQuery = z.infer<typeof listCategoriesSchema>;
 export const createBrandSchema = z.object({
   code: codeSchema,
   name: z.string().trim().min(2, "Nom requis").max(120),
-  nameAr: optionalText(120),
   manufacturerId: referenceId,
   status: z.enum(CATALOGUE_STATUSES).default("ACTIVE"),
 });
@@ -193,7 +158,6 @@ export type ListBrandsQuery = z.infer<typeof listBrandsSchema>;
 export const createManufacturerSchema = z.object({
   code: codeSchema,
   name: z.string().trim().min(2, "Nom requis").max(160),
-  nameAr: optionalText(160),
   country: optionalText(80),
   address: optionalText(300),
   phone: phoneSchema.nullable().optional(),
@@ -219,7 +183,6 @@ export type ListManufacturersQuery = z.infer<typeof listManufacturersSchema>;
 export const createUnitSchema = z.object({
   code: codeSchema,
   name: z.string().trim().min(1, "Nom requis").max(80),
-  nameAr: optionalText(80),
   symbol: optionalText(12),
 });
 export type CreateUnitInput = z.infer<typeof createUnitSchema>;

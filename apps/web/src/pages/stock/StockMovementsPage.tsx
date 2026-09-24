@@ -1,4 +1,4 @@
-import { STOCK_TRANSACTION_TYPES } from "@medpharma/shared";
+import { STOCK_TRANSACTION_TYPES } from "@technova/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Download, FileDown } from "lucide-react";
 import { useState } from "react";

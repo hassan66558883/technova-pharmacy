@@ -88,7 +88,7 @@ for (const [name, fallback] of [["BACKUP_DIR", "./backups"], ["UPLOAD_DIR", "./u
   }
 }
 
-console.log("\nContrôle préalable Afrique Pharma ERP\n");
+console.log("\nContrôle préalable TECHNOVA PHARMACY\n");
 for (const p of passed) console.log(`  ✓ ${p}`);
 for (const w of warnings) console.log(`  ! ${w.what}\n      → ${w.fix}`);
 for (const p of problems) console.log(`  ✗ ${p.what}\n      → ${p.fix}`);

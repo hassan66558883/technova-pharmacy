@@ -12,7 +12,7 @@ COPY packages/shared packages/shared
 COPY apps/web apps/web
 ARG VITE_API_URL=/api/v1
 ENV VITE_API_URL=$VITE_API_URL
-RUN npm run build --workspace @medpharma/shared && npm run build --workspace @medpharma/web
+RUN npm run build --workspace @technova/shared && npm run build --workspace @technova/web
 
 FROM nginx:1.27-alpine AS runtime
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html

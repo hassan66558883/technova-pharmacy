@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CURRENCIES, createBranchSchema, updateCompanySchema } from "@medpharma/shared";
+import { CURRENCIES, createBranchSchema, updateCompanySchema } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";

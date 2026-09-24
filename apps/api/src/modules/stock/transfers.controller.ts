@@ -9,7 +9,7 @@ import {
   type ListTransfersQuery,
   type ReceiveTransferInput,
   type StockReasonInput,
-} from "@medpharma/shared";
+} from "@technova/shared";
 import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { Actor, Auditor, Permissions, ZBody, ZParams, ZQuery } from "../../core/http/decorators.js";

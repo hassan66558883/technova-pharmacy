@@ -1,4 +1,4 @@
-import type { ApiFieldError, ErrorCode } from "@medpharma/shared";
+import type { ApiFieldError, ErrorCode } from "@technova/shared";
 
 /**
  * La hiérarchie d'erreurs typées que chaque couche lève.

@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { createUserSchema, updateUserSchema, USER_STATUSES } from "@medpharma/shared";
+import { createUserSchema, updateUserSchema, USER_STATUSES } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound, Plus, Search, ShieldOff, UserRoundX } from "lucide-react";
 import { useState } from "react";

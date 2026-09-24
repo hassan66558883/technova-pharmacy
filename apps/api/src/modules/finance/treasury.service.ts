@@ -12,7 +12,7 @@ import {
   type TreasuryTransferInput,
   type UpdateBankAccountInput,
   type UpdateCashAccountInput,
-} from "@medpharma/shared";
+} from "@technova/shared";
 import { randomUUID } from "node:crypto";
 import { recordAudit, type AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
@@ -31,11 +31,11 @@ import { dateOnly, isoDate, isoDateTime, m, todayUtc, treasuryAccountOf, treasur
  */
 
 const cashSelect = {
-  id: true, code: true, name: true, currency: true, openingBalance: true, accountId: true, status: true, branchId: true, createdAt: true, updatedAt: true,
+  id: true, code: true, name: true, currency: true, openingBalance: true, status: true, branchId: true, createdAt: true, updatedAt: true,
 } satisfies Prisma.CashAccountSelect;
 
 const bankSelect = {
-  id: true, code: true, bankName: true, accountNumber: true, iban: true, swift: true, currency: true, openingBalance: true, accountId: true, status: true, createdAt: true, updatedAt: true,
+  id: true, code: true, bankName: true, accountNumber: true, iban: true, swift: true, currency: true, openingBalance: true, status: true, createdAt: true, updatedAt: true,
 } satisfies Prisma.BankAccountSelect;
 
 const movementSelect = {
@@ -72,7 +72,7 @@ export function shapeMovement(row: MovementRow, createdBy?: string | null) {
 }
 
 export interface RecordMovementInput {
-  companyId: string;
+  tenantId: string;
   userId: string | null;
   kind: TreasuryAccountKind;
   accountId: string;
@@ -94,7 +94,7 @@ export interface RecordMovementInput {
 export async function recordMovement(tx: TxClient, input: RecordMovementInput): Promise<MovementRow> {
   return tx.treasuryMovement.create({
     data: {
-      companyId: input.companyId,
+      tenantId: input.tenantId,
       cashAccountId: input.kind === "CASH" ? input.accountId : null,
       bankAccountId: input.kind === "BANK" ? input.accountId : null,
       direction: input.direction,
@@ -120,7 +120,7 @@ export class TreasuryService {
   private async shapeCash(db: DbClient, row: CashRow) {
     const balance = await treasuryBalance(db, "CASH", row.id, m(row.openingBalance));
     return {
-      id: row.id, code: row.code, name: row.name, currency: row.currency, accountId: row.accountId, branchId: row.branchId, status: row.status,
+      id: row.id, code: row.code, name: row.name, currency: row.currency, branchId: row.branchId, status: row.status,
       ...balance,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
@@ -132,7 +132,7 @@ export class TreasuryService {
     const unreconciled = await db.treasuryMovement.count({ where: { bankAccountId: row.id, reconciledAt: null, movementType: { not: "OPENING" } } });
     return {
       id: row.id, code: row.code, bankName: row.bankName, accountNumber: row.accountNumber, iban: row.iban, swift: row.swift,
-      currency: row.currency, accountId: row.accountId, status: row.status,
+      currency: row.currency, status: row.status,
       ...balance,
       unreconciled,
       createdAt: row.createdAt.toISOString(),
@@ -142,7 +142,7 @@ export class TreasuryService {
 
   async listCash(actor: RequestActor, query: ListTreasuryAccountsQuery) {
     const where: Prisma.CashAccountWhereInput = {
-      companyId: actor.companyId,
+      tenantId: actor.tenantId,
       ...(query.status ? { status: query.status } : {}),
       ...(query.q ? { OR: [{ code: { contains: query.q, mode: "insensitive" } }, { name: { contains: query.q, mode: "insensitive" } }] } : {}),
     };
@@ -154,7 +154,7 @@ export class TreasuryService {
   }
 
   async getCash(actor: RequestActor, id: string) {
-    const row = await prisma.cashAccount.findFirst({ where: { id, companyId: actor.companyId }, select: cashSelect });
+    const row = await prisma.cashAccount.findFirst({ where: { id, tenantId: actor.tenantId }, select: cashSelect });
     if (!row) throw new NotFoundError("Caisse");
     return this.shapeCash(prisma, row);
   }
@@ -163,15 +163,15 @@ export class TreasuryService {
     return transaction(async (tx) => {
       const created = await tx.cashAccount.create({
         data: {
-          companyId: actor.companyId, branchId: actor.branchId, code: input.code, name: input.name, currency: input.currency,
-          openingBalance: money.normalize(input.openingBalance), accountId: input.accountId ?? null, status: input.status,
+          tenantId: actor.tenantId, branchId: actor.branchId, code: input.code, name: input.name, currency: input.currency,
+          openingBalance: money.normalize(input.openingBalance), status: input.status,
         },
         select: cashSelect,
       });
       // L'ouverture est un mouvement : un solde initial reste traçable.
       if (money.isPositive(m(created.openingBalance))) {
         await recordMovement(tx, {
-          companyId: actor.companyId, userId: actor.id, kind: "CASH", accountId: created.id, direction: "IN", movementType: "OPENING",
+          tenantId: actor.tenantId, userId: actor.id, kind: "CASH", accountId: created.id, direction: "IN", movementType: "OPENING",
           amount: m(created.openingBalance), description: `Solde d'ouverture de la caisse ${created.code}`, referenceType: "CASH_ACCOUNT", referenceId: created.id, referenceNumber: created.code,
         });
       }
@@ -182,14 +182,13 @@ export class TreasuryService {
 
   async updateCash(actor: RequestActor, id: string, input: UpdateCashAccountInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const before = await tx.cashAccount.findFirst({ where: { id, companyId: actor.companyId }, select: cashSelect });
+      const before = await tx.cashAccount.findFirst({ where: { id, tenantId: actor.tenantId }, select: cashSelect });
       if (!before) throw new NotFoundError("Caisse");
       const after = await tx.cashAccount.update({
         where: { id },
         data: {
           ...(input.code !== undefined ? { code: input.code } : {}),
           ...(input.name !== undefined ? { name: input.name } : {}),
-          ...(input.accountId !== undefined ? { accountId: input.accountId } : {}),
           ...(input.status !== undefined ? { status: input.status } : {}),
         },
         select: cashSelect,
@@ -205,7 +204,7 @@ export class TreasuryService {
 
   async listBanks(actor: RequestActor, query: ListTreasuryAccountsQuery) {
     const where: Prisma.BankAccountWhereInput = {
-      companyId: actor.companyId,
+      tenantId: actor.tenantId,
       ...(query.status ? { status: query.status } : {}),
       ...(query.q ? { OR: [{ code: { contains: query.q, mode: "insensitive" } }, { bankName: { contains: query.q, mode: "insensitive" } }, { accountNumber: { contains: query.q, mode: "insensitive" } }] } : {}),
     };
@@ -217,7 +216,7 @@ export class TreasuryService {
   }
 
   async getBank(actor: RequestActor, id: string) {
-    const row = await prisma.bankAccount.findFirst({ where: { id, companyId: actor.companyId }, select: bankSelect });
+    const row = await prisma.bankAccount.findFirst({ where: { id, tenantId: actor.tenantId }, select: bankSelect });
     if (!row) throw new NotFoundError("Compte bancaire");
     return this.shapeBank(prisma, row);
   }
@@ -226,15 +225,15 @@ export class TreasuryService {
     return transaction(async (tx) => {
       const created = await tx.bankAccount.create({
         data: {
-          companyId: actor.companyId, code: input.code, bankName: input.bankName, accountNumber: input.accountNumber,
+          tenantId: actor.tenantId, code: input.code, bankName: input.bankName, accountNumber: input.accountNumber,
           iban: input.iban ?? null, swift: input.swift ?? null, currency: input.currency,
-          openingBalance: money.normalize(input.openingBalance), accountId: input.accountId ?? null, status: input.status,
+          openingBalance: money.normalize(input.openingBalance), status: input.status,
         },
         select: bankSelect,
       });
       if (money.isPositive(m(created.openingBalance))) {
         await recordMovement(tx, {
-          companyId: actor.companyId, userId: actor.id, kind: "BANK", accountId: created.id, direction: "IN", movementType: "OPENING",
+          tenantId: actor.tenantId, userId: actor.id, kind: "BANK", accountId: created.id, direction: "IN", movementType: "OPENING",
           amount: m(created.openingBalance), description: `Solde d'ouverture du compte ${created.code}`, referenceType: "BANK_ACCOUNT", referenceId: created.id, referenceNumber: created.code,
         });
       }
@@ -245,7 +244,7 @@ export class TreasuryService {
 
   async updateBank(actor: RequestActor, id: string, input: UpdateBankAccountInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const before = await tx.bankAccount.findFirst({ where: { id, companyId: actor.companyId }, select: bankSelect });
+      const before = await tx.bankAccount.findFirst({ where: { id, tenantId: actor.tenantId }, select: bankSelect });
       if (!before) throw new NotFoundError("Compte bancaire");
       const after = await tx.bankAccount.update({
         where: { id },
@@ -255,7 +254,6 @@ export class TreasuryService {
           ...(input.accountNumber !== undefined ? { accountNumber: input.accountNumber } : {}),
           ...(input.iban !== undefined ? { iban: input.iban } : {}),
           ...(input.swift !== undefined ? { swift: input.swift } : {}),
-          ...(input.accountId !== undefined ? { accountId: input.accountId } : {}),
           ...(input.status !== undefined ? { status: input.status } : {}),
         },
         select: bankSelect,
@@ -270,9 +268,9 @@ export class TreasuryService {
   // ---------------------------------------------------------------------------
 
   async movements(actor: RequestActor, kind: TreasuryAccountKind, accountId: string, query: ListTreasuryMovementsQuery) {
-    const account = await treasuryAccountOfAnyStatus(prisma, actor.companyId, kind, accountId);
+    const account = await treasuryAccountOfAnyStatus(prisma, actor.tenantId, kind, accountId);
     const where: Prisma.TreasuryMovementWhereInput = {
-      companyId: actor.companyId,
+      tenantId: actor.tenantId,
       ...(kind === "CASH" ? { cashAccountId: accountId } : { bankAccountId: accountId }),
       ...(query.movementType ? { movementType: query.movementType } : {}),
       ...(query.direction ? { direction: query.direction } : {}),
@@ -308,7 +306,7 @@ export class TreasuryService {
 
   private async entry(actor: RequestActor, kind: TreasuryAccountKind, accountId: string, input: TreasuryEntryInput, movementType: "DEPOSIT" | "WITHDRAWAL", auditor: AuditActor) {
     return transaction(async (tx) => {
-      const account = await treasuryAccountOf(tx, actor.companyId, kind, accountId);
+      const account = await treasuryAccountOf(tx, actor.tenantId, kind, accountId);
       const direction = movementType === "DEPOSIT" ? "IN" : "OUT";
       const opening = await openingBalanceOf(tx, kind, accountId);
       if (direction === "OUT") {
@@ -318,7 +316,7 @@ export class TreasuryService {
         }
       }
       const movement = await recordMovement(tx, {
-        companyId: actor.companyId, userId: actor.id, kind, accountId, direction, movementType, amount: input.amount,
+        tenantId: actor.tenantId, userId: actor.id, kind, accountId, direction, movementType, amount: input.amount,
         movementDate: input.movementDate ? dateOnly(input.movementDate) : new Date(),
         description: input.description ?? (movementType === "DEPOSIT" ? "Dépôt" : "Retrait"),
         referenceType: movementType, referenceNumber: input.reference ?? null,
@@ -347,8 +345,8 @@ export class TreasuryService {
    */
   async transfer(actor: RequestActor, input: TreasuryTransferInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const from = await treasuryAccountOf(tx, actor.companyId, input.fromKind, input.fromId);
-      const to = await treasuryAccountOf(tx, actor.companyId, input.toKind, input.toId);
+      const from = await treasuryAccountOf(tx, actor.tenantId, input.fromKind, input.fromId);
+      const to = await treasuryAccountOf(tx, actor.tenantId, input.toKind, input.toId);
       if (from.currency !== to.currency) {
         throw new BusinessRuleError(`Transfert impossible entre ${from.currency} et ${to.currency}`, "BUSINESS_RULE", { messageKey: "errors.transferCurrencyMismatch", messageParams: { from: from.currency, to: to.currency } });
       }
@@ -360,7 +358,7 @@ export class TreasuryService {
       const reference = randomUUID();
       const movementDate = input.movementDate ? dateOnly(input.movementDate) : new Date();
       const description = input.description ?? `Transfert ${from.name} → ${to.name}`;
-      const common = { companyId: actor.companyId, userId: actor.id, amount: input.amount, movementDate, description, referenceType: "TRANSFER", referenceId: reference, referenceNumber: `${from.code}→${to.code}` } as const;
+      const common = { tenantId: actor.tenantId, userId: actor.id, amount: input.amount, movementDate, description, referenceType: "TRANSFER", referenceId: reference, referenceNumber: `${from.code}→${to.code}` } as const;
       const out = await recordMovement(tx, { ...common, kind: input.fromKind, accountId: from.id, direction: "OUT", movementType: "TRANSFER" });
       const into = await recordMovement(tx, { ...common, kind: input.toKind, accountId: to.id, direction: "IN", movementType: "TRANSFER" });
       await recordAudit(tx, auditor, {
@@ -385,9 +383,9 @@ export class TreasuryService {
    */
   async reconcile(actor: RequestActor, bankAccountId: string, input: ReconcileInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const account = await treasuryAccountOf(tx, actor.companyId, "BANK", bankAccountId);
+      const account = await treasuryAccountOf(tx, actor.tenantId, "BANK", bankAccountId);
       const movements = await tx.treasuryMovement.findMany({
-        where: { id: { in: input.movementIds }, companyId: actor.companyId, bankAccountId },
+        where: { id: { in: input.movementIds }, tenantId: actor.tenantId, bankAccountId },
         select: { id: true, direction: true, amount: true, reconciledAt: true, movementDate: true },
       });
       if (movements.length !== input.movementIds.length) throw new NotFoundError("Mouvement de trésorerie");
@@ -436,13 +434,13 @@ async function openingBalanceOf(db: DbClient, kind: TreasuryAccountKind, id: str
 }
 
 /** Le compte tel qu'affiché dans un journal — un compte inactif garde son historique. */
-async function treasuryAccountOfAnyStatus(db: DbClient, companyId: string, kind: TreasuryAccountKind, id: string) {
+async function treasuryAccountOfAnyStatus(db: DbClient, tenantId: string, kind: TreasuryAccountKind, id: string) {
   if (kind === "CASH") {
-    const row = await db.cashAccount.findFirst({ where: { id, companyId }, select: cashSelect });
+    const row = await db.cashAccount.findFirst({ where: { id, tenantId }, select: cashSelect });
     if (!row) throw new NotFoundError("Caisse");
     return { kind, id: row.id, code: row.code, name: row.name, currency: row.currency, status: row.status, openingBalance: m(row.openingBalance) };
   }
-  const row = await db.bankAccount.findFirst({ where: { id, companyId }, select: bankSelect });
+  const row = await db.bankAccount.findFirst({ where: { id, tenantId }, select: bankSelect });
   if (!row) throw new NotFoundError("Compte bancaire");
   return { kind, id: row.id, code: row.code, name: `${row.bankName} — ${row.accountNumber}`, currency: row.currency, status: row.status, openingBalance: m(row.openingBalance) };
 }

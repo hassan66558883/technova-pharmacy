@@ -1,41 +1,35 @@
 import { Controller, Delete, Get, HttpCode, Patch, Post, Res } from "@nestjs/common";
 import {
-  createCustomerAddressSchema,
   createCustomerContactSchema,
-  createCustomerPortalUserSchema,
   createCustomerSchema,
-  customerAddressParamsSchema,
   customerContactParamsSchema,
   exportCustomersSchema,
   idParamSchema,
   listCustomersSchema,
   setCustomerStatusSchema,
-  updateCustomerAddressSchema,
   updateCustomerContactSchema,
   updateCustomerSchema,
-  type CreateCustomerAddressInput,
   type CreateCustomerContactInput,
   type CreateCustomerInput,
-  type CreateCustomerPortalUserInput,
   type ExportCustomersQuery,
   type ListCustomersQuery,
   type SetCustomerStatusInput,
-  type UpdateCustomerAddressInput,
   type UpdateCustomerContactInput,
   type UpdateCustomerInput,
-} from "@medpharma/shared";
+} from "@technova/shared";
 import type { Response } from "express";
 import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
-import { Actor, Auditor, Permissions, ZBody, ZParams, ZQuery } from "../../core/http/decorators.js";
+import { Actor, Auditor, Permissions, RequireFeature, ZBody, ZParams, ZQuery } from "../../core/http/decorators.js";
 import { paginated, raw, withMessage } from "../../core/http/transform.interceptor.js";
 import { CustomersService } from "./customers.service.js";
 
 type Id = { id: string };
 type ContactParams = { id: string; contactId: string };
-type AddressParams = { id: string; addressId: string };
 
+/** Clients enregistrés (fonctionnalité CUSTOMERS) ; le client de passage n'en a pas besoin. */
 @Controller("clients")
+@RequireFeature("CUSTOMERS")
 export class CustomersController {
   constructor(private readonly customers: CustomersService) {}
 
@@ -131,56 +125,5 @@ export class CustomersController {
   async removeContact(@Actor() actor: RequestActor, @ZParams(customerContactParamsSchema) { id, contactId }: ContactParams, @Auditor() auditor: AuditActor) {
     await this.customers.removeContact(actor, id, contactId, auditor);
     return withMessage(null, "Contact supprimé");
-  }
-
-  // --- Adresses de livraison ------------------------------------------------
-
-  @Get(":id/adresses")
-  @Permissions("customers.view")
-  addresses(@Actor() actor: RequestActor, @ZParams(idParamSchema) { id }: Id) {
-    return this.customers.listAddresses(actor, id);
-  }
-
-  @Post(":id/adresses")
-  @Permissions("customers.update")
-  createAddress(@Actor() actor: RequestActor, @ZParams(idParamSchema) { id }: Id, @ZBody(createCustomerAddressSchema) body: CreateCustomerAddressInput, @Auditor() auditor: AuditActor) {
-    return this.customers.createAddress(actor, id, body, auditor);
-  }
-
-  @Patch(":id/adresses/:addressId")
-  @Permissions("customers.update")
-  updateAddress(
-    @Actor() actor: RequestActor,
-    @ZParams(customerAddressParamsSchema) { id, addressId }: AddressParams,
-    @ZBody(updateCustomerAddressSchema) body: UpdateCustomerAddressInput,
-    @Auditor() auditor: AuditActor,
-  ) {
-    return this.customers.updateAddress(actor, id, addressId, body, auditor);
-  }
-
-  @Delete(":id/adresses/:addressId")
-  @Permissions("customers.update")
-  async removeAddress(@Actor() actor: RequestActor, @ZParams(customerAddressParamsSchema) { id, addressId }: AddressParams, @Auditor() auditor: AuditActor) {
-    await this.customers.removeAddress(actor, id, addressId, auditor);
-    return withMessage(null, "Adresse supprimée");
-  }
-
-  // --- Portail client -------------------------------------------------------
-
-  @Get(":id/utilisateur-portail")
-  @Permissions("customers.view")
-  portalUsers(@Actor() actor: RequestActor, @ZParams(idParamSchema) { id }: Id) {
-    return this.customers.listPortalUsers(actor, id);
-  }
-
-  @Post(":id/utilisateur-portail")
-  @Permissions("customers.approve")
-  createPortalUser(
-    @Actor() actor: RequestActor,
-    @ZParams(idParamSchema) { id }: Id,
-    @ZBody(createCustomerPortalUserSchema) body: CreateCustomerPortalUserInput,
-    @Auditor() auditor: AuditActor,
-  ) {
-    return this.customers.createPortalUser(actor, id, body, auditor);
   }
 }

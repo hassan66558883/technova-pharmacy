@@ -7,14 +7,13 @@ import {
   type ListPayablesQuery,
   type ListSupplierInvoicesQuery,
   type UpdateSupplierInvoiceInput,
-} from "@medpharma/shared";
+} from "@technova/shared";
 import { recordAudit, type AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { prisma, transaction, type DbClient } from "../../core/db.js";
 import { BusinessRuleError, NotFoundError } from "../../core/errors.js";
 import { nextDocumentNumber } from "../../core/numbering.js";
 import type { Prisma } from "../../generated/prisma/client.js";
-import { AccountingService } from "../accounting/accounting.service.js";
 import { NotificationsService } from "../notifications/notifications.service.js";
 import { SettingsService } from "../settings/settings.service.js";
 import { agingBucketOf, dateOnly, daysLate, emptyAging, invalidStatus, isoDate, m, OPEN_INVOICE_STATUSES, rate, resolveRate, todayUtc, type AgingBucket } from "./common.js";
@@ -31,7 +30,7 @@ import { agingBucketOf, dateOnly, daysLate, emptyAging, invalidStatus, isoDate, 
 const supplierInvoiceSelect = {
   id: true, number: true, supplierInvoiceNumber: true, status: true, issueDate: true, dueDate: true,
   currency: true, exchangeRate: true, subtotal: true, taxTotal: true, total: true, totalBase: true, amountPaid: true, balance: true,
-  notes: true, journalEntryId: true, cancelledAt: true, cancelReason: true, createdById: true, createdAt: true, updatedAt: true,
+  notes: true, cancelledAt: true, cancelReason: true, createdById: true, createdAt: true, updatedAt: true,
   supplier: { select: { id: true, code: true, name: true, currency: true, paymentTermDays: true } },
   purchaseOrder: { select: { id: true, number: true } },
   goodsReceipt: { select: { id: true, number: true } },
@@ -58,7 +57,6 @@ export function shapeSupplierInvoice(row: SupplierInvoiceRow) {
     amountPaid: m(row.amountPaid),
     balance: m(row.balance),
     notes: row.notes,
-    journalEntryId: row.journalEntryId,
     cancelledAt: row.cancelledAt?.toISOString() ?? null,
     cancelReason: row.cancelReason,
     supplier: row.supplier,
@@ -79,11 +77,10 @@ export class PayablesService {
   constructor(
     private readonly settings: SettingsService,
     private readonly notifications: NotificationsService,
-    private readonly accounting: AccountingService,
   ) {}
 
-  private async load(db: DbClient, companyId: string, id: string): Promise<SupplierInvoiceRow> {
-    const row = await db.supplierInvoice.findFirst({ where: { id, companyId }, select: supplierInvoiceSelect });
+  private async load(db: DbClient, tenantId: string, id: string): Promise<SupplierInvoiceRow> {
+    const row = await db.supplierInvoice.findFirst({ where: { id, tenantId }, select: supplierInvoiceSelect });
     if (!row) throw new NotFoundError("Facture fournisseur");
     return row;
   }
@@ -97,7 +94,7 @@ export class PayablesService {
     const today = todayUtc();
     const rows = await prisma.supplierInvoice.findMany({
       where: {
-        companyId: actor.companyId,
+        tenantId: actor.tenantId,
         status: { in: [...OPEN_INVOICE_STATUSES] },
         ...(query.supplierId ? { supplierId: query.supplierId } : {}),
         ...(query.q ? { supplier: { name: { contains: query.q, mode: "insensitive" } } } : {}),
@@ -121,7 +118,7 @@ export class PayablesService {
     }
     const supplierIds = [...bySupplier.keys()];
     const lastPayments = supplierIds.length
-      ? await prisma.payment.groupBy({ by: ["supplierId"], where: { companyId: actor.companyId, direction: "OUT", status: "CONFIRMED", supplierId: { in: supplierIds } }, _max: { paidAt: true }, _sum: { amount: true } })
+      ? await prisma.payment.groupBy({ by: ["supplierId"], where: { tenantId: actor.tenantId, direction: "OUT", status: "CONFIRMED", supplierId: { in: supplierIds } }, _max: { paidAt: true }, _sum: { amount: true } })
       : [];
     const lastBySupplier = new Map(lastPayments.map((p) => [p.supplierId ?? "", p]));
 
@@ -155,7 +152,7 @@ export class PayablesService {
   async aging(actor: RequestActor, query: AgingQuery) {
     const asOf = query.asOf ? dateOnly(query.asOf) : todayUtc();
     const rows = await prisma.supplierInvoice.findMany({
-      where: { companyId: actor.companyId, status: { in: [...OPEN_INVOICE_STATUSES] }, ...(query.supplierId ? { supplierId: query.supplierId } : {}) },
+      where: { tenantId: actor.tenantId, status: { in: [...OPEN_INVOICE_STATUSES] }, ...(query.supplierId ? { supplierId: query.supplierId } : {}) },
       select: { supplierId: true, balance: true, dueDate: true, supplier: { select: { id: true, code: true, name: true } } },
       take: 20_000,
     });
@@ -179,7 +176,7 @@ export class PayablesService {
     const horizon = new Date(today.getTime() + query.days * 86_400_000);
     const rows = await prisma.supplierInvoice.findMany({
       where: {
-        companyId: actor.companyId,
+        tenantId: actor.tenantId,
         status: { in: [...OPEN_INVOICE_STATUSES] },
         dueDate: { lte: horizon },
         ...(query.supplierId ? { supplierId: query.supplierId } : {}),
@@ -210,7 +207,7 @@ export class PayablesService {
 
   async listInvoices(actor: RequestActor, query: ListSupplierInvoicesQuery) {
     const where: Prisma.SupplierInvoiceWhereInput = {
-      companyId: actor.companyId,
+      tenantId: actor.tenantId,
       ...(query.supplierId ? { supplierId: query.supplierId } : {}),
       ...(query.status ? { status: query.status } : {}),
       ...(query.unpaidOnly ? { status: { in: [...OPEN_INVOICE_STATUSES] } } : {}),
@@ -228,25 +225,25 @@ export class PayablesService {
   }
 
   async getInvoice(actor: RequestActor, id: string) {
-    return shapeSupplierInvoice(await this.load(prisma, actor.companyId, id));
+    return shapeSupplierInvoice(await this.load(prisma, actor.tenantId, id));
   }
 
   /** Saisie manuelle : une facture fournisseur sans réception, en brouillon. */
   async createInvoice(actor: RequestActor, input: CreateSupplierInvoiceInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const supplier = await tx.supplier.findFirst({ where: { id: input.supplierId, companyId: actor.companyId, deletedAt: null }, select: { id: true, code: true, name: true, status: true } });
+      const supplier = await tx.supplier.findFirst({ where: { id: input.supplierId, tenantId: actor.tenantId, deletedAt: null }, select: { id: true, code: true, name: true, status: true } });
       if (!supplier) throw new NotFoundError("Fournisseur");
       if (supplier.status === "BLOCKED") throw new BusinessRuleError(`Le fournisseur ${supplier.name} est bloqué`, "BUSINESS_RULE", { messageKey: "errors.supplierBlocked", messageParams: { supplier: supplier.name } });
       if (input.purchaseOrderId) {
-        const order = await tx.purchaseOrder.findFirst({ where: { id: input.purchaseOrderId, companyId: actor.companyId }, select: { id: true } });
+        const order = await tx.purchaseOrder.findFirst({ where: { id: input.purchaseOrderId, tenantId: actor.tenantId }, select: { id: true } });
         if (!order) throw new NotFoundError("Bon de commande");
       }
-      const exchangeRate = await resolveRate(tx, actor.companyId, input.currency, input.exchangeRate, input.issueDate);
+      const exchangeRate = await resolveRate(tx, actor.tenantId, input.currency, input.exchangeRate, input.issueDate);
       const total = money.add(input.subtotal, input.taxTotal);
-      const number = await nextDocumentNumber(tx, actor.companyId, "SUPPLIER_INVOICE");
+      const number = await nextDocumentNumber(tx, actor.tenantId, "SUPPLIER_INVOICE");
       const created = await tx.supplierInvoice.create({
         data: {
-          companyId: actor.companyId, supplierId: supplier.id, purchaseOrderId: input.purchaseOrderId ?? null,
+          tenantId: actor.tenantId, supplierId: supplier.id, purchaseOrderId: input.purchaseOrderId ?? null,
           number, supplierInvoiceNumber: input.supplierInvoiceNumber ?? null, status: "DRAFT",
           issueDate: dateOnly(input.issueDate), dueDate: dateOnly(input.dueDate),
           currency: input.currency, exchangeRate,
@@ -262,7 +259,7 @@ export class PayablesService {
 
   async updateInvoice(actor: RequestActor, id: string, input: UpdateSupplierInvoiceInput, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const before = await this.load(tx, actor.companyId, id);
+      const before = await this.load(tx, actor.tenantId, id);
       if (before.status !== "DRAFT") throw invalidStatus("La facture fournisseur", before.number, before.status, "errors.invalidSupplierInvoiceStatus");
       const subtotal = input.subtotal !== undefined ? money.normalize(input.subtotal) : m(before.subtotal);
       const taxTotal = input.taxTotal !== undefined ? money.normalize(input.taxTotal) : m(before.taxTotal);
@@ -288,37 +285,31 @@ export class PayablesService {
   /** Émission : la dette devient exigible et l'écriture 601/445/401 part. */
   async issueInvoice(actor: RequestActor, id: string, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const invoice = await this.load(tx, actor.companyId, id);
+      const invoice = await this.load(tx, actor.tenantId, id);
       if (invoice.status !== "DRAFT") throw invalidStatus("La facture fournisseur", invoice.number, invoice.status, "errors.invalidSupplierInvoiceStatus");
       if (!money.isPositive(m(invoice.total))) throw new BusinessRuleError("Une facture fournisseur doit porter un montant positif", "BUSINESS_RULE", { messageKey: "errors.supplierInvoiceEmpty" });
       const issued = await tx.supplierInvoice.update({ where: { id }, data: { status: "ISSUED", balance: money.subtract(m(invoice.total), m(invoice.amountPaid)) }, select: supplierInvoiceSelect });
-      const entry = await this.accounting.postDocument(tx, {
-        kind: "SUPPLIER_INVOICE", companyId: actor.companyId, userId: actor.id,
-        invoice: { id: issued.id, number: issued.number, issueDate: issued.issueDate, subtotal: m(issued.subtotal), taxTotal: m(issued.taxTotal), total: m(issued.total), totalBase: m(issued.totalBase), exchangeRate: rate(issued.exchangeRate), supplierId: issued.supplier.id, supplierName: issued.supplier.name },
-      });
-      if (entry) await tx.supplierInvoice.update({ where: { id }, data: { journalEntryId: entry.id } });
       await recordAudit(tx, auditor, {
         action: "STATUS_CHANGE", module: "finance", entityType: "supplier_invoice", entityId: id,
         summary: `Facture fournisseur ${invoice.number} émise : ${m(invoice.total)} ${invoice.currency}, échéance ${isoDate(invoice.dueDate)}`,
-        before: { status: "DRAFT" }, after: { status: "ISSUED", total: m(invoice.total), journalEntry: entry?.number ?? null },
+        before: { status: "DRAFT" }, after: { status: "ISSUED", total: m(invoice.total) },
       });
-      return shapeSupplierInvoice(await this.load(tx, actor.companyId, id));
+      return shapeSupplierInvoice(await this.load(tx, actor.tenantId, id));
     });
   }
 
   async cancelInvoice(actor: RequestActor, id: string, reason: string, auditor: AuditActor) {
     return transaction(async (tx) => {
-      const invoice = await this.load(tx, actor.companyId, id);
+      const invoice = await this.load(tx, actor.tenantId, id);
       if (invoice.status === "CANCELLED") throw invalidStatus("La facture fournisseur", invoice.number, invoice.status, "errors.invalidSupplierInvoiceStatus");
       if (money.isPositive(m(invoice.amountPaid))) throw new BusinessRuleError(`La facture ${invoice.number} porte un règlement`, "BUSINESS_RULE", { messageKey: "errors.supplierInvoicePaid" });
-      const reversals = invoice.status === "DRAFT" ? [] : await this.accounting.reverseDocument(tx, { companyId: actor.companyId, referenceType: "SUPPLIER_INVOICE", referenceId: id, reason: `Annulation de la facture ${invoice.number}`, userId: actor.id });
       // Les montants restent : une facture annulée garde sa trace. Seul le
       // statut la sort des encours — toutes les requêtes filtrent dessus.
       const cancelled = await tx.supplierInvoice.update({ where: { id }, data: { status: "CANCELLED", cancelledAt: new Date(), cancelReason: reason }, select: supplierInvoiceSelect });
       await recordAudit(tx, auditor, {
         action: "CANCEL", module: "finance", entityType: "supplier_invoice", entityId: id,
-        summary: `Facture fournisseur ${invoice.number} annulée — ${reason}${reversals.length ? ` (extourne ${reversals.join(", ")})` : ""}`,
-        before: { status: invoice.status, total: m(invoice.total) }, after: { status: "CANCELLED", reason, reversals },
+        summary: `Facture fournisseur ${invoice.number} annulée — ${reason}`,
+        before: { status: invoice.status, total: m(invoice.total) }, after: { status: "CANCELLED", reason },
       });
       return shapeSupplierInvoice(cancelled);
     });
@@ -328,12 +319,12 @@ export class PayablesService {
    * Passe des échéances fournisseurs (§23) : les factures dont l'échéance
    * (+ tolérance) est dépassée passent OVERDUE, et la finance est prévenue.
    */
-  async markOverdue(companyId: string, auditor: AuditActor): Promise<{ marked: number; notified: number }> {
+  async markOverdue(tenantId: string, auditor: AuditActor): Promise<{ marked: number; notified: number }> {
     return transaction(async (tx) => {
-      const grace = await this.settings.getNumber(tx, companyId, "finance.overdueGraceDays");
+      const grace = await this.settings.getNumber(tx, tenantId, "finance.overdueGraceDays");
       const cutoff = new Date(todayUtc().getTime() - grace * 86_400_000);
       const due = await tx.supplierInvoice.findMany({
-        where: { companyId, status: { in: ["ISSUED", "PARTIALLY_PAID"] }, dueDate: { lt: cutoff } },
+        where: { tenantId, status: { in: ["ISSUED", "PARTIALLY_PAID"] }, dueDate: { lt: cutoff } },
         select: { id: true, number: true, balance: true, dueDate: true, currency: true, supplier: { select: { name: true } } },
       });
       if (due.length === 0) return { marked: 0, notified: 0 };
@@ -341,10 +332,10 @@ export class PayablesService {
       let notified = 0;
       for (const invoice of due) {
         notified += await this.notifications.notify(tx, {
-          companyId, permission: "payables.view", type: "UNPAID_INVOICE", severity: "warning",
+          tenantId, permission: "payables.view", type: "PAYMENT_PENDING", severity: "warning",
           title: `Facture fournisseur ${invoice.number} échue`,
           body: `${invoice.supplier.name} — solde ${m(invoice.balance)} ${invoice.currency}, échéance ${isoDate(invoice.dueDate)}`,
-          link: `/finance/dettes?id=${invoice.id}`, entityType: "supplier_invoice", entityId: invoice.id, dedupKey: `UNPAID_INVOICE:supplier_invoice:${invoice.id}`,
+          link: `/finance/dettes?id=${invoice.id}`, entityType: "supplier_invoice", entityId: invoice.id, dedupKey: `PAYMENT_PENDING:supplier_invoice:${invoice.id}`,
         });
       }
       await recordAudit(tx, auditor, { action: "STATUS_CHANGE", module: "finance", entityType: "supplier_invoice", summary: `Passe des échéances fournisseurs : ${due.length} facture(s) passée(s) en OVERDUE (tolérance ${grace} j)`, after: { marked: due.map((d) => d.number), grace } });

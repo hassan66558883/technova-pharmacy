@@ -1,11 +1,12 @@
-import { money, quantity } from "@medpharma/shared";
+import { money, quantity } from "@technova/shared";
+import { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../../core/db.js";
 import { dayOffset, daysUntil } from "./fefo.js";
 
 /**
- * Les chiffres du bloc « stock » du tableau de bord (§8), calculés sur les
- * vraies lignes de stock. Fonction sans injection : le tableau de bord
- * l'importe sans dépendre du module.
+ * Les chiffres du bloc « stock » du tableau de bord, calculés sur les vraies
+ * lignes de stock, pour les agences demandées (null = toute la pharmacie).
+ * Fonction sans injection : le tableau de bord l'importe sans dépendre du module.
  */
 
 export interface StockOverview {
@@ -20,23 +21,25 @@ export interface StockOverview {
   slowMoving: number;
 }
 
-export async function stockOverview(companyId: string, slowMovingDays: number): Promise<StockOverview> {
+export async function stockOverview(tenantId: string, slowMovingDays: number, branchIds: string[] | null = null): Promise<StockOverview> {
+  // Filtre d'agence sur la ligne de stock (via son entrepôt) ; vide = toute la pharmacie.
+  const slBranch = branchIds === null ? Prisma.empty : Prisma.sql`AND sl.warehouse_id IN (SELECT w.id FROM warehouses w WHERE w.branch_id = ANY(${branchIds}::uuid[]))`;
   const [products, batches, slow] = await Promise.all([
     prisma.$queryRaw<Array<{ on_hand: string; value: string; min_stock: string; reorder_point: string }>>`
       SELECT COALESCE(SUM(sl.quantity_on_hand), 0)::text AS on_hand,
              COALESCE(SUM(sl.quantity_on_hand * COALESCE(b.unit_cost, p.purchase_price)), 0)::text AS value,
              p.min_stock::text AS min_stock, p.reorder_point::text AS reorder_point
       FROM products p
-      LEFT JOIN stock_levels sl ON sl.product_id = p.id
+      LEFT JOIN stock_levels sl ON sl.product_id = p.id ${slBranch}
       LEFT JOIN inventory_batches b ON b.id = sl.batch_id
-      WHERE p.company_id = ${companyId}::uuid AND p.deleted_at IS NULL AND p.status = 'ACTIVE'
+      WHERE p.tenant_id = ${tenantId}::uuid AND p.deleted_at IS NULL AND p.status = 'ACTIVE'
       GROUP BY p.id, p.min_stock, p.reorder_point
     `,
     prisma.$queryRaw<Array<{ expires_at: Date; status: string }>>`
       SELECT b.expires_at, b.status
       FROM inventory_batches b
-      JOIN stock_levels sl ON sl.batch_id = b.id
-      WHERE b.company_id = ${companyId}::uuid AND b.status <> 'DESTROYED' AND b.expires_at <= ${dayOffset(90)}::date
+      JOIN stock_levels sl ON sl.batch_id = b.id ${slBranch}
+      WHERE b.tenant_id = ${tenantId}::uuid AND b.status <> 'DESTROYED' AND b.expires_at <= ${dayOffset(90)}::date
       GROUP BY b.id, b.expires_at, b.status
       HAVING SUM(sl.quantity_on_hand) > 0
     `,
@@ -45,7 +48,7 @@ export async function stockOverview(companyId: string, slowMovingDays: number): 
         SELECT sl.product_id
         FROM stock_levels sl
         JOIN products p ON p.id = sl.product_id
-        WHERE sl.company_id = ${companyId}::uuid AND p.deleted_at IS NULL
+        WHERE sl.tenant_id = ${tenantId}::uuid AND p.deleted_at IS NULL ${slBranch}
         GROUP BY sl.product_id
         HAVING SUM(sl.quantity_on_hand) > 0
            AND NOT EXISTS (
@@ -88,7 +91,13 @@ export async function stockOverview(companyId: string, slowMovingDays: number): 
   return { totalValue, productCount, lowStock, outOfStock, expired, expiring30, expiring60, expiring90, slowMoving: slow[0]?.total ?? 0 };
 }
 
-/** Transferts non clos : brouillons, approuvés et en transit. */
-export function activeTransfers(companyId: string): Promise<number> {
-  return prisma.stockTransfer.count({ where: { companyId, status: { in: ["DRAFT", "PENDING_APPROVAL", "APPROVED", "IN_TRANSIT"] } } });
+/** Transferts non clos : brouillons, approuvés et en transit (au départ ou à l'arrivée des agences). */
+export function activeTransfers(tenantId: string, branchIds: string[] | null = null): Promise<number> {
+  return prisma.stockTransfer.count({
+    where: {
+      tenantId,
+      status: { in: ["DRAFT", "PENDING_APPROVAL", "APPROVED", "IN_TRANSIT"] },
+      ...(branchIds === null ? {} : { OR: [{ fromWarehouse: { branchId: { in: branchIds } } }, { toWarehouse: { branchId: { in: branchIds } } }] }),
+    },
+  });
 }

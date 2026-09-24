@@ -10,15 +10,18 @@ export type NotificationType =
   | "EXPIRING"
   | "EXPIRED"
   | "APPROVAL_PENDING"
-  | "UNPAID_INVOICE"
-  | "PAYMENT_RECEIVED"
+  | "PURCHASE_PENDING"
   | "PURCHASE_ORDER"
-  | "DELIVERY"
-  | "REGULATORY_EXPIRING"
+  | "PAYMENT_PENDING"
+  | "PAYMENT_RECEIVED"
+  | "LICENSE_EXPIRING"
+  | "SUBSCRIPTION_EXPIRING"
+  | "ANNOUNCEMENT"
+  | "SUPPORT"
   | "SYSTEM";
 
 export interface NotifyInput {
-  companyId: string;
+  tenantId: string;
   /** Destinataires nommés ; sinon, tous les détenteurs d'une permission. */
   userIds?: string[];
   permission?: string;
@@ -36,7 +39,7 @@ export interface NotifyInput {
 }
 
 /**
- * Notifications (§32). La notification interne est la source de vérité ; les
+ * Notifications. La notification interne est la source de vérité ; les
  * canaux externes sont des copies dont l'échec n'empêche jamais l'interne.
  */
 @Injectable()
@@ -51,12 +54,12 @@ export class NotificationsService {
     if (userIds.length === 0 && input.permission) {
       const users = await db.user.findMany({
         where: {
-          companyId: input.companyId,
+          tenantId: input.tenantId,
           status: "ACTIVE",
           deletedAt: null,
           OR: [
             { roles: { some: { role: { permissions: { some: { permission: { key: input.permission } } } } } } },
-            { roles: { some: { role: { code: "SUPER_ADMIN" } } } },
+            { roles: { some: { role: { code: "TENANT_ADMIN" } } } },
           ],
         },
         select: { id: true },
@@ -69,12 +72,12 @@ export class NotificationsService {
     for (const userId of userIds) {
       const dedupKey = input.dedupKey ? `${input.dedupKey}:${userId}` : null;
       if (dedupKey) {
-        const exists = await db.notification.findFirst({ where: { companyId: input.companyId, dedupKey }, select: { id: true } });
+        const exists = await db.notification.findFirst({ where: { tenantId: input.tenantId, dedupKey }, select: { id: true } });
         if (exists) continue;
       }
       await db.notification.create({
         data: {
-          companyId: input.companyId,
+          tenantId: input.tenantId,
           userId,
           type: input.type,
           channel: "INTERNAL",
@@ -99,10 +102,10 @@ export class NotificationsService {
     for (const user of users) {
       const text = input.body ? `${input.title}\n\n${input.body}` : input.title;
       if (input.channels?.includes("EMAIL")) {
-        const sent = await this.mail.send({ to: user.email, subject: `[Afrique Pharma] ${input.title}`, text });
+        const sent = await this.mail.send({ to: user.email, subject: `[TECHNOVA PHARMACY] ${input.title}`, text });
         await prisma.notification.create({
           data: {
-            companyId: input.companyId, userId: user.id, type: input.type, channel: "EMAIL", severity: input.severity ?? "info",
+            tenantId: input.tenantId, userId: user.id, type: input.type, channel: "EMAIL", severity: input.severity ?? "info",
             title: input.title, body: input.body ?? null, link: input.link ?? null, sentAt: sent ? new Date() : null,
             deliveryError: sent ? null : "non envoyé", readAt: new Date(),
           },
@@ -112,7 +115,7 @@ export class NotificationsService {
         const sent = await this.sms.send(user.phone, text.slice(0, 480));
         await prisma.notification.create({
           data: {
-            companyId: input.companyId, userId: user.id, type: input.type, channel: "SMS", severity: input.severity ?? "info",
+            tenantId: input.tenantId, userId: user.id, type: input.type, channel: "SMS", severity: input.severity ?? "info",
             title: input.title, body: input.body ?? null, sentAt: sent ? new Date() : null, deliveryError: sent ? null : "non envoyé", readAt: new Date(),
           },
         });
@@ -121,7 +124,7 @@ export class NotificationsService {
   }
 
   async listForUser(actor: RequestActor, query: { page: number; pageSize: number; unreadOnly: boolean }) {
-    const where = { companyId: actor.companyId, userId: actor.id, channel: "INTERNAL", ...(query.unreadOnly ? { readAt: null } : {}) };
+    const where = { tenantId: actor.tenantId, userId: actor.id, channel: "INTERNAL", ...(query.unreadOnly ? { readAt: null } : {}) };
     const [data, total, unread] = await Promise.all([
       prisma.notification.findMany({
         where,
@@ -131,18 +134,18 @@ export class NotificationsService {
         select: { id: true, type: true, severity: true, title: true, body: true, link: true, entityType: true, entityId: true, readAt: true, createdAt: true },
       }),
       prisma.notification.count({ where }),
-      prisma.notification.count({ where: { companyId: actor.companyId, userId: actor.id, channel: "INTERNAL", readAt: null } }),
+      prisma.notification.count({ where: { tenantId: actor.tenantId, userId: actor.id, channel: "INTERNAL", readAt: null } }),
     ]);
     return { data, total, unread };
   }
 
   async unreadCount(actor: RequestActor): Promise<number> {
-    return prisma.notification.count({ where: { companyId: actor.companyId, userId: actor.id, channel: "INTERNAL", readAt: null } });
+    return prisma.notification.count({ where: { tenantId: actor.tenantId, userId: actor.id, channel: "INTERNAL", readAt: null } });
   }
 
   async markRead(actor: RequestActor, id: string | "all"): Promise<void> {
     await prisma.notification.updateMany({
-      where: { companyId: actor.companyId, userId: actor.id, readAt: null, ...(id === "all" ? {} : { id }) },
+      where: { tenantId: actor.tenantId, userId: actor.id, readAt: null, ...(id === "all" ? {} : { id }) },
       data: { readAt: new Date() },
     });
   }

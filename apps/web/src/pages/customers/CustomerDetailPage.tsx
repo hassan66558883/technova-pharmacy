@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { passwordSchema } from "@medpharma/shared";
+import { passwordSchema } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, Ban, CircleCheck, KeyRound, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useState } from "react";

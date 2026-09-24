@@ -15,7 +15,7 @@ import {
   type ListPayablesQuery,
   type ListSupplierInvoicesQuery,
   type UpdateSupplierInvoiceInput,
-} from "@medpharma/shared";
+} from "@technova/shared";
 import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { Actor, Auditor, Permissions, ZBody, ZParams, ZQuery } from "../../core/http/decorators.js";
@@ -99,7 +99,7 @@ export class PayablesController {
   @Post("marquer-echues")
   @Permissions("payables.approve")
   async markOverdue(@Actor() actor: RequestActor, @Auditor() auditor: AuditActor) {
-    const result = await this.payables.markOverdue(actor.companyId, auditor);
+    const result = await this.payables.markOverdue(actor.tenantId, auditor);
     return withMessage(result, `${result.marked} facture(s) fournisseur(s) passée(s) en échue(s)`);
   }
 }

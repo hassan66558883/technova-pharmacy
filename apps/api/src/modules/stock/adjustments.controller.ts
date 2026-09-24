@@ -1,5 +1,5 @@
 import { Controller, Get, HttpCode, Post } from "@nestjs/common";
-import { createAdjustmentSchema, idParamSchema, listAdjustmentsSchema, stockReasonSchema, type CreateAdjustmentInput, type ListAdjustmentsQuery, type StockReasonInput } from "@medpharma/shared";
+import { createAdjustmentSchema, idParamSchema, listAdjustmentsSchema, stockReasonSchema, type CreateAdjustmentInput, type ListAdjustmentsQuery, type StockReasonInput } from "@technova/shared";
 import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { Actor, Auditor, Permissions, ZBody, ZParams, ZQuery } from "../../core/http/decorators.js";

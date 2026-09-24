@@ -1,7 +1,7 @@
-import { money, quantity, type ReportQuery, type ReportRow } from "@medpharma/shared";
+import { money, quantity, type ReportRow } from "@technova/shared";
 import { prisma } from "../../core/db.js";
 import { Prisma } from "../../generated/prisma/client.js";
-import { allOf, chart, col, dateOnly, daysSince, endExclusive, isoDate, m, measure, n, percent, productFilters, q, uuidEq } from "./reports.common.js";
+import { allOf, chart, col, dateOnly, daysSince, endExclusive, isoDate, m, measure, n, percent, productFilters, q, uuidEq, warehouseScope, type ScopedQuery } from "./reports.common.js";
 import type { ReportBody } from "./reports.types.js";
 
 /**
@@ -17,13 +17,19 @@ const VALUE = Prisma.sql`sl.quantity_on_hand * COALESCE(b.unit_cost, p.purchase_
 /** Les sorties qui comptent pour la rotation : ce qui quitte vraiment l'entrepôt. */
 const OUTBOUND_TYPES = Prisma.sql`('SALE', 'TRANSFER_OUT', 'SUPPLIER_RETURN')`;
 
-function levelFilters(companyId: string, query: ReportQuery): Prisma.Sql[] {
-  return [Prisma.sql`sl.company_id = ${companyId}::uuid`, ...productFilters(query), ...uuidEq(Prisma.sql`sl.warehouse_id`, query.warehouseId)];
+/** L'entrepôt demandé et les agences permises, appliqués à un mouvement `t` dans une sous-requête. */
+function movementScope(query: ScopedQuery): Prisma.Sql {
+  const parts = [...uuidEq(Prisma.sql`t.warehouse_id`, query.warehouseId), ...warehouseScope(Prisma.sql`t.warehouse_id`, query)];
+  return parts.length === 0 ? Prisma.empty : Prisma.sql` AND ${Prisma.join(parts, " AND ")}`;
+}
+
+function levelFilters(tenantId: string, query: ScopedQuery): Prisma.Sql[] {
+  return [Prisma.sql`sl.tenant_id = ${tenantId}::uuid`, ...productFilters(query), ...uuidEq(Prisma.sql`sl.warehouse_id`, query.warehouseId), ...warehouseScope(Prisma.sql`sl.warehouse_id`, query)];
 }
 
 /** État du stock : produit × entrepôt, en main, réservé, disponible, seuils, valeur. */
-export async function stockStatus(companyId: string, query: ReportQuery): Promise<ReportBody> {
-  const where = allOf(levelFilters(companyId, query));
+export async function stockStatus(tenantId: string, query: ScopedQuery): Promise<ReportBody> {
+  const where = allOf(levelFilters(tenantId, query));
   const rows = await prisma.$queryRaw<
     Array<{
       code: string; name: string; category_name: string | null; unit_symbol: string | null; warehouse_code: string; warehouse_name: string;
@@ -91,8 +97,8 @@ export async function stockStatus(companyId: string, query: ReportQuery): Promis
 }
 
 /** Valorisation : la valeur immobilisée, croisée entrepôt × catégorie. */
-export async function stockValuation(companyId: string, query: ReportQuery): Promise<ReportBody> {
-  const where = allOf(levelFilters(companyId, query));
+export async function stockValuation(tenantId: string, query: ScopedQuery): Promise<ReportBody> {
+  const where = allOf(levelFilters(tenantId, query));
   const rows = await prisma.$queryRaw<Array<{ warehouse_name: string; category_name: string | null; product_count: number; qty: string; value: string }>>`
     SELECT w.name AS warehouse_name, c.name AS category_name,
            COUNT(DISTINCT p.id)::int AS product_count,
@@ -130,12 +136,13 @@ export async function stockValuation(companyId: string, query: ReportQuery): Pro
 }
 
 /** Le journal des mouvements, filtré : la même matière que `/stocks/mouvements`. */
-export async function stockMovements(companyId: string, query: ReportQuery): Promise<ReportBody> {
+export async function stockMovements(tenantId: string, query: ScopedQuery): Promise<ReportBody> {
   const rows = await prisma.inventoryTransaction.findMany({
     where: {
-      companyId,
+      tenantId,
       createdAt: { gte: dateOnly(query.from), lt: endExclusive(query.to) },
       ...(query.warehouseId ? { warehouseId: query.warehouseId } : {}),
+      ...(query.branchIds !== null ? { warehouse: { branchId: { in: query.branchIds } } } : {}),
       ...(query.productId ? { productId: query.productId } : {}),
       ...(query.categoryId ? { product: { categoryId: query.categoryId } } : {}),
     },
@@ -185,12 +192,13 @@ export async function stockMovements(companyId: string, query: ReportQuery): Pro
 }
 
 /** Les lots vivants : statut, expiration, quantité restante, valeur. */
-export async function stockBatches(companyId: string, query: ReportQuery): Promise<ReportBody> {
+export async function stockBatches(tenantId: string, query: ScopedQuery): Promise<ReportBody> {
   const where = allOf([
-    Prisma.sql`b.company_id = ${companyId}::uuid`,
+    Prisma.sql`b.tenant_id = ${tenantId}::uuid`,
     ...productFilters(query),
     ...uuidEq(Prisma.sql`b.supplier_id`, query.supplierId),
     ...uuidEq(Prisma.sql`sl.warehouse_id`, query.warehouseId),
+    ...warehouseScope(Prisma.sql`sl.warehouse_id`, query),
   ]);
   const rows = await prisma.$queryRaw<
     Array<{ batch_number: string; code: string; name: string; warehouse_name: string | null; status: string; expires_at: Date; received_at: Date; unit_cost: string; qty: string; supplier_name: string | null }>
@@ -251,13 +259,14 @@ const EXPIRY_BUCKETS = [
 ] as const;
 
 /** Expiration : les lots déjà périmés et les trois horizons de 30, 60 et 90 jours. */
-export async function stockExpiry(companyId: string, query: ReportQuery): Promise<ReportBody> {
+export async function stockExpiry(tenantId: string, query: ScopedQuery): Promise<ReportBody> {
   const where = allOf([
-    Prisma.sql`b.company_id = ${companyId}::uuid`,
+    Prisma.sql`b.tenant_id = ${tenantId}::uuid`,
     Prisma.sql`b.status <> 'DESTROYED'`,
     Prisma.sql`b.expires_at <= (CURRENT_DATE + INTERVAL '90 days')`,
     ...productFilters(query),
     ...uuidEq(Prisma.sql`sl.warehouse_id`, query.warehouseId),
+    ...warehouseScope(Prisma.sql`sl.warehouse_id`, query),
   ]);
   const rows = await prisma.$queryRaw<Array<{ batch_number: string; code: string; name: string; warehouse_name: string | null; status: string; expires_at: Date; unit_cost: string; qty: string }>>`
     SELECT b.batch_number, p.code, p.name, w.name AS warehouse_name, b.status, b.expires_at, b.unit_cost::text AS unit_cost,
@@ -310,12 +319,13 @@ export async function stockExpiry(companyId: string, query: ReportQuery): Promis
 }
 
 /** Stock faible et ruptures : ce qu'il faut commander avant de manquer. */
-export async function stockLow(companyId: string, query: ReportQuery): Promise<ReportBody> {
+export async function stockLow(tenantId: string, query: ScopedQuery): Promise<ReportBody> {
   const where = allOf([
-    Prisma.sql`p.company_id = ${companyId}::uuid`,
+    Prisma.sql`p.tenant_id = ${tenantId}::uuid`,
     Prisma.sql`p.status = 'ACTIVE'`,
     ...productFilters(query),
     ...(query.warehouseId ? [Prisma.sql`(sl.warehouse_id = ${query.warehouseId}::uuid OR sl.id IS NULL)`] : []),
+    ...(query.branchIds !== null ? [Prisma.sql`(sl.id IS NULL OR ${allOf(warehouseScope(Prisma.sql`sl.warehouse_id`, query))})`] : []),
   ]);
   const rows = await prisma.$queryRaw<Array<{ code: string; name: string; category_name: string | null; unit_symbol: string | null; on_hand: string; reserved: string; min_stock: string; reorder_point: string; max_stock: string; value: string }>>`
     SELECT p.code, p.name, c.name AS category_name, u.symbol AS unit_symbol,
@@ -375,22 +385,22 @@ export async function stockLow(companyId: string, query: ReportQuery): Promise<R
 }
 
 /** Rotation lente : du stock en main, mais aucune sortie depuis `stock.slowMovingDays`. */
-export function stockSlowMoving(companyId: string, query: ReportQuery, slowMovingDays: number): Promise<ReportBody> {
-  return idleStock(companyId, query, slowMovingDays, "outbound");
+export function stockSlowMoving(tenantId: string, query: ScopedQuery, slowMovingDays: number): Promise<ReportBody> {
+  return idleStock(tenantId, query, slowMovingDays, "outbound");
 }
 
 /** Dormant : aucun mouvement du tout — ni entrée ni sortie — depuis `days` jours. */
-export function stockDormant(companyId: string, query: ReportQuery): Promise<ReportBody> {
-  return idleStock(companyId, query, query.days, "any");
+export function stockDormant(tenantId: string, query: ScopedQuery): Promise<ReportBody> {
+  return idleStock(tenantId, query, query.days, "any");
 }
 
-async function idleStock(companyId: string, query: ReportQuery, days: number, kind: "outbound" | "any"): Promise<ReportBody> {
+async function idleStock(tenantId: string, query: ScopedQuery, days: number, kind: "outbound" | "any"): Promise<ReportBody> {
   const cutoff = new Date(Date.now() - days * 86_400_000);
   const recent =
     kind === "outbound"
-      ? Prisma.sql`SELECT 1 FROM inventory_transactions t WHERE t.product_id = p.id AND t.quantity < 0 AND t.transaction_type IN ${OUTBOUND_TYPES} AND t.created_at >= ${cutoff}${query.warehouseId ? Prisma.sql` AND t.warehouse_id = ${query.warehouseId}::uuid` : Prisma.empty}`
-      : Prisma.sql`SELECT 1 FROM inventory_transactions t WHERE t.product_id = p.id AND t.created_at >= ${cutoff}${query.warehouseId ? Prisma.sql` AND t.warehouse_id = ${query.warehouseId}::uuid` : Prisma.empty}`;
-  const where = allOf([...levelFilters(companyId, query), Prisma.sql`NOT EXISTS (${recent})`]);
+      ? Prisma.sql`SELECT 1 FROM inventory_transactions t WHERE t.product_id = p.id AND t.quantity < 0 AND t.transaction_type IN ${OUTBOUND_TYPES} AND t.created_at >= ${cutoff}${movementScope(query)}`
+      : Prisma.sql`SELECT 1 FROM inventory_transactions t WHERE t.product_id = p.id AND t.created_at >= ${cutoff}${movementScope(query)}`;
+  const where = allOf([...levelFilters(tenantId, query), Prisma.sql`NOT EXISTS (${recent})`]);
 
   const rows = await prisma.$queryRaw<Array<{ code: string; name: string; category_name: string | null; warehouse_name: string; on_hand: string; value: string; last_movement: Date | null }>>`
     SELECT p.code, p.name, c.name AS category_name, w.name AS warehouse_name,
@@ -441,10 +451,10 @@ async function idleStock(companyId: string, query: ReportQuery, days: number, ki
  * mouvements de la période. Sans stock moyen positif, le taux n'a pas de sens
  * et reste vide plutôt que d'afficher l'infini.
  */
-export async function stockTurnover(companyId: string, query: ReportQuery): Promise<ReportBody> {
+export async function stockTurnover(tenantId: string, query: ScopedQuery): Promise<ReportBody> {
   const periodFilter = Prisma.sql`t.created_at >= ${dateOnly(query.from)} AND t.created_at < ${endExclusive(query.to)}`;
-  const warehouse = query.warehouseId ? Prisma.sql` AND t.warehouse_id = ${query.warehouseId}::uuid` : Prisma.empty;
-  const where = allOf(levelFilters(companyId, query));
+  const warehouse = movementScope(query);
+  const where = allOf(levelFilters(tenantId, query));
 
   const rows = await prisma.$queryRaw<Array<{ code: string; name: string; category_name: string | null; on_hand: string; value: string; outflow: string; net_change: string }>>`
     SELECT p.code, p.name, c.name AS category_name,

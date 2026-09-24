@@ -47,7 +47,7 @@ export function mergeCatalogues(modules: Record<string, { default: Catalogue } |
 const fr = mergeCatalogues(import.meta.glob("../locales/fr/*.json", { eager: true }) as Record<string, Catalogue>);
 const ar = mergeCatalogues(import.meta.glob("../locales/ar/*.json", { eager: true }) as Record<string, Catalogue>);
 
-const STORAGE_KEY = "medpharma.language";
+const STORAGE_KEY = "technova.language";
 
 export function isLanguage(value: unknown): value is LanguageCode {
   return SUPPORTED_LANGUAGES.some((l) => l.code === value);

@@ -1,12 +1,12 @@
-import { money, type TreasuryAccountKind } from "@medpharma/shared";
+import { money, type TreasuryAccountKind } from "@technova/shared";
 import type { DbClient } from "../../core/db.js";
 import { BusinessRuleError, NotFoundError } from "../../core/errors.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 
 /**
- * Ce que partagent les services de la finance : conversion des décimales,
- * lecture d'un taux de change historisé (§44), résolution du compte de
- * trésorerie d'un paiement et calcul d'un solde de caisse ou de banque.
+ * Ce que partagent les services de la finance : conversion des décimales, taux
+ * de change d'un document, résolution du compte de trésorerie d'un paiement,
+ * solde de caisse ou de banque et solde d'une vente à crédit.
  */
 
 export const RATE_ONE = "1.000000";
@@ -41,27 +41,30 @@ export function daysLate(dueDate: Date, asOf: Date = todayUtc()): number {
   return diff > 0 ? diff : 0;
 }
 
-export async function companyCurrency(db: DbClient, companyId: string): Promise<string> {
-  const company = await db.company.findUnique({ where: { id: companyId }, select: { currency: true } });
+export async function companyCurrency(db: DbClient, tenantId: string): Promise<string> {
+  const company = await db.tenant.findUnique({ where: { id: tenantId }, select: { currency: true } });
   return company?.currency ?? "XAF";
 }
 
 /**
- * Le taux applicable à une date : le dernier taux dont `validFrom` ne dépasse
- * pas la date, 1 pour la devise de la société (§44). Un taux enregistré plus
- * tard ne revalorise jamais un paiement déjà encaissé.
+ * Le taux applicable : 1 pour la devise de la pharmacie. Une opération dans une
+ * autre devise porte son taux explicitement, conservé sur le document.
  */
-export async function rateAt(db: DbClient, companyId: string, currency: string, date: string = todayIso()): Promise<string> {
-  if (currency === (await companyCurrency(db, companyId))) return RATE_ONE;
-  const row = await db.exchangeRate.findFirst({ where: { companyId, currency, validFrom: { lte: dateOnly(date) } }, orderBy: { validFrom: "desc" }, select: { rate: true } });
-  if (!row) throw new BusinessRuleError(`Aucun taux de change enregistré pour ${currency} au ${date}`, "BUSINESS_RULE", { messageKey: "errors.noExchangeRate", messageParams: { currency, date } });
-  return rate(row.rate);
+export async function resolveRate(db: DbClient, tenantId: string, currency: string, explicit?: string | null, _date?: string): Promise<string> {
+  if (explicit) return rate(explicit);
+  const base = await companyCurrency(db, tenantId);
+  if (currency === base) return RATE_ONE;
+  throw new BusinessRuleError(`Indiquez le taux de change ${currency} → ${base}`, "VALIDATION_ERROR", { messageKey: "errors.exchangeRateRequired", messageParams: { currency, base } });
 }
 
-/** Le taux fourni explicitement, sinon celui du jour de l'opération. */
-export async function resolveRate(db: DbClient, companyId: string, currency: string, explicit?: string | null, date?: string): Promise<string> {
-  if (explicit) return rate(explicit);
-  return rateAt(db, companyId, currency, date);
+/**
+ * Ce qu'une vente doit encore après un règlement ou un retour : total − retours
+ * − payé. La même règle que la contrainte `sales_balance_consistent`.
+ */
+export function saleBalanceAfter(input: { total: string; returnedAmount: string; amountPaid: string }): { amountPaid: string; balance: string; paymentStatus: "PAID" | "PARTIALLY_PAID" | "UNPAID" } {
+  const balance = money.subtract(money.subtract(input.total, input.returnedAmount), input.amountPaid);
+  const paymentStatus = money.isZero(balance) || money.isNegative(balance) ? "PAID" : money.isPositive(input.amountPaid) ? "PARTIALLY_PAID" : "UNPAID";
+  return { amountPaid: money.normalize(input.amountPaid), balance, paymentStatus };
 }
 
 // --- Comptes de trésorerie ---------------------------------------------------
@@ -74,22 +77,22 @@ export interface TreasuryAccountRef {
   currency: string;
 }
 
-export async function cashAccountOf(db: DbClient, companyId: string, id: string): Promise<TreasuryAccountRef> {
-  const row = await db.cashAccount.findFirst({ where: { id, companyId }, select: { id: true, code: true, name: true, currency: true, status: true } });
+export async function cashAccountOf(db: DbClient, tenantId: string, id: string): Promise<TreasuryAccountRef> {
+  const row = await db.cashAccount.findFirst({ where: { id, tenantId }, select: { id: true, code: true, name: true, currency: true, status: true } });
   if (!row) throw new NotFoundError("Caisse");
   if (row.status !== "ACTIVE") throw new BusinessRuleError(`La caisse ${row.name} est inactive`, "BUSINESS_RULE", { messageKey: "errors.treasuryAccountInactive", messageParams: { account: row.name } });
   return { kind: "CASH", id: row.id, code: row.code, name: row.name, currency: row.currency };
 }
 
-export async function bankAccountOf(db: DbClient, companyId: string, id: string): Promise<TreasuryAccountRef> {
-  const row = await db.bankAccount.findFirst({ where: { id, companyId }, select: { id: true, code: true, bankName: true, accountNumber: true, currency: true, status: true } });
+export async function bankAccountOf(db: DbClient, tenantId: string, id: string): Promise<TreasuryAccountRef> {
+  const row = await db.bankAccount.findFirst({ where: { id, tenantId }, select: { id: true, code: true, bankName: true, accountNumber: true, currency: true, status: true } });
   if (!row) throw new NotFoundError("Compte bancaire");
   if (row.status !== "ACTIVE") throw new BusinessRuleError(`Le compte ${row.bankName} est inactif`, "BUSINESS_RULE", { messageKey: "errors.treasuryAccountInactive", messageParams: { account: row.bankName } });
   return { kind: "BANK", id: row.id, code: row.code, name: `${row.bankName} — ${row.accountNumber}`, currency: row.currency };
 }
 
-export function treasuryAccountOf(db: DbClient, companyId: string, kind: TreasuryAccountKind, id: string): Promise<TreasuryAccountRef> {
-  return kind === "CASH" ? cashAccountOf(db, companyId, id) : bankAccountOf(db, companyId, id);
+export function treasuryAccountOf(db: DbClient, tenantId: string, kind: TreasuryAccountKind, id: string): Promise<TreasuryAccountRef> {
+  return kind === "CASH" ? cashAccountOf(db, tenantId, id) : bankAccountOf(db, tenantId, id);
 }
 
 /**
@@ -99,17 +102,17 @@ export function treasuryAccountOf(db: DbClient, companyId: string, kind: Treasur
  */
 export async function resolveTreasuryAccount(
   db: DbClient,
-  companyId: string,
+  tenantId: string,
   method: { cashAccountId: string | null; bankAccountId: string | null; name: string },
   chosen: { cashAccountId?: string | null; bankAccountId?: string | null },
 ): Promise<TreasuryAccountRef> {
   if (chosen.cashAccountId && chosen.bankAccountId) {
     throw new BusinessRuleError("Un paiement va en caisse ou en banque, jamais les deux", "BUSINESS_RULE", { messageKey: "errors.oneTreasuryAccount" });
   }
-  if (chosen.cashAccountId) return cashAccountOf(db, companyId, chosen.cashAccountId);
-  if (chosen.bankAccountId) return bankAccountOf(db, companyId, chosen.bankAccountId);
-  if (method.cashAccountId) return cashAccountOf(db, companyId, method.cashAccountId);
-  if (method.bankAccountId) return bankAccountOf(db, companyId, method.bankAccountId);
+  if (chosen.cashAccountId) return cashAccountOf(db, tenantId, chosen.cashAccountId);
+  if (chosen.bankAccountId) return bankAccountOf(db, tenantId, chosen.bankAccountId);
+  if (method.cashAccountId) return cashAccountOf(db, tenantId, method.cashAccountId);
+  if (method.bankAccountId) return bankAccountOf(db, tenantId, method.bankAccountId);
   throw new BusinessRuleError(`Le mode de paiement ${method.name} n'est lié à aucun compte : indiquez une caisse ou une banque`, "BUSINESS_RULE", { messageKey: "errors.treasuryAccountRequired", messageParams: { method: method.name } });
 }
 
@@ -163,17 +166,17 @@ export async function userLabels(db: DbClient, ids: Array<string | null | undefi
   return new Map(users.map((u) => [u.id, u.fullName]));
 }
 
-/** L'en-tête « société » d'un document imprimable (reçu, relevé). */
-export async function companyHeader(db: DbClient, companyId: string) {
-  const company = await db.company.findUnique({
-    where: { id: companyId },
-    select: { name: true, legalName: true, code: true, currency: true, logoUrl: true, address: true, city: true, country: true, phone: true, email: true, website: true, taxNumber: true, registrationNumber: true, licenseNumber: true },
+/** L'en-tête « pharmacie » d'un document imprimable (ticket, facture, reçu, relevé). */
+export async function companyHeader(db: DbClient, tenantId: string) {
+  const company = await db.tenant.findUnique({
+    where: { id: tenantId },
+    select: { name: true, legalName: true, currency: true, logoUrl: true, address: true, city: true, country: true, phone: true, email: true, website: true, taxNumber: true, registrationNumber: true, licenseNumber: true, receiptHeader: true, receiptFooter: true, invoiceHeader: true, invoiceFooter: true },
   });
-  if (!company) throw new NotFoundError("Société");
+  if (!company) throw new NotFoundError("Pharmacie");
   return company;
 }
 
-/** Les tranches d'une balance âgée (§34). */
+/** Les tranches d'une balance âgée. */
 export const AGING_BUCKETS = ["current", "d0_30", "d31_60", "d61_90", "d90_plus"] as const;
 export type AgingBucket = (typeof AGING_BUCKETS)[number];
 

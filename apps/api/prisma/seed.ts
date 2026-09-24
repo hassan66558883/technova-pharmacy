@@ -1,344 +1,167 @@
-import { DEFAULT_WAREHOUSE_ZONES, PERMISSION_CATALOGUE, ROLE_SEEDS, SETTING_KEYS, WILDCARD_PERMISSION } from "@medpharma/shared";
-import { PrismaPg } from "@prisma/adapter-pg";
-import bcrypt from "bcryptjs";
-import { Pool } from "pg";
-import { PrismaClient } from "../src/generated/prisma/client.js";
-import { seedChartOfAccounts } from "../src/modules/accounting/chart-of-accounts.js";
+import { FEATURE_CATALOGUE, PERMISSION_CATALOGUE, PLAN_SEEDS, WILDCARD_PERMISSION, seedFeaturesForPlan } from "@technova/shared";
+import { asSystem, disconnectDb, prisma, transaction } from "../src/core/db.js";
+import { hashPassword } from "../src/core/password.js";
+import { startSubscription } from "../src/modules/platform/billing.js";
+import { provisionTenant, seedTenantRoles } from "../src/modules/platform/provisioning.js";
 
 /**
- * Amorçage de développement et de première installation.
+ * Amorçage d'une installation TECHNOVA PHARMACY.
  *
- * Idempotent : chaque écriture est un upsert, relancer après une migration
- * complète les données de référence sans les dupliquer. Aucune donnée
- * transactionnelle n'est inventée ici.
+ * Idempotent : relancé après une migration, il complète le catalogue (permissions,
+ * fonctionnalités, plans) et resynchronise les rôles livrés de chaque pharmacie,
+ * sans dupliquer ni écraser ce qu'un administrateur a modifié.
+ *
+ *   · plateforme : permissions, fonctionnalités, plans BASIC / PROFESSIONAL /
+ *     ENTERPRISE (données de départ, modifiables ensuite), propriétaire TECHNOTCHAD ;
+ *   · démonstration (SEED_DEMO_TENANTS, faux en production) : deux pharmacies,
+ *     un compte par rôle — de quoi vérifier l'isolation entre elles.
  */
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
+const PLATFORM_EMAIL = (process.env.SEED_PLATFORM_EMAIL ?? "owner@technova.local").toLowerCase();
+const PLATFORM_PASSWORD = process.env.SEED_PLATFORM_PASSWORD ?? "Admin@12345";
+const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD ?? "Admin@12345";
+const SEED_DEMO = (process.env.SEED_DEMO_TENANTS ?? process.env.SEED_DEMO_USERS ?? "true") !== "false";
 
-const COMPANY_SLUG = process.env.SEED_COMPANY_SLUG ?? "medpharma";
-const COMPANY_NAME = process.env.SEED_COMPANY_NAME ?? "Afrique Pharma";
-const ADMIN_EMAIL = (process.env.SEED_ADMIN_EMAIL ?? "admin@medpharma.local").toLowerCase();
-const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "Admin@12345";
-const SEED_DEMO_USERS = process.env.SEED_DEMO_USERS !== "false";
+const SYSTEM = { id: null, label: "Amorçage", tenantId: null, branchId: null } as const;
 
-const DEMO_USERS: Array<{ role: string; email: string; fullName: string }> = [
-  { role: "GENERAL_MANAGER", email: "direction@medpharma.local", fullName: "Direction Générale" },
-  { role: "FINANCE_MANAGER", email: "finance@medpharma.local", fullName: "Responsable Finance" },
-  { role: "ACCOUNTANT", email: "comptable@medpharma.local", fullName: "Comptable" },
-  { role: "SALES_MANAGER", email: "commercial.resp@medpharma.local", fullName: "Responsable Commercial" },
-  { role: "SALES_REP", email: "commercial@medpharma.local", fullName: "Commercial Terrain" },
-  { role: "PROCUREMENT_MANAGER", email: "achats@medpharma.local", fullName: "Responsable Approvisionnement" },
-  { role: "WAREHOUSE_MANAGER", email: "entrepot@medpharma.local", fullName: "Responsable Entrepôt" },
-  { role: "STOREKEEPER", email: "magasinier@medpharma.local", fullName: "Magasinier" },
-  { role: "LOGISTICS_MANAGER", email: "logistique@medpharma.local", fullName: "Responsable Logistique" },
-  { role: "DRIVER", email: "chauffeur@medpharma.local", fullName: "Chauffeur" },
-  { role: "COMPLIANCE_MANAGER", email: "conformite@medpharma.local", fullName: "Responsable Conformité" },
-];
-
-/** Référentiels du catalogue (§9). Aucun produit fictif : seulement ce qui permet d'en saisir un. */
-const SEED_UNITS: Array<{ code: string; name: string; nameAr: string; symbol: string }> = [
-  { code: "BOITE", name: "Boîte", nameAr: "علبة", symbol: "bte" },
-  { code: "FLACON", name: "Flacon", nameAr: "قارورة", symbol: "fl" },
-  { code: "AMPOULE", name: "Ampoule", nameAr: "أمبولة", symbol: "amp" },
-  { code: "COMPRIME", name: "Comprimé", nameAr: "قرص", symbol: "cp" },
-  { code: "SACHET", name: "Sachet", nameAr: "كيس", symbol: "sch" },
-  { code: "TUBE", name: "Tube", nameAr: "أنبوب", symbol: "tb" },
-  { code: "PIECE", name: "Pièce", nameAr: "قطعة", symbol: "pc" },
-  { code: "LITRE", name: "Litre", nameAr: "لتر", symbol: "L" },
-  { code: "KG", name: "Kilogramme", nameAr: "كيلوغرام", symbol: "kg" },
-];
-
-const SEED_TAX_RATES: Array<{ code: string; name: string; ratePercent: string; isDefault: boolean }> = [
-  { code: "TVA", name: "TVA 19,25 %", ratePercent: "19.25", isDefault: true },
-  { code: "EXO", name: "Exonéré", ratePercent: "0", isDefault: false },
-];
-
-const SEED_CATEGORIES: Array<{ code: string; name: string; nameAr: string }> = [
-  { code: "ANTIBIO", name: "Antibiotiques", nameAr: "المضادات الحيوية" },
-  { code: "ANTALG", name: "Antalgiques et anti-inflammatoires", nameAr: "المسكنات ومضادات الالتهاب" },
-  { code: "ANTIPALU", name: "Antipaludéens", nameAr: "مضادات الملاريا" },
-  { code: "VACCIN", name: "Vaccins et sérums", nameAr: "اللقاحات والأمصال" },
-  { code: "PERFUSION", name: "Solutés et perfusions", nameAr: "المحاليل والتسريب" },
-  { code: "VITAMINE", name: "Vitamines et compléments", nameAr: "الفيتامينات والمكملات" },
-  { code: "DERMATO", name: "Dermatologie", nameAr: "الأمراض الجلدية" },
-  { code: "DISPOSITIF", name: "Dispositifs médicaux", nameAr: "الأجهزة الطبية" },
-  { code: "CONSOMMABLE", name: "Consommables médicaux", nameAr: "المستهلكات الطبية" },
-  { code: "REACTIF", name: "Réactifs de laboratoire", nameAr: "كواشف المختبر" },
-  { code: "EQUIPEMENT", name: "Équipements", nameAr: "المعدات" },
-];
-
-async function seedCatalogue(companyId: string): Promise<void> {
-  for (const unit of SEED_UNITS) {
-    await prisma.unit.upsert({
-      where: { companyId_code: { companyId, code: unit.code } },
-      update: {},
-      create: { companyId, ...unit },
-    });
-  }
-  console.log(`  unités : ${SEED_UNITS.length}`);
-
-  const existingDefault = await prisma.taxRate.findFirst({ where: { companyId, isDefault: true }, select: { id: true } });
-  for (const rate of SEED_TAX_RATES) {
-    await prisma.taxRate.upsert({
-      where: { companyId_code: { companyId, code: rate.code } },
-      update: {},
-      // Le taux par défaut n'est posé que si la société n'en a pas déjà un.
-      create: { companyId, code: rate.code, name: rate.name, ratePercent: rate.ratePercent, isDefault: rate.isDefault && !existingDefault, status: "ACTIVE" },
-    });
-  }
-  console.log(`  taux de taxe : ${SEED_TAX_RATES.length}`);
-
-  for (const category of SEED_CATEGORIES) {
-    await prisma.productCategory.upsert({
-      where: { companyId_code: { companyId, code: category.code } },
-      update: {},
-      create: { companyId, ...category, status: "ACTIVE" },
-    });
-  }
-  console.log(`  catégories de produits : ${SEED_CATEGORIES.length}`);
+interface DemoTenant {
+  slug: string;
+  name: string;
+  city: string;
+  plan: string;
+  admin: { fullName: string; email: string };
+  staff: Array<{ role: string; fullName: string; email: string }>;
 }
 
-async function main(): Promise<void> {
-  console.log("Amorçage des données de référence…");
+const DEMO_TENANTS: DemoTenant[] = [
+  {
+    slug: "pharmacie-de-la-paix",
+    name: "Pharmacie de la Paix",
+    city: "N'Djamena",
+    plan: "PROFESSIONAL",
+    admin: { fullName: "Dr Amina Hassan", email: "admin@paix.demo.local" },
+    staff: [
+      { role: "MANAGER", fullName: "Gérant — Paix", email: "gerant@paix.demo.local" },
+      { role: "PHARMACIST", fullName: "Pharmacien — Paix", email: "pharmacien@paix.demo.local" },
+      { role: "CASHIER", fullName: "Caissier — Paix", email: "caisse@paix.demo.local" },
+      { role: "STOREKEEPER", fullName: "Magasinier — Paix", email: "magasin@paix.demo.local" },
+      { role: "ACCOUNTANT", fullName: "Comptable — Paix", email: "compta@paix.demo.local" },
+    ],
+  },
+  {
+    slug: "pharmacie-du-lac",
+    name: "Pharmacie du Lac",
+    city: "Bol",
+    plan: "BASIC",
+    admin: { fullName: "Dr Idriss Mahamat", email: "admin@lac.demo.local" },
+    staff: [{ role: "CASHIER", fullName: "Caissier — Lac", email: "caisse@lac.demo.local" }],
+  },
+];
 
+async function seedPlatform(): Promise<void> {
   await prisma.permission.upsert({
     where: { key: WILDCARD_PERMISSION },
     update: {},
-    create: { key: WILDCARD_PERMISSION, module: "system", action: "manage", label: "Toutes les permissions (super administrateur)" },
+    create: { key: WILDCARD_PERMISSION, module: "system", action: "manage", label: "Toutes les permissions (administrateur de la pharmacie)" },
   });
   for (const permission of PERMISSION_CATALOGUE) {
-    await prisma.permission.upsert({
-      where: { key: permission.key },
-      update: { module: permission.module, action: permission.action, label: permission.label },
-      create: permission,
+    await prisma.permission.upsert({ where: { key: permission.key }, update: { module: permission.module, action: permission.action, label: permission.label }, create: permission });
+  }
+  const pruned = await prisma.permission.deleteMany({ where: { key: { notIn: [WILDCARD_PERMISSION, ...PERMISSION_CATALOGUE.map((p) => p.key)] } } });
+  console.log(`  permissions : ${PERMISSION_CATALOGUE.length + 1}${pruned.count ? ` (${pruned.count} obsolète(s) retirée(s))` : ""}`);
+
+  for (const [index, feature] of FEATURE_CATALOGUE.entries()) {
+    await prisma.feature.upsert({
+      where: { code: feature.code },
+      update: { category: feature.category },
+      create: { code: feature.code, name: feature.name, description: feature.description, category: feature.category, sortOrder: index },
     });
   }
-  console.log(`  permissions : ${PERMISSION_CATALOGUE.length + 1}`);
+  console.log(`  fonctionnalités : ${FEATURE_CATALOGUE.length}`);
 
-  const company = await prisma.company.upsert({
-    where: { slug: COMPANY_SLUG },
-    update: {},
-    create: { slug: COMPANY_SLUG, name: COMPANY_NAME, code: "MED", currency: "XAF", timezone: "Africa/Ndjamena", country: "Tchad" },
-  });
-  const branch = await prisma.branch.upsert({
-    where: { companyId_code: { companyId: company.id, code: "SIEGE" } },
-    update: {},
-    create: { companyId: company.id, code: "SIEGE", name: "Siège", isMain: true, status: "ACTIVE" },
-  });
-  console.log(`  société : ${company.name} · agence ${branch.name}`);
-
-  const pruned = await prisma.setting.deleteMany({ where: { companyId: company.id, key: { notIn: SETTING_KEYS } } });
-  if (pruned.count > 0) console.log(`  paramètres obsolètes retirés : ${pruned.count}`);
-
-  const roleIdByCode = new Map<string, string>();
-  for (const seed of ROLE_SEEDS) {
-    const role = await prisma.role.upsert({
-      where: { companyId_code: { companyId: company.id, code: seed.code } },
-      update: { name: seed.name, nameAr: seed.nameAr, description: seed.description, isSystem: seed.isSystem },
-      create: { companyId: company.id, code: seed.code, name: seed.name, nameAr: seed.nameAr, description: seed.description, isSystem: seed.isSystem },
-    });
-    roleIdByCode.set(seed.code, role.id);
-    // Les droits des rôles système suivent le catalogue : une permission ajoutée
-    // par une phase ultérieure est accordée au prochain amorçage.
-    const permissions = await prisma.permission.findMany({ where: { key: { in: seed.permissions } }, select: { id: true } });
-    await prisma.rolePermission.createMany({ data: permissions.map((p) => ({ roleId: role.id, permissionId: p.id })), skipDuplicates: true });
+  for (const seed of PLAN_SEEDS) {
+    const existing = await prisma.plan.findUnique({ where: { code: seed.code }, select: { id: true } });
+    if (existing) continue;
+    const features = await prisma.feature.findMany({ where: { code: { in: seedFeaturesForPlan(seed.code) } }, select: { id: true } });
+    await prisma.plan.create({ data: { ...seed, features: { create: features.map((f) => ({ featureId: f.id })) } } });
   }
-  console.log(`  rôles : ${ROLE_SEEDS.length}`);
+  console.log(`  plans : ${PLAN_SEEDS.map((p) => p.code).join(", ")}`);
 
-  const passwordHash = await bcrypt.hash(ADMIN_PASSWORD, 12);
-  const admin = await prisma.user.upsert({
-    where: { email: ADMIN_EMAIL },
-    update: {},
-    create: {
-      companyId: company.id,
-      branchId: branch.id,
-      fullName: "Super Administrateur",
-      email: ADMIN_EMAIL,
-      passwordHash,
-      status: "ACTIVE",
-      language: "fr",
-      mustChangePassword: process.env.NODE_ENV === "production",
-    },
-  });
-  await prisma.userRole.upsert({
-    where: { userId_roleId: { userId: admin.id, roleId: roleIdByCode.get("SUPER_ADMIN")! } },
-    update: {},
-    create: { userId: admin.id, roleId: roleIdByCode.get("SUPER_ADMIN")! },
-  });
-  console.log(`  super administrateur : ${ADMIN_EMAIL}`);
-
-  if (SEED_DEMO_USERS) {
-    for (const demo of DEMO_USERS) {
-      const user = await prisma.user.upsert({
-        where: { email: demo.email },
-        update: {},
-        create: { companyId: company.id, branchId: branch.id, fullName: demo.fullName, email: demo.email, passwordHash, status: "ACTIVE", language: "fr" },
-      });
-      await prisma.userRole.upsert({
-        where: { userId_roleId: { userId: user.id, roleId: roleIdByCode.get(demo.role)! } },
-        update: {},
-        create: { userId: user.id, roleId: roleIdByCode.get(demo.role)! },
-      });
-    }
-    console.log(`  comptes de démonstration : ${DEMO_USERS.length} (mot de passe : ${ADMIN_PASSWORD})`);
-  }
-
-  await seedCatalogue(company.id);
-  await seedMainWarehouse(company.id, branch.id);
-  await seedApprovalWorkflows(company.id);
-  await seedFinance(company.id);
-
-  console.log("Amorçage terminé.");
-}
-
-/**
- * Finance et comptabilité (§23, §24, §25) : le plan comptable SYSCOHADA
- * simplifié, les journaux, la caisse principale et les modes de paiement
- * livrés. Idempotent — le fournisseur d'un Mobile Money reste vide, c'est une
- * configuration que la société renseigne elle-même.
- */
-async function seedFinance(companyId: string): Promise<void> {
-  const chart = await seedChartOfAccounts(prisma, companyId);
-  console.log(`  plan comptable : ${chart.accounts} compte(s) · ${chart.journals} journal(aux)`);
-
-  const cash = await prisma.cashAccount.upsert({
-    where: { companyId_code: { companyId, code: "CAISSE" } },
-    update: {},
-    create: { companyId, code: "CAISSE", name: "Caisse principale", currency: "XAF", openingBalance: "0.00", status: "ACTIVE" },
-  });
-
-  const methods: Array<{ code: string; name: string; nameAr: string; kind: string; providerName?: string; requiresReference?: boolean; cash?: boolean }> = [
-    { code: "ESPECES", name: "Espèces", nameAr: "نقدا", kind: "CASH", cash: true },
-    { code: "VIREMENT", name: "Virement bancaire", nameAr: "تحويل بنكي", kind: "BANK_TRANSFER", requiresReference: true },
-    { code: "CHEQUE", name: "Chèque", nameAr: "شيك", kind: "CHEQUE", requiresReference: true },
-    { code: "MOBILE_MONEY", name: "Mobile Money", nameAr: "المحفظة الإلكترونية", kind: "MOBILE_MONEY", providerName: "", requiresReference: true },
-    { code: "CARTE", name: "Carte bancaire", nameAr: "بطاقة بنكية", kind: "CARD", requiresReference: true },
-  ];
-  for (const method of methods) {
-    await prisma.paymentMethod.upsert({
-      where: { companyId_code: { companyId, code: method.code } },
-      update: {},
-      create: {
-        companyId, code: method.code, name: method.name, nameAr: method.nameAr, kind: method.kind,
-        providerName: method.providerName ?? null, requiresReference: method.requiresReference ?? false,
-        feePercent: "0", status: "ACTIVE", cashAccountId: method.cash ? cash.id : null,
+  const owner = await prisma.platformUser.findUnique({ where: { email: PLATFORM_EMAIL }, select: { id: true } });
+  if (!owner) {
+    await prisma.platformUser.create({
+      data: {
+        email: PLATFORM_EMAIL,
+        fullName: "Propriétaire TECHNOTCHAD",
+        role: "PLATFORM_OWNER",
+        passwordHash: await hashPassword(PLATFORM_PASSWORD),
+        mustChangePassword: process.env.NODE_ENV === "production",
       },
     });
   }
-  console.log(`  caisse ${cash.code} · modes de paiement : ${methods.length}`);
+  console.log(`  propriétaire de la plateforme : ${PLATFORM_EMAIL}`);
 }
 
-/**
- * L'entrepôt principal (§16), avec ses zones par défaut. Les comptes de
- * démonstration magasinier et responsable entrepôt y sont rattachés s'ils
- * n'ont pas encore d'entrepôt.
- */
-async function seedMainWarehouse(companyId: string, branchId: string): Promise<void> {
-  const warehouse = await prisma.warehouse.upsert({
-    where: { companyId_code: { companyId, code: "PRINCIPAL" } },
-    update: {},
-    create: { companyId, branchId, code: "PRINCIPAL", name: "Entrepôt principal", nameAr: "المستودع الرئيسي", isMain: true, status: "ACTIVE" },
-  });
-  for (const zone of DEFAULT_WAREHOUSE_ZONES) {
-    await prisma.warehouseZone.upsert({
-      where: { warehouseId_code: { warehouseId: warehouse.id, code: zone.code } },
-      update: {},
-      create: { warehouseId: warehouse.id, code: zone.code, name: zone.name, nameAr: zone.nameAr, zoneType: zone.zoneType, tempMin: zone.tempMin ?? null, tempMax: zone.tempMax ?? null },
+/** Les rôles livrés suivent le catalogue : une permission ajoutée est accordée au prochain amorçage. */
+async function resyncTenantRoles(): Promise<void> {
+  const tenants = await prisma.tenant.findMany({ select: { id: true } });
+  for (const tenant of tenants) {
+    await transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenant.id}, true)`;
+      await seedTenantRoles(tx, tenant.id);
     });
   }
-  const attached = await prisma.user.updateMany({
-    where: { companyId, warehouseId: null, email: { in: ["magasinier@medpharma.local", "entrepot@medpharma.local"] } },
-    data: { warehouseId: warehouse.id },
-  });
-  console.log(`  entrepôt principal : ${warehouse.code} · ${DEFAULT_WAREHOUSE_ZONES.length} zones · ${attached.count} compte(s) rattaché(s)`);
+  if (tenants.length) console.log(`  rôles livrés resynchronisés : ${tenants.length} pharmacie(s)`);
 }
 
-/**
- * Les chaînes d'approbation du cahier des charges (§29). Semées par code : un
- * administrateur qui a retouché les étapes les garde, un amorçage ultérieur ne
- * réécrit que le nom et le seuil.
- */
-const APPROVAL_WORKFLOWS: Array<{
-  code: string;
-  name: string;
-  entityType: string;
-  thresholdAmount: string | null;
-  description: string;
-  steps: Array<{ stepOrder: number; name: string; roleCode: string; minAmount?: string }>;
-}> = [
-  {
-    code: "PURCHASE_REQUEST",
-    name: "Demande d'achat",
-    entityType: "PURCHASE_REQUEST",
-    thresholdAmount: null,
-    description: "Toute demande d'achat passe par le responsable approvisionnement.",
-    steps: [{ stepOrder: 1, name: "Responsable approvisionnement", roleCode: "PROCUREMENT_MANAGER" }],
-  },
-  {
-    code: "PURCHASE_ORDER",
-    name: "Bon de commande",
-    entityType: "PURCHASE_ORDER",
-    thresholdAmount: null,
-    description: "Approvisionnement, puis finance au-delà du seuil de commande.",
-    steps: [
-      { stepOrder: 1, name: "Responsable approvisionnement", roleCode: "PROCUREMENT_MANAGER" },
-      { stepOrder: 2, name: "Responsable finance", roleCode: "FINANCE_MANAGER", minAmount: "1000000.00" },
-    ],
-  },
-  {
-    code: "SALES_ORDER_CREDIT",
-    name: "Commande à crédit",
-    entityType: "SALES_ORDER_CREDIT",
-    thresholdAmount: null,
-    description: "Responsable commercial, puis validation du crédit par la finance.",
-    steps: [
-      { stepOrder: 1, name: "Responsable commercial", roleCode: "SALES_MANAGER" },
-      { stepOrder: 2, name: "Validation crédit finance", roleCode: "FINANCE_MANAGER" },
-    ],
-  },
-  {
-    code: "STOCK_ADJUSTMENT",
-    name: "Ajustement de stock",
-    entityType: "STOCK_ADJUSTMENT",
-    thresholdAmount: null,
-    description: "Tout ajustement au-delà du seuil revient au responsable entrepôt.",
-    steps: [{ stepOrder: 1, name: "Responsable entrepôt", roleCode: "WAREHOUSE_MANAGER" }],
-  },
-  {
-    code: "PAYMENT",
-    name: "Paiement",
-    entityType: "PAYMENT",
-    thresholdAmount: null,
-    description: "Un décaissement au-delà du seuil exige le responsable finance.",
-    steps: [{ stepOrder: 1, name: "Responsable finance", roleCode: "FINANCE_MANAGER" }],
-  },
-  {
-    code: "EXPENSE",
-    name: "Dépense",
-    entityType: "EXPENSE",
-    thresholdAmount: null,
-    description: "Toute dépense soumise passe par le responsable finance.",
-    steps: [{ stepOrder: 1, name: "Responsable finance", roleCode: "FINANCE_MANAGER" }],
-  },
-];
-
-async function seedApprovalWorkflows(companyId: string): Promise<void> {
-  for (const seed of APPROVAL_WORKFLOWS) {
-    const workflow = await prisma.approvalWorkflow.upsert({
-      where: { companyId_code: { companyId, code: seed.code } },
-      update: { name: seed.name, entityType: seed.entityType, thresholdAmount: seed.thresholdAmount, description: seed.description },
-      create: { companyId, code: seed.code, name: seed.name, entityType: seed.entityType, thresholdAmount: seed.thresholdAmount, description: seed.description, isActive: true },
-    });
-    for (const step of seed.steps) {
-      await prisma.approvalStep.upsert({
-        where: { workflowId_stepOrder: { workflowId: workflow.id, stepOrder: step.stepOrder } },
-        update: {},
-        create: { workflowId: workflow.id, stepOrder: step.stepOrder, name: step.name, roleCode: step.roleCode, minAmount: step.minAmount ?? null },
-      });
-    }
+async function seedDemoTenant(demo: DemoTenant): Promise<void> {
+  if (await prisma.tenant.findUnique({ where: { slug: demo.slug }, select: { id: true } })) {
+    console.log(`  démonstration : ${demo.name} existe déjà`);
+    return;
   }
-  console.log(`  workflows d'approbation : ${APPROVAL_WORKFLOWS.length}`);
+  const plan = await prisma.plan.findUniqueOrThrow({ where: { code: demo.plan }, select: { id: true } });
+  await transaction(
+    async (tx) => {
+      const created = await provisionTenant(
+        tx,
+        {
+          name: demo.name, slug: demo.slug, city: demo.city, country: "Tchad", phone: "+235 66 00 00 00",
+          currency: "XAF", timezone: "Africa/Ndjamena", locale: "fr", planId: plan.id, billingCycle: "ANNUAL", startWithTrial: false,
+          admin: { fullName: demo.admin.fullName, email: demo.admin.email, password: DEMO_PASSWORD },
+          platformNotes: "Pharmacie de démonstration créée par l'amorçage.",
+        },
+        SYSTEM,
+      );
+      // La démonstration saute l'assistant d'ouverture : la pharmacie est prête.
+      await tx.tenant.update({ where: { id: created.tenantId }, data: { status: "ACTIVE", onboardedAt: new Date(), address: "Avenue Charles de Gaulle", receiptFooter: "Merci de votre visite — prompt rétablissement." } });
+      const roles = await tx.role.findMany({ where: { tenantId: created.tenantId }, select: { id: true, code: true } });
+      const roleId = new Map(roles.map((r) => [r.code, r.id]));
+      const passwordHash = await hashPassword(DEMO_PASSWORD);
+      for (const member of demo.staff) {
+        await tx.user.create({
+          data: {
+            tenantId: created.tenantId, branchId: created.branchId, warehouseId: created.warehouseId, fullName: member.fullName, email: member.email,
+            passwordHash, status: "ACTIVE", language: "fr", allBranches: member.role === "MANAGER",
+            roles: { create: [{ tenantId: created.tenantId, roleId: roleId.get(member.role)! }] },
+          },
+        });
+      }
+      // Un an d'abonnement payé d'avance : la démonstration ne tombe pas en lecture seule.
+      await startSubscription(tx, { tenantId: created.tenantId, planId: plan.id, billingCycle: "ANNUAL", trial: false });
+    },
+    { timeout: 120_000 },
+  );
+  console.log(`  démonstration : ${demo.name} (${demo.plan}) — ${demo.admin.email} + ${demo.staff.length} compte(s), mot de passe ${DEMO_PASSWORD}`);
+}
+
+async function main(): Promise<void> {
+  console.log("Amorçage TECHNOVA PHARMACY…");
+  await asSystem(async () => {
+    await seedPlatform();
+    await resyncTenantRoles();
+    if (SEED_DEMO) for (const demo of DEMO_TENANTS) await seedDemoTenant(demo);
+  });
+  console.log("Amorçage terminé.");
 }
 
 main()
@@ -346,7 +169,4 @@ main()
     console.error(error);
     process.exitCode = 1;
   })
-  .finally(async () => {
-    await prisma.$disconnect();
-    await pool.end();
-  });
+  .finally(() => disconnectDb());

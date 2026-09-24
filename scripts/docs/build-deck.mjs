@@ -1,4 +1,4 @@
-// Présentation Afrique Pharma ERP (.pptx) — pptxgenjs, icônes Lucide rendues en PNG.
+// Présentation TECHNOVA PHARMACY (.pptx) — pptxgenjs, icônes Lucide rendues en PNG.
 import { createRequire } from "node:module";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
@@ -12,7 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "docs", "AfriquePharma-Presentation.pptx");
 
-// Palette : vert AFRIQUE PHARMA (relevé sur le logo) dominant, vert profond, voile vert, halos vert clair.
+// Palette : vert TECHNOVA PHARMACY (relevé sur le logo) dominant, vert profond, voile vert, halos vert clair.
 const C = { brand: "007F31", navy: "07421E", deep: "006629", ice: "EAFAF0", ice2: "CDF2DA", ink: "11221A", muted: "4F6458", line: "DDE6E0", teal: "22B85F", white: "FFFFFF", good: "17A34A", warn: "E39400" };
 const FONT = "Calibri";
 const BRAND_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "apps", "web", "public", "brand");
@@ -30,7 +30,7 @@ async function icon(name, colour = C.brand, size = 256) {
 const pres = new pptxgen();
 pres.layout = "LAYOUT_WIDE"; // 13.33 × 7.5
 pres.author = "Afrique Pharma";
-pres.title = "Afrique Pharma ERP — Présentation";
+pres.title = "TECHNOVA PHARMACY — Présentation";
 pres.lang = "fr-FR";
 const W = 13.33;
 const H = 7.5;
@@ -41,7 +41,7 @@ function title(slide, text, sub) {
 }
 
 function footer(slide, n) {
-  slide.addText("Afrique Pharma ERP", { x: 0.6, y: H - 0.45, w: 4, h: 0.3, fontFace: FONT, fontSize: 10, color: C.muted, isTextBox: true, margin: 0 });
+  slide.addText("TECHNOVA PHARMACY", { x: 0.6, y: H - 0.45, w: 4, h: 0.3, fontFace: FONT, fontSize: 10, color: C.muted, isTextBox: true, margin: 0 });
   slide.addText(String(n), { x: W - 1.6, y: H - 0.45, w: 1, h: 0.3, fontFace: FONT, fontSize: 10, color: C.muted, align: "right", isTextBox: true, margin: 0 });
 }
 
@@ -72,12 +72,12 @@ let n = 0;
   s.addShape(pres.ShapeType.ellipse, { x: 8.2, y: -2.2, w: 7.5, h: 7.5, fill: { color: C.brand }, line: { color: C.brand } });
   s.addShape(pres.ShapeType.ellipse, { x: 10.6, y: 3.9, w: 4.5, h: 4.5, fill: { color: C.teal, transparency: 55 }, line: { color: C.teal, transparency: 55 } });
   s.addImage({ path: MARK, x: 0.7, y: 0.65, w: 0.7, h: 0.7 });
-  s.addText("AFRIQUE PHARMA", { x: 1.55, y: 0.7, w: 6, h: 0.6, fontFace: FONT, fontSize: 18, bold: true, color: C.white, valign: "middle", isTextBox: true, margin: 0 });
+  s.addText("TECHNOVA PHARMACY", { x: 1.55, y: 0.7, w: 6, h: 0.6, fontFace: FONT, fontSize: 18, bold: true, color: C.white, valign: "middle", isTextBox: true, margin: 0 });
   s.addText("Le système de gestion complet du distributeur médical et pharmaceutique", { x: 0.7, y: 2.3, w: 8.2, h: 1.9, fontFace: FONT, fontSize: 38, bold: true, color: C.white, valign: "top", isTextBox: true, margin: 0 });
   s.addText("Catalogue · Stock et lots FEFO · Achats et importations · Ventes · Livraisons · Finance et comptabilité · Réglementation · Rapports", { x: 0.7, y: 4.45, w: 8, h: 0.9, fontFace: FONT, fontSize: 15, color: "9FE4B8", isTextBox: true, margin: 0 });
   s.addImage({ path: LOGO, x: 9.35, y: 0.75, w: 3.5, h: 3.5 * (427 / 520) });
   s.addText("Présentation · septembre 2026 · Interface en français et en arabe", { x: 0.7, y: H - 0.95, w: 8, h: 0.4, fontFace: FONT, fontSize: 12, color: "5FD08C", isTextBox: true, margin: 0 });
-  s.addNotes("Ouverture : Afrique Pharma ERP remplace les tableurs et les outils dispersés par un seul système où chaque mouvement laisse une trace.");
+  s.addNotes("Ouverture : TECHNOVA PHARMACY remplace les tableurs et les outils dispersés par un seul système où chaque mouvement laisse une trace.");
 }
 
 // 2. Le constat
@@ -268,7 +268,7 @@ let n = 0;
     const [ic, head, body] = secs[i];
     await card(s, { x: 0.6 + (i % 3) * 4.1, y: 1.85 + Math.floor(i / 3) * 2.4, w: 3.9, h: 2.2, icon: ic, head, body, dark: true });
   }
-  s.addText("Afrique Pharma ERP", { x: 0.6, y: H - 0.45, w: 4, h: 0.3, fontFace: FONT, fontSize: 10, color: "5FD08C", isTextBox: true, margin: 0 });
+  s.addText("TECHNOVA PHARMACY", { x: 0.6, y: H - 0.45, w: 4, h: 0.3, fontFace: FONT, fontSize: 10, color: "5FD08C", isTextBox: true, margin: 0 });
   s.addText(String(n), { x: W - 1.6, y: H - 0.45, w: 1, h: 0.3, fontFace: FONT, fontSize: 10, color: "5FD08C", align: "right", isTextBox: true, margin: 0 });
 }
 
@@ -402,7 +402,7 @@ let n = 0;
   s.addShape(pres.ShapeType.ellipse, { x: -2.5, y: 3.5, w: 7, h: 7, fill: { color: C.brand }, line: { color: C.brand } });
   s.addShape(pres.ShapeType.ellipse, { x: 10.5, y: -2.5, w: 5, h: 5, fill: { color: C.teal, transparency: 55 }, line: { color: C.teal, transparency: 55 } });
   s.addImage({ path: MARK, x: 0.7, y: 0.65, w: 0.7, h: 0.7 });
-  s.addText("AFRIQUE PHARMA", { x: 1.55, y: 0.7, w: 6, h: 0.6, fontFace: FONT, fontSize: 18, bold: true, color: C.white, valign: "middle", isTextBox: true, margin: 0 });
+  s.addText("TECHNOVA PHARMACY", { x: 1.55, y: 0.7, w: 6, h: 0.6, fontFace: FONT, fontSize: 18, bold: true, color: C.white, valign: "middle", isTextBox: true, margin: 0 });
   s.addText("Un système. Une source de vérité. Le contrôle complet.", { x: 0.7, y: 2.4, w: 11.5, h: 1.6, fontFace: FONT, fontSize: 40, bold: true, color: C.white, isTextBox: true, margin: 0 });
   s.addText("Merci de votre attention. Le guide utilisateur et le guide administrateur accompagnent cette présentation.", { x: 0.7, y: 4.2, w: 9, h: 0.8, fontFace: FONT, fontSize: 16, color: "9FE4B8", isTextBox: true, margin: 0 });
   s.addNotes("Clôture : rappeler les deux guides livrés (utilisateur, administrateur) et proposer une démonstration sur les données de démonstration.");

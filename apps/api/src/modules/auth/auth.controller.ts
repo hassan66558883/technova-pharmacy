@@ -7,6 +7,7 @@ import {
   mfaEnableSchema,
   mfaVerifySchema,
   resetPasswordSchema,
+  switchBranchSchema,
   updatePreferencesSchema,
   type ChangePasswordInput,
   type ForgotPasswordInput,
@@ -15,18 +16,19 @@ import {
   type MfaEnableInput,
   type MfaVerifyInput,
   type ResetPasswordInput,
+  type SwitchBranchInput,
   type UpdatePreferencesInput,
-} from "@medpharma/shared";
+} from "@technova/shared";
 import type { Request, Response } from "express";
 import { env } from "../../config/env.js";
 import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor, RequestContext } from "../../core/context.js";
-import { prisma } from "../../core/db.js";
-import { Actor, AllowPasswordChange, Auditor, Public, ReqContext, ZBody } from "../../core/http/decorators.js";
+import { asSystem, prisma } from "../../core/db.js";
+import { Actor, AllowInactiveLicense, AllowPasswordChange, AllowReadOnlyWrite, Auditor, Public, ReqContext, ZBody } from "../../core/http/decorators.js";
 import { withMessage } from "../../core/http/transform.interceptor.js";
 import { AuthService } from "./auth.service.js";
 
-export const REFRESH_COOKIE = "medpharma_rt";
+export const REFRESH_COOKIE = "technova_rt";
 const REFRESH_COOKIE_PATH = "/api/v1/auth";
 
 function setRefreshCookie(res: Response, token: string): void {
@@ -51,7 +53,8 @@ export class AuthController {
   @HttpCode(200)
   @Post("login")
   async login(@ZBody(loginSchema) body: LoginInput, @ReqContext() ctx: RequestContext, @Res({ passthrough: true }) res: Response) {
-    const result = await this.auth.login(body, ctx);
+    // Avant l'authentification, aucune pharmacie n'est connue : contexte système.
+    const result = await asSystem(() => this.auth.login(body, ctx));
     if ("mfaRequired" in result) return result;
     setRefreshCookie(res, result.refreshToken);
     return { accessToken: result.accessToken, expiresIn: result.expiresIn, user: result.user };
@@ -61,7 +64,7 @@ export class AuthController {
   @HttpCode(200)
   @Post("mfa/verify")
   async verifyMfa(@ZBody(mfaVerifySchema) body: MfaVerifyInput, @ReqContext() ctx: RequestContext, @Res({ passthrough: true }) res: Response) {
-    const result = await this.auth.verifyMfa(body.challengeToken, body.code, ctx);
+    const result = await asSystem(() => this.auth.verifyMfa(body.challengeToken, body.code, ctx));
     setRefreshCookie(res, result.refreshToken);
     return { accessToken: result.accessToken, expiresIn: result.expiresIn, user: result.user };
   }
@@ -82,7 +85,7 @@ export class AuthController {
       });
       return undefined;
     }
-    const result = await this.auth.refresh(token, ctx);
+    const result = await asSystem(() => this.auth.refresh(token, ctx));
     setRefreshCookie(res, result.refreshToken);
     return { accessToken: result.accessToken, expiresIn: result.expiresIn, user: result.user };
   }
@@ -92,17 +95,20 @@ export class AuthController {
   @Post("logout")
   async logout(@Req() req: Request, @Auditor() auditor: AuditActor, @Res({ passthrough: true }) res: Response) {
     const cookies = (req as Request & { cookies?: Record<string, string> }).cookies;
-    await this.auth.logout(cookies?.[REFRESH_COOKIE], auditor);
+    await asSystem(() => this.auth.logout(cookies?.[REFRESH_COOKIE], auditor));
     clearRefreshCookie(res);
     return withMessage(null, "Déconnecté");
   }
 
+  @AllowInactiveLicense()
   @AllowPasswordChange()
   @Get("me")
   me(@Actor() actor: RequestActor) {
     return this.auth.buildAuthenticatedUser(prisma, actor.id, actor.branchId);
   }
 
+  @AllowInactiveLicense()
+  @AllowReadOnlyWrite()
   @AllowPasswordChange()
   @HttpCode(200)
   @Post("change-password")
@@ -117,6 +123,8 @@ export class AuthController {
     return withMessage(null, "Mot de passe modifié. Reconnectez-vous avec le nouveau.");
   }
 
+  @AllowInactiveLicense()
+  @AllowReadOnlyWrite()
   @AllowPasswordChange()
   @HttpCode(200)
   @Post("preferences")
@@ -125,11 +133,19 @@ export class AuthController {
     return { language: body.language };
   }
 
+  /** Change l'agence de travail (utilisateurs multi-agences). */
+  @AllowReadOnlyWrite()
+  @HttpCode(200)
+  @Post("branch")
+  switchBranch(@Actor() actor: RequestActor, @ZBody(switchBranchSchema) body: SwitchBranchInput, @Auditor() auditor: AuditActor) {
+    return this.auth.switchBranch(actor, body.branchId, auditor);
+  }
+
   @Public()
   @HttpCode(200)
   @Post("forgot-password")
   async forgotPassword(@ZBody(forgotPasswordSchema) body: ForgotPasswordInput, @ReqContext() ctx: RequestContext) {
-    const result = await this.auth.forgotPassword(body.email, ctx);
+    const result = await asSystem(() => this.auth.forgotPassword(body.email, ctx));
     return withMessage(env.isProduction ? null : result, "Si cette adresse a un compte, un lien de réinitialisation a été envoyé.");
   }
 
@@ -137,24 +153,30 @@ export class AuthController {
   @HttpCode(200)
   @Post("reset-password")
   async resetPassword(@ZBody(resetPasswordSchema) body: ResetPasswordInput, @ReqContext() ctx: RequestContext) {
-    await this.auth.resetPassword(body.token, body.newPassword, ctx);
+    await asSystem(() => this.auth.resetPassword(body.token, body.newPassword, ctx));
     return withMessage(null, "Mot de passe réinitialisé. Vous pouvez vous connecter.");
   }
 
   // --- MFA -------------------------------------------------------------------
 
+  @AllowInactiveLicense()
+  @AllowReadOnlyWrite()
   @HttpCode(200)
   @Post("mfa/enrol")
   beginMfa(@Actor() actor: RequestActor) {
     return this.auth.beginMfaEnrolment(actor.id, actor.email);
   }
 
+  @AllowInactiveLicense()
+  @AllowReadOnlyWrite()
   @HttpCode(200)
   @Post("mfa/enable")
   enableMfa(@Actor() actor: RequestActor, @ZBody(mfaEnableSchema) body: MfaEnableInput, @Auditor() auditor: AuditActor) {
     return this.auth.enableMfa(actor.id, body.code, auditor);
   }
 
+  @AllowInactiveLicense()
+  @AllowReadOnlyWrite()
   @HttpCode(200)
   @Post("mfa/disable")
   async disableMfa(@Actor() actor: RequestActor, @ZBody(mfaDisableSchema) body: MfaDisableInput, @Auditor() auditor: AuditActor) {
@@ -164,11 +186,14 @@ export class AuthController {
 
   // --- Sessions ----------------------------------------------------------------
 
+  @AllowInactiveLicense()
   @Get("sessions")
   sessions(@Actor() actor: RequestActor) {
     return this.auth.listSessions(actor.id);
   }
 
+  @AllowInactiveLicense()
+  @AllowReadOnlyWrite()
   @Delete("sessions/:id")
   async revokeSession(@Actor() actor: RequestActor, @Param("id") id: string, @Auditor() auditor: AuditActor) {
     await this.auth.revokeSession(actor.id, id, auditor);

@@ -16,7 +16,7 @@ import {
   type ImportRowStatus,
   type ImportType,
   type ListImportHistoryQuery,
-} from "@medpharma/shared";
+} from "@technova/shared";
 import { z } from "zod";
 import { recordAudit, type AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
@@ -56,7 +56,7 @@ interface AnalysedRow extends ImportPreviewRow {
 interface CachedAnalysis {
   token: string;
   type: ImportType;
-  companyId: string;
+  tenantId: string;
   userId: string;
   fileName: string;
   rows: AnalysedRow[];
@@ -119,13 +119,14 @@ interface References {
   manufacturers: Map<string, string>;
   units: Map<string, string>;
   taxRates: Map<string, string>;
-  warehouses: Map<string, { id: string; name: string; status: string }>;
+  warehouses: Map<string, { id: string; name: string; status: string; branchId: string }>;
+  /** Le parent de chaque catégorie : une sous-catégorie doit appartenir à la catégorie choisie. */
+  categoryParents: Map<string, string | null>;
   suppliers: Map<string, string>;
-  priceLists: Map<string, { id: string; status: string }>;
-  /** Produit par code, SKU ou code-barres — le même identifiant, plusieurs entrées. */
+  /** Produit par code, référence interne ou code-barres — le même identifiant, plusieurs entrées. */
   productsByCode: Map<string, string>;
   productsByBarcode: Map<string, string>;
-  productsBySku: Map<string, string>;
+  productsByInternalCode: Map<string, string>;
   productsByName: Map<string, string>;
   customersByCode: Map<string, string>;
   customersByName: Map<string, string>;
@@ -138,19 +139,18 @@ interface References {
 export class DataImportService {
   constructor(private readonly stock: StockService) {}
 
-  private async loadReferences(companyId: string): Promise<References> {
-    const [categories, brands, manufacturers, units, taxRates, warehouses, suppliers, priceLists, products, customers, batches] = await Promise.all([
-      prisma.productCategory.findMany({ where: { companyId, deletedAt: null }, select: { id: true, code: true } }),
-      prisma.brand.findMany({ where: { companyId, deletedAt: null }, select: { id: true, code: true } }),
-      prisma.manufacturer.findMany({ where: { companyId, deletedAt: null }, select: { id: true, code: true } }),
-      prisma.unit.findMany({ where: { companyId }, select: { id: true, code: true } }),
-      prisma.taxRate.findMany({ where: { companyId }, select: { id: true, code: true } }),
-      prisma.warehouse.findMany({ where: { companyId, deletedAt: null }, select: { id: true, code: true, name: true, status: true } }),
-      prisma.supplier.findMany({ where: { companyId, deletedAt: null }, select: { id: true, code: true, name: true } }),
-      prisma.priceList.findMany({ where: { companyId }, select: { id: true, code: true, status: true } }),
-      prisma.product.findMany({ where: { companyId, deletedAt: null }, select: { id: true, code: true, sku: true, barcode: true, name: true } }),
-      prisma.customer.findMany({ where: { companyId, deletedAt: null }, select: { id: true, code: true, name: true } }),
-      prisma.inventoryBatch.findMany({ where: { companyId }, select: { productId: true, batchNumber: true } }),
+  private async loadReferences(tenantId: string): Promise<References> {
+    const [categories, brands, manufacturers, units, taxRates, warehouses, suppliers, products, customers, batches] = await Promise.all([
+      prisma.productCategory.findMany({ where: { tenantId, deletedAt: null }, select: { id: true, code: true, parentId: true } }),
+      prisma.brand.findMany({ where: { tenantId, deletedAt: null }, select: { id: true, code: true } }),
+      prisma.manufacturer.findMany({ where: { tenantId, deletedAt: null }, select: { id: true, code: true } }),
+      prisma.unit.findMany({ where: { tenantId }, select: { id: true, code: true } }),
+      prisma.taxRate.findMany({ where: { tenantId }, select: { id: true, code: true } }),
+      prisma.warehouse.findMany({ where: { tenantId, deletedAt: null }, select: { id: true, code: true, name: true, status: true, branchId: true } }),
+      prisma.supplier.findMany({ where: { tenantId, deletedAt: null }, select: { id: true, code: true, name: true } }),
+      prisma.product.findMany({ where: { tenantId, deletedAt: null }, select: { id: true, code: true, internalCode: true, barcode: true, name: true } }),
+      prisma.customer.findMany({ where: { tenantId, deletedAt: null }, select: { id: true, code: true, name: true } }),
+      prisma.inventoryBatch.findMany({ where: { tenantId }, select: { productId: true, batchNumber: true } }),
     ]);
 
     const byCode = <T extends { id: string; code: string }>(rows: T[]): Map<string, string> => new Map(rows.map((r) => [lower(r.code), r.id]));
@@ -161,11 +161,11 @@ export class DataImportService {
       manufacturers: byCode(manufacturers),
       units: byCode(units),
       taxRates: byCode(taxRates),
-      warehouses: new Map(warehouses.map((w) => [lower(w.code), { id: w.id, name: w.name, status: w.status }])),
+      warehouses: new Map(warehouses.map((w) => [lower(w.code), { id: w.id, name: w.name, status: w.status, branchId: w.branchId }])),
+      categoryParents: new Map(categories.map((c) => [c.id, c.parentId])),
       suppliers: byCode(suppliers),
-      priceLists: new Map(priceLists.map((p) => [lower(p.code), { id: p.id, status: p.status }])),
       productsByCode: new Map(products.map((p) => [lower(p.code), p.id])),
-      productsBySku: new Map(products.filter((p) => p.sku).map((p) => [lower(p.sku), p.id])),
+      productsByInternalCode: new Map(products.filter((p) => p.internalCode).map((p) => [lower(p.internalCode!), p.id])),
       productsByBarcode: new Map(products.filter((p) => p.barcode).map((p) => [lower(p.barcode), p.id])),
       productsByName: new Map(products.map((p) => [lower(p.name), p.id])),
       customersByCode: byCode(customers),
@@ -178,7 +178,7 @@ export class DataImportService {
 
   private findProduct(references: References, code: string): string | undefined {
     const key = lower(code);
-    return references.productsByCode.get(key) ?? references.productsBySku.get(key) ?? references.productsByBarcode.get(key);
+    return references.productsByCode.get(key) ?? references.productsByInternalCode.get(key) ?? references.productsByBarcode.get(key);
   }
 
   // ---------------------------------------------------------------------------
@@ -186,7 +186,7 @@ export class DataImportService {
   // ---------------------------------------------------------------------------
 
   async template(actor: RequestActor, type: ImportType): Promise<{ fileName: string; contentType: string; buffer: Buffer }> {
-    const groups = await this.referenceGroups(actor.companyId, type);
+    const groups = await this.referenceGroups(actor.tenantId, type);
     const buffer = await buildTemplate(type, groups);
     return {
       fileName: `modele-${type}.xlsx`,
@@ -196,24 +196,21 @@ export class DataImportService {
   }
 
   /** Les codes réellement disponibles, joints au modèle pour que personne n'ait à les deviner. */
-  private async referenceGroups(companyId: string, type: ImportType): Promise<ReferenceGroup[]> {
+  private async referenceGroups(tenantId: string, type: ImportType): Promise<ReferenceGroup[]> {
     const list = async <T>(rows: Promise<Array<{ code: string; name: string }>>, title: string): Promise<ReferenceGroup> => ({ title, entries: await rows });
     const groups: Array<Promise<ReferenceGroup>> = [];
     const order = { orderBy: { code: "asc" as const }, take: 500 };
 
     if (type === "products") {
-      groups.push(list(prisma.productCategory.findMany({ where: { companyId, deletedAt: null }, select: { code: true, name: true }, ...order }), "Codes de catégorie disponibles"));
-      groups.push(list(prisma.brand.findMany({ where: { companyId, deletedAt: null }, select: { code: true, name: true }, ...order }), "Codes de marque disponibles"));
-      groups.push(list(prisma.manufacturer.findMany({ where: { companyId, deletedAt: null }, select: { code: true, name: true }, ...order }), "Codes de fabricant disponibles"));
-      groups.push(list(prisma.unit.findMany({ where: { companyId }, select: { code: true, name: true }, ...order }), "Codes d'unité disponibles"));
-      groups.push(list(prisma.taxRate.findMany({ where: { companyId }, select: { code: true, name: true }, ...order }), "Codes de taxe disponibles"));
-    }
-    if (type === "prices") {
-      groups.push(list(prisma.priceList.findMany({ where: { companyId }, select: { code: true, name: true }, ...order }), "Codes de liste de prix disponibles"));
+      groups.push(list(prisma.productCategory.findMany({ where: { tenantId, deletedAt: null }, select: { code: true, name: true }, ...order }), "Codes de catégorie disponibles"));
+      groups.push(list(prisma.brand.findMany({ where: { tenantId, deletedAt: null }, select: { code: true, name: true }, ...order }), "Codes de marque disponibles"));
+      groups.push(list(prisma.manufacturer.findMany({ where: { tenantId, deletedAt: null }, select: { code: true, name: true }, ...order }), "Codes de fabricant disponibles"));
+      groups.push(list(prisma.unit.findMany({ where: { tenantId }, select: { code: true, name: true }, ...order }), "Codes d'unité disponibles"));
+      groups.push(list(prisma.taxRate.findMany({ where: { tenantId }, select: { code: true, name: true }, ...order }), "Codes de taxe disponibles"));
     }
     if (type === "opening-stock") {
-      groups.push(list(prisma.warehouse.findMany({ where: { companyId, deletedAt: null, status: "ACTIVE" }, select: { code: true, name: true }, ...order }), "Codes d'entrepôt disponibles"));
-      groups.push(list(prisma.supplier.findMany({ where: { companyId, deletedAt: null }, select: { code: true, name: true }, ...order }), "Codes de fournisseur disponibles"));
+      groups.push(list(prisma.warehouse.findMany({ where: { tenantId, deletedAt: null, status: "ACTIVE" }, select: { code: true, name: true }, ...order }), "Codes d'entrepôt disponibles"));
+      groups.push(list(prisma.supplier.findMany({ where: { tenantId, deletedAt: null }, select: { code: true, name: true }, ...order }), "Codes de fournisseur disponibles"));
     }
     return Promise.all(groups);
   }
@@ -235,7 +232,12 @@ export class DataImportService {
       throw new ValidationError(`Colonnes obligatoires absentes : ${missing.map((c) => c.header).join(", ")}`, missing.map((c) => ({ path: `body.file.${c.key}`, message: `Colonne « ${c.header} » absente` })));
     }
 
-    const references = await this.loadReferences(actor.companyId);
+    const references = await this.loadReferences(actor.tenantId);
+    // Un utilisateur limité à ses agences n'importe du stock que dans leurs entrepôts.
+    if (actor.branchIds !== null) {
+      const allowed = new Set(actor.branchIds);
+      for (const [code, warehouse] of references.warehouses) if (!allowed.has(warehouse.branchId)) references.warehouses.delete(code);
+    }
     const seen = new Map<string, number>();
     const rows: AnalysedRow[] = [];
 
@@ -255,7 +257,7 @@ export class DataImportService {
     ANALYSES.set(token, {
       token,
       type,
-      companyId: actor.companyId,
+      tenantId: actor.tenantId,
       userId: actor.id,
       fileName: file.originalname,
       rows,
@@ -329,52 +331,63 @@ export class DataImportService {
       return duplicate;
     };
 
-    const done = (payload: Record<string, unknown> | undefined, keys: string[], existingId?: string) => {
+    const done = (payload: Record<string, unknown> | undefined, keys: string[], existingId?: string, provided?: Record<string, unknown>) => {
       if (errors.length > 0 || !payload) return { status: "error" as const, errors };
       if (markSeen(keys)) return { status: "duplicate" as const, errors };
-      if (existingId) return { status: "update" as const, errors, payload, existingId };
+      // Une mise à jour ne touche que les colonnes renseignées : les valeurs par
+      // défaut du schéma de création (prix d'achat 0, stock minimal 0…) ne
+      // doivent pas écraser ce que le fichier ne dit pas.
+      if (existingId) {
+        const update = provided ? Object.fromEntries(Object.entries(payload).filter(([key]) => key in provided)) : payload;
+        return { status: "update" as const, errors, payload: update, existingId };
+      }
       return { status: "ok" as const, errors, payload };
     };
 
     if (type === "products") {
       const barcode = text(cell("barcode"));
-      const sku = text(cell("sku"));
+      const internalCode = text(cell("internalCode"));
       const name = text(cell("name"));
       const alternates = text(cell("alternateBarcodes"))?.split(/[|,;]/).map((c) => c.trim()).filter(Boolean);
+      const categoryId = reference("categoryCode", references.categories, "Catégorie");
+      const subcategoryId = reference("subcategoryCode", references.categories, "Sous-catégorie");
+      if (subcategoryId && references.categoryParents.get(subcategoryId) !== categoryId) {
+        errors.push({ field: "subcategoryCode", message: "La sous-catégorie n'appartient pas à la catégorie indiquée" });
+      }
       const candidate = defined({
-        name, nameAr: text(cell("nameAr")), genericName: text(cell("genericName")),
-        sku, internalCode: text(cell("internalCode")), barcode,
+        name, genericName: text(cell("genericName")), activeIngredient: text(cell("activeIngredient")),
+        internalCode, barcode,
         ...(alternates?.length ? { alternateBarcodes: alternates } : {}),
-        categoryId: reference("categoryCode", references.categories, "Catégorie"),
+        categoryId, subcategoryId,
         brandId: reference("brandCode", references.brands, "Marque"),
         manufacturerId: reference("manufacturerCode", references.manufacturers, "Fabricant"),
         unitId: reference("unitCode", references.units, "Unité"),
         taxRateId: reference("taxRateCode", references.taxRates, "Taux de taxe"),
-        countryOfOrigin: text(cell("countryOfOrigin")),
         productType: text(cell("productType"))?.toUpperCase(),
+        requiresPrescription: flag("requiresPrescription"),
         form: text(cell("form")), dosage: text(cell("dosage")), packaging: text(cell("packaging")),
         packSize: decimal(cell("packSize")),
-        purchasePrice: decimal(cell("purchasePrice")), salePrice: decimal(cell("salePrice")), discountPercent: decimal(cell("discountPercent")),
+        purchasePrice: decimal(cell("purchasePrice")), salePrice: decimal(cell("salePrice")), maxDiscountPercent: decimal(cell("maxDiscountPercent")),
         minStock: decimal(cell("minStock")), maxStock: decimal(cell("maxStock")), reorderPoint: decimal(cell("reorderPoint")),
         registrationNumber: text(cell("registrationNumber")),
-        regulatoryStatus: text(cell("regulatoryStatus"))?.toUpperCase(),
         storageCondition: text(cell("storageCondition"))?.toUpperCase(),
         storageTempMin: decimal(cell("storageTempMin")), storageTempMax: decimal(cell("storageTempMax")),
-        requiresBatch: flag("requiresBatch"), requiresSerial: flag("requiresSerial"), isControlled: flag("isControlled"),
+        requiresBatch: flag("requiresBatch"), isControlled: flag("isControlled"),
         description: text(cell("description")),
         status: text(cell("status"))?.toUpperCase(),
       });
+      if (candidate.productType === "RX_MEDICINE") (candidate as Record<string, unknown>).requiresPrescription = true;
       const payload = validate(createProductSchema, candidate);
       const existingId =
         (barcode ? references.productsByBarcode.get(lower(barcode)) : undefined) ??
-        (sku ? references.productsBySku.get(lower(sku)) : undefined) ??
+        (internalCode ? references.productsByInternalCode.get(lower(internalCode)) : undefined) ??
         (name ? references.productsByName.get(lower(name)) : undefined);
       const keys = [
         ...(barcode ? [`barcode:${lower(barcode)}`] : []),
-        ...(sku ? [`sku:${lower(sku)}`] : []),
+        ...(internalCode ? [`internal:${lower(internalCode)}`] : []),
         ...(name ? [`name:${lower(name)}`] : []),
       ];
-      return done(payload, keys, existingId);
+      return done(payload, keys, existingId, candidate);
     }
 
     if (type === "customers" || type === "suppliers") {
@@ -384,40 +397,42 @@ export class DataImportService {
       const byName = type === "customers" ? references.customersByName : references.suppliersByName;
       if (code && !byCode.has(lower(code))) errors.push({ field: "code", message: `Aucune fiche ne porte le code « ${code} »` });
 
-      const common = {
-        name, legalName: text(cell("legalName")),
-        contactName: text(cell("contactName")), phone: text(cell("phone")), email: text(cell("email"))?.toLowerCase(),
-        address: text(cell("address")), city: text(cell("city")), country: text(cell("country")),
-        taxNumber: text(cell("taxNumber")), registrationNumber: text(cell("registrationNumber")),
-        paymentTermDays: decimal(cell("paymentTermDays")),
-        currency: text(cell("currency"))?.toUpperCase(),
-        notes: text(cell("notes")),
-        status: text(cell("status"))?.toUpperCase(),
-      };
       const candidate = defined(
         type === "customers"
           ? {
-              ...common,
+              name,
               customerType: text(cell("customerType"))?.toUpperCase(),
-              licenseNumber: text(cell("licenseNumber")),
-              licenseExpiresAt: day("licenseExpiresAt"),
-              creditLimit: decimal(cell("creditLimit")),
-              discountPercent: decimal(cell("discountPercent")),
+              contactName: text(cell("contactName")), phone: text(cell("phone")), email: text(cell("email"))?.toLowerCase(),
+              address: text(cell("address")), city: text(cell("city")),
+              birthDate: day("birthDate"), gender: text(cell("gender"))?.toUpperCase(),
+              insuranceNumber: text(cell("insuranceNumber")), taxNumber: text(cell("taxNumber")),
               allowCredit: flag("allowCredit"),
+              creditLimit: decimal(cell("creditLimit")),
+              paymentTermDays: decimal(cell("paymentTermDays")),
+              discountPercent: decimal(cell("discountPercent")),
+              notes: text(cell("notes")),
+              status: text(cell("status"))?.toUpperCase(),
             }
           : {
-              ...common,
+              name, legalName: text(cell("legalName")),
+              contactName: text(cell("contactName")), phone: text(cell("phone")), email: text(cell("email"))?.toLowerCase(),
+              address: text(cell("address")), city: text(cell("city")), country: text(cell("country")),
+              taxNumber: text(cell("taxNumber")), registrationNumber: text(cell("registrationNumber")),
+              paymentTermDays: decimal(cell("paymentTermDays")),
+              currency: text(cell("currency"))?.toUpperCase(),
               website: text(cell("website")),
               bankName: text(cell("bankName")), bankAccount: text(cell("bankAccount")), bankIban: text(cell("bankIban")), bankSwift: text(cell("bankSwift")),
               contractReference: text(cell("contractReference")),
               contractStart: day("contractStart"), contractEnd: day("contractEnd"),
               rating: decimal(cell("rating")),
+              notes: text(cell("notes")),
+              status: text(cell("status"))?.toUpperCase(),
             },
       );
       const payload = validate(type === "customers" ? createCustomerSchema : createSupplierSchema, candidate);
       const existingId = (code ? byCode.get(lower(code)) : undefined) ?? (name ? byName.get(lower(name)) : undefined);
       const keys = [...(code ? [`code:${lower(code)}`] : []), ...(name ? [`name:${lower(name)}`] : [])];
-      return done(payload, keys, existingId);
+      return done(payload, keys, existingId, candidate);
     }
 
     if (type === "prices") {
@@ -426,26 +441,19 @@ export class DataImportService {
       if (!productCode) errors.push({ field: "productCode", message: "Code produit requis" });
       else if (!productId) errors.push({ field: "productCode", message: `Produit « ${productCode} » introuvable` });
 
-      const priceListCode = text(cell("priceListCode"));
-      const priceList = priceListCode ? references.priceLists.get(lower(priceListCode)) : undefined;
-      if (priceListCode && !priceList) errors.push({ field: "priceListCode", message: `Liste de prix « ${priceListCode} » introuvable` });
-
       const candidate = defined({
         salePrice: decimal(cell("salePrice")),
         purchasePrice: decimal(cell("purchasePrice")),
-        minQuantity: decimal(cell("minQuantity")),
       });
       const schema = z
         .object({
           salePrice: z.string().regex(/^\d{1,14}(\.\d{1,2})?$/, "Prix décimal positif ou nul, 2 décimales au plus").optional(),
           purchasePrice: z.string().regex(/^\d{1,14}(\.\d{1,2})?$/, "Prix décimal positif ou nul, 2 décimales au plus").optional(),
-          minQuantity: z.string().regex(/^\d{1,12}(\.\d{1,3})?$/, "Quantité décimale, 3 décimales au plus").default("0"),
         })
-        .refine((v) => v.salePrice !== undefined || v.purchasePrice !== undefined, { message: "Renseignez un prix de vente ou un prix d'achat", path: ["salePrice"] })
-        .refine((v) => !priceListCode || v.salePrice !== undefined, { message: "Une ligne de liste de prix exige un prix de vente", path: ["salePrice"] });
+        .refine((v) => v.salePrice !== undefined || v.purchasePrice !== undefined, { message: "Renseignez un prix de vente ou un prix d'achat", path: ["salePrice"] });
       const parsed = validate(schema, candidate);
-      const payload = parsed && productId ? { ...parsed, productId, priceListId: priceList?.id ?? null } : undefined;
-      const keys = productId ? [`price:${productId}:${priceList?.id ?? ""}:${(parsed?.minQuantity as string) ?? "0"}`] : [];
+      const payload = parsed && productId ? { ...parsed, productId } : undefined;
+      const keys = productId ? [`price:${productId}`] : [];
       return done(payload, keys);
     }
 
@@ -495,7 +503,7 @@ export class DataImportService {
     pruneAnalyses();
     const entry = ANALYSES.get(token);
     // Un jeton d'un autre utilisateur ou d'un autre type est traité comme inexistant.
-    if (!entry || entry.userId !== actor.id || entry.companyId !== actor.companyId || entry.type !== type) throw new NotFoundError("Analyse d'importation");
+    if (!entry || entry.userId !== actor.id || entry.tenantId !== actor.tenantId || entry.type !== type) throw new NotFoundError("Analyse d'importation");
     return entry;
   }
 
@@ -548,9 +556,9 @@ export class DataImportService {
     if (type === "products") {
       for (const row of creatable) {
         const data = row.payload as Record<string, unknown>;
-        const code = await nextDocumentNumber(tx, actor.companyId, "PRODUCT");
+        const code = await nextDocumentNumber(tx, actor.tenantId, "PRODUCT");
         const product = await tx.product.create({
-          data: { ...data, companyId: actor.companyId, code, createdById: actor.id } as Prisma.ProductUncheckedCreateInput,
+          data: { ...data, tenantId: actor.tenantId, code, createdById: actor.id } as Prisma.ProductUncheckedCreateInput,
           select: { id: true, code: true, name: true },
         });
         await recordAudit(tx, auditor, { action: "CREATE", module: "products", entityType: "product", entityId: product.id, summary: `Produit importé : ${product.code} — ${product.name}`, after: data });
@@ -558,8 +566,17 @@ export class DataImportService {
       }
       for (const row of updatable) {
         const { status: _status, ...data } = row.payload as Record<string, unknown>;
-        const product = await tx.product.update({ where: { id: row.existingId }, data: { ...data, updatedById: actor.id } as Prisma.ProductUncheckedUpdateInput, select: { id: true, code: true, name: true } });
+        const before = await tx.product.findUniqueOrThrow({ where: { id: row.existingId }, select: { salePrice: true, purchasePrice: true } });
+        const product = await tx.product.update({ where: { id: row.existingId }, data: { ...data, updatedById: actor.id } as Prisma.ProductUncheckedUpdateInput, select: { id: true, code: true, name: true, salePrice: true, purchasePrice: true } });
         await recordAudit(tx, auditor, { action: "UPDATE", module: "products", entityType: "product", entityId: product.id, summary: `Produit mis à jour par importation : ${product.code} — ${product.name}`, after: data });
+        if (!before.salePrice.equals(product.salePrice) || !before.purchasePrice.equals(product.purchasePrice)) {
+          await recordAudit(tx, auditor, {
+            action: "PRICE_CHANGE", module: "products", entityType: "product", entityId: product.id,
+            summary: `Prix de ${product.code} (importation) : vente ${before.salePrice.toFixed(2)} → ${product.salePrice.toFixed(2)}, achat ${before.purchasePrice.toFixed(2)} → ${product.purchasePrice.toFixed(2)}`,
+            before: { salePrice: before.salePrice.toFixed(2), purchasePrice: before.purchasePrice.toFixed(2) },
+            after: { salePrice: product.salePrice.toFixed(2), purchasePrice: product.purchasePrice.toFixed(2) },
+          });
+        }
         updated += 1;
       }
       return { created, updated };
@@ -569,10 +586,10 @@ export class DataImportService {
       const isCustomer = type === "customers";
       for (const row of creatable) {
         const data = this.datesOf(row.payload as Record<string, unknown>, isCustomer);
-        const code = await nextDocumentNumber(tx, actor.companyId, isCustomer ? "CUSTOMER" : "SUPPLIER");
+        const code = await nextDocumentNumber(tx, actor.tenantId, isCustomer ? "CUSTOMER" : "SUPPLIER");
         const record = isCustomer
-          ? await tx.customer.create({ data: { ...data, companyId: actor.companyId, code, createdById: actor.id } as Prisma.CustomerUncheckedCreateInput, select: { id: true, code: true, name: true } })
-          : await tx.supplier.create({ data: { ...data, companyId: actor.companyId, code, createdById: actor.id } as Prisma.SupplierUncheckedCreateInput, select: { id: true, code: true, name: true } });
+          ? await tx.customer.create({ data: { ...data, tenantId: actor.tenantId, code, createdById: actor.id } as Prisma.CustomerUncheckedCreateInput, select: { id: true, code: true, name: true } })
+          : await tx.supplier.create({ data: { ...data, tenantId: actor.tenantId, code, createdById: actor.id } as Prisma.SupplierUncheckedCreateInput, select: { id: true, code: true, name: true } });
         await recordAudit(tx, auditor, {
           action: "CREATE", module: type, entityType: isCustomer ? "customer" : "supplier", entityId: record.id,
           summary: `${isCustomer ? "Client" : "Fournisseur"} importé : ${record.name} (${record.code})`, after: row.payload,
@@ -595,25 +612,24 @@ export class DataImportService {
       return { created, updated };
     }
 
-    // prices : mise à jour des prix du produit, ou palier d'une liste de prix.
+    // prices : mise à jour des prix du produit ; chaque changement de prix a sa ligne d'audit.
     for (const row of [...creatable, ...updatable]) {
-      const data = row.payload as { productId: string; priceListId: string | null; salePrice?: string; purchasePrice?: string; minQuantity: string };
-      if (data.priceListId) {
-        const minQuantity = quantity.normalize(data.minQuantity);
-        const unitPrice = money.normalize(data.salePrice!);
-        const existing = await tx.priceListItem.findFirst({ where: { priceListId: data.priceListId, productId: data.productId, minQuantity }, select: { id: true } });
-        if (existing) await tx.priceListItem.update({ where: { id: existing.id }, data: { unitPrice } });
-        else await tx.priceListItem.create({ data: { priceListId: data.priceListId, productId: data.productId, unitPrice, minQuantity } });
-      } else {
-        await tx.product.update({
-          where: { id: data.productId },
-          data: {
-            ...(data.salePrice !== undefined ? { salePrice: money.normalize(data.salePrice) } : {}),
-            ...(data.purchasePrice !== undefined ? { purchasePrice: money.normalize(data.purchasePrice) } : {}),
-            updatedById: actor.id,
-          },
-        });
-      }
+      const data = row.payload as { productId: string; salePrice?: string; purchasePrice?: string };
+      const before = await tx.product.findUniqueOrThrow({ where: { id: data.productId }, select: { code: true, salePrice: true, purchasePrice: true } });
+      await tx.product.update({
+        where: { id: data.productId },
+        data: {
+          ...(data.salePrice !== undefined ? { salePrice: money.normalize(data.salePrice) } : {}),
+          ...(data.purchasePrice !== undefined ? { purchasePrice: money.normalize(data.purchasePrice) } : {}),
+          updatedById: actor.id,
+        },
+      });
+      await recordAudit(tx, auditor, {
+        action: "PRICE_CHANGE", module: "products", entityType: "product", entityId: data.productId,
+        summary: `Prix de ${before.code} mis à jour par importation`,
+        before: { salePrice: before.salePrice.toFixed(2), purchasePrice: before.purchasePrice.toFixed(2) },
+        after: { salePrice: data.salePrice ?? before.salePrice.toFixed(2), purchasePrice: data.purchasePrice ?? before.purchasePrice.toFixed(2) },
+      });
       updated += 1;
     }
     return { created, updated };
@@ -622,7 +638,7 @@ export class DataImportService {
   /** Les dates d'une fiche client ou fournisseur passent en `Date` pour Prisma. */
   private datesOf(payload: Record<string, unknown>, isCustomer: boolean): Record<string, unknown> {
     const out = { ...payload };
-    const keys = isCustomer ? ["licenseExpiresAt"] : ["contractStart", "contractEnd"];
+    const keys = isCustomer ? ["birthDate"] : ["contractStart", "contractEnd"];
     for (const key of keys) if (typeof out[key] === "string") out[key] = new Date(`${out[key] as string}T00:00:00.000Z`);
     return out;
   }
@@ -668,7 +684,7 @@ export class DataImportService {
 
   async history(actor: RequestActor, query: ListImportHistoryQuery) {
     const where = {
-      companyId: actor.companyId,
+      tenantId: actor.tenantId,
       action: "IMPORT" as const,
       module: "data_import",
       ...(query.type ? { entityType: query.type } : {}),
