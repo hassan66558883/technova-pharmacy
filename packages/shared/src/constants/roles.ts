@@ -37,7 +37,7 @@ const manager = ALL_PERMISSIONS.filter(
 
 const pharmacist = [
   "dashboard.view",
-  ...only("pos", "prescriptions", "customer_returns", "customers"),
+  ...only("pos", "prescriptions", "customer_returns", "customers").filter((key) => key !== "pos.manage"),
   "sales.view", "sales.print", "sales.cancel",
   ...viewOf("products", "categories", "brands", "manufacturers", "stock", "batches", "expiry", "suppliers", "purchase_orders", "goods_receipts", "receivables"),
   "products.create", "products.update",

@@ -21,6 +21,7 @@ import { ProcurementModule } from "./modules/procurement/procurement.module.js";
 import { RolesModule } from "./modules/roles/roles.module.js";
 import { ReportsModule } from "./modules/reports/reports.module.js";
 import { SettingsModule } from "./modules/settings/settings.module.js";
+import { SalesModule } from "./modules/sales/sales.module.js";
 import { StockModule } from "./modules/stock/stock.module.js";
 import { SuppliersModule } from "./modules/suppliers/suppliers.module.js";
 import { SystemController } from "./modules/system/system.controller.js";
@@ -40,6 +41,7 @@ import { WarehousesModule } from "./modules/warehouses/warehouses.module.js";
     BackupsModule,
     DashboardModule,
     StockModule,
+    SalesModule,
     CustomersModule,
     CatalogueModule,
     SuppliersModule,

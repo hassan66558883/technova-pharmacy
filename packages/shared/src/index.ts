@@ -18,6 +18,7 @@ export * from "./schemas/warehouse.js";
 export * from "./schemas/stock.js";
 export * from "./schemas/procurement.js";
 export * from "./schemas/finance.js";
+export * from "./schemas/sales.js";
 export * from "./schemas/reports.js";
 export * from "./schemas/data-import.js";
 export * from "./schemas/platform.js";

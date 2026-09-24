@@ -39,7 +39,7 @@ export class PaymentMethodsController {
   constructor(private readonly methods: PaymentMethodsService) {}
 
   @Get()
-  @AnyPermission("settings.view", "payments.view", "expenses.view")
+  @AnyPermission("settings.view", "payments.view", "expenses.view", "pos.sell")
   async list(@Actor() actor: RequestActor, @ZQuery(listPaymentMethodsSchema) query: ListPaymentMethodsQuery) {
     const { data, total } = await this.methods.list(actor, query);
     return paginated(data, { page: query.page, pageSize: query.pageSize, total });

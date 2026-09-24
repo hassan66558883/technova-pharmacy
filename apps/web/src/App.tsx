@@ -27,6 +27,10 @@ const NotificationsPage = page(() => import("@/pages/NotificationsPage"), "Notif
 const ProfilePage = page(() => import("@/pages/ProfilePage"), "ProfilePage");
 const ResetPasswordPage = page(() => import("@/pages/ResetPasswordPage"), "ResetPasswordPage");
 const RolesPage = page(() => import("@/pages/RolesPage"), "RolesPage");
+const PosPage = page(() => import("@/pages/sales/PosPage"), "PosPage");
+const RegistersPage = page(() => import("@/pages/sales/RegistersPage"), "RegistersPage");
+const SalesPage = page(() => import("@/pages/sales/SalesPage"), "SalesPage");
+const SaleDocumentPage = page(() => import("@/pages/sales/SaleDocumentPage"), "SaleDocumentPage");
 const SettingsPage = page(() => import("@/pages/SettingsPage"), "SettingsPage");
 const UsersPage = page(() => import("@/pages/UsersPage"), "UsersPage");
 const OnboardingPage = page(() => import("@/pages/account/OnboardingPage"), "OnboardingPage");
@@ -144,6 +148,10 @@ export default function App() {
             <Route path="/achats/receptions" element={guarded(["goods_receipts.view"], <GoodsReceiptsPage />, { feature: "PURCHASES" })} />
             <Route path="/achats/retours" element={guarded(["purchase_returns.view"], <PurchaseReturnsPage />, { feature: "RETURNS" })} />
 
+            <Route path="/caisse" element={guarded(["pos.sell"], <PosPage />, { feature: "POS" })} />
+            <Route path="/caisse/postes" element={guarded(["pos.view"], <RegistersPage />, { feature: "POS" })} />
+            <Route path="/ventes" element={guarded(["sales.view"], <SalesPage />, { feature: "POS" })} />
+            <Route path="/ventes/:id/imprimer" element={guarded(["sales.view"], <SaleDocumentPage />, { feature: "POS" })} />
             <Route path="/finance/paiements" element={guarded(["payments.view"], <PaymentsPage />)} />
             <Route path="/finance/paiements/:id/recu" element={guarded(["payments.print"], <ReceiptPage />)} />
             <Route path="/finance/dettes" element={guarded(["payables.view"], <PayablesPage />, { feature: "PURCHASES" })} />

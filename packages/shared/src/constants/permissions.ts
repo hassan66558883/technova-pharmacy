@@ -126,7 +126,7 @@ export type PermissionModule = (typeof PERMISSION_MODULES)[number];
 export const PERMISSION_CATALOGUE: PermissionDefinition[] = [
   ...define("dashboard", "Tableau de bord", ["view"]),
 
-  ...define("pos", "Point de vente", ["view", "sell", "discount", "credit", "open", "close"]),
+  ...define("pos", "Point de vente", ["view", "sell", "discount", "credit", "open", "close", "manage"]),
   ...define("sales", "Ventes", ["view", "export", "print", "cancel", "approve"]),
   ...define("prescriptions", "Ordonnances", [...CRUD_X, "dispense", "cancel"]),
   ...define("customer_returns", "Retours clients", ["view", "create", "approve", "reject", "cancel", "export", "print"]),
