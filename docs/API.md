@@ -18,10 +18,13 @@ présente en `Authorization: Bearer <jeton>` ; le jeton de rafraîchissement ne
 voyage que dans le cookie `httpOnly`. Un jeton de pharmacie n'ouvre aucune
 route `/platform`, et inversement.
 
-Clés d'API (fonctionnalité `API`) : en-tête `X-API-Key: <clé>`, rattachée à
-une pharmacie, limitée à ses portées (des clés de permission). La clé n'est
-conservée que hachée. *Aucun écran ni route ne crée encore de clé : elles sont
-aujourd'hui insérées par TECHNOTCHAD.*
+Clés d'API (fonctionnalité `API`) : créées par l'administrateur de la
+pharmacie (**Administration → Clés d'API**, `POST /cles-api`), montrées une
+seule fois, conservées hachées. En-tête `X-API-Key: tvp_…`. Une clé est **en
+lecture seule** : ses portées ne sont que des permissions `view`, `export` ou
+`print`, jamais la gestion des accès, jamais au-delà des droits de son
+créateur ; toute requête autre que GET est refusée (403). Révocation :
+`DELETE /cles-api/:id`.
 
 ## Enveloppe
 
@@ -74,6 +77,9 @@ code de plan exigé en plus. Table générée depuis les contrôleurs.
 
 | Module | Méthode | Chemin (`/api/v1`…) | Accès | Fonctionnalité |
 |---|---|---|---|---|
+| api-keys | GET | `/cles-api` | api_keys.view | API |
+| api-keys | POST | `/cles-api` | api_keys.create | API |
+| api-keys | DELETE | `/cles-api/:id` | api_keys.delete | API |
 | audit | GET | `/audit-logs` | audit.view |  |
 | audit | GET | `/audit-logs/verify` | audit.view |  |
 | audit | GET | `/audit-logs/modules` | audit.view |  |

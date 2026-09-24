@@ -106,7 +106,8 @@
     "account": "Mon abonnement",
     "subscription": "Abonnement et licence",
     "support": "Support TECHNOVA",
-    "purchaseReturns": "Retours fournisseurs"
+    "purchaseReturns": "Retours fournisseurs",
+    "apiKeys": "Clés d'API"
   },
   "auth": {
     "signInTitle": "Connexion",

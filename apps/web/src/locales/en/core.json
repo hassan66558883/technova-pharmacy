@@ -106,7 +106,8 @@
     "account": "My subscription",
     "subscription": "Subscription and licence",
     "support": "TECHNOVA support",
-    "purchaseReturns": "Supplier returns"
+    "purchaseReturns": "Supplier returns",
+    "apiKeys": "API keys"
   },
   "auth": {
     "signInTitle": "Sign in",

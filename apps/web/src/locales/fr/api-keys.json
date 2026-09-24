@@ -1,0 +1,37 @@
+{
+  "apiKeys": {
+    "title": "Clés d'API",
+    "subtitle": "Des accès en lecture seule pour vos intégrations (site, comptabilité, tableau de bord).",
+    "new": "Nouvelle clé",
+    "empty": "Aucune clé d'API",
+    "emptyHint": "Créez une clé pour qu'un logiciel consulte vos données sans compte utilisateur.",
+    "name": "Nom",
+    "namePlaceholder": "Ex. : Boutique en ligne",
+    "scopes": "Portées",
+    "lastUsed": "Dernière utilisation",
+    "never": "Jamais utilisée",
+    "expiresAt": "Expire le",
+    "noExpiry": "Sans expiration",
+    "expiresHint": "Facultatif ; conseillé pour un prestataire.",
+    "readOnlyHint": "Une clé ne fait que consulter, exporter ou imprimer, et seulement ce que vous pouvez faire vous-même. Les comptes, rôles et paramètres restent hors de portée.",
+    "createdTitle": "Clé « {{name}} » créée",
+    "showOnce": "Copiez cette clé maintenant : elle ne sera plus jamais affichée.",
+    "copy": "Copier",
+    "copied": "Clé copiée",
+    "usage": "L'intégration l'envoie dans l'en-tête de chaque requête :",
+    "saved": "Je l'ai copiée",
+    "revoke": "Révoquer",
+    "revokeTitle": "Révoquer la clé",
+    "revokeMessage": "L'intégration « {{name}} » perdra immédiatement son accès.",
+    "revoked": "Clé « {{name}} » révoquée",
+    "status": {
+      "ACTIVE": "Active",
+      "EXPIRED": "Expirée",
+      "REVOKED": "Révoquée"
+    }
+  },
+  "errors": {
+    "apiKeyScopeForbidden": "Une clé d'API ne fait que lire (consulter, exporter, imprimer), hors gestion des accès : {{scopes}}.",
+    "apiKeyScopeBeyond": "Vous ne pouvez pas accorder ce que vous n'avez pas : {{scopes}}."
+  }
+}

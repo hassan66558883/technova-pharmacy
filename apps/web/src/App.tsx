@@ -27,6 +27,7 @@ const NotificationsPage = page(() => import("@/pages/NotificationsPage"), "Notif
 const ProfilePage = page(() => import("@/pages/ProfilePage"), "ProfilePage");
 const ResetPasswordPage = page(() => import("@/pages/ResetPasswordPage"), "ResetPasswordPage");
 const RolesPage = page(() => import("@/pages/RolesPage"), "RolesPage");
+const ApiKeysPage = page(() => import("@/pages/ApiKeysPage"), "ApiKeysPage");
 const PosPage = page(() => import("@/pages/sales/PosPage"), "PosPage");
 const RegistersPage = page(() => import("@/pages/sales/RegistersPage"), "RegistersPage");
 const SalesPage = page(() => import("@/pages/sales/SalesPage"), "SalesPage");
@@ -150,6 +151,7 @@ export default function App() {
             <Route path="/achats/receptions" element={guarded(["goods_receipts.view"], <GoodsReceiptsPage />, { feature: "PURCHASES" })} />
             <Route path="/achats/retours" element={guarded(["purchase_returns.view"], <PurchaseReturnsPage />, { feature: "RETURNS" })} />
 
+            <Route path="/cles-api" element={guarded(["api_keys.view"], <ApiKeysPage />, { feature: "API" })} />
             <Route path="/caisse" element={guarded(["pos.sell"], <PosPage />, { feature: "POS" })} />
             <Route path="/caisse/postes" element={guarded(["pos.view"], <RegistersPage />, { feature: "POS" })} />
             <Route path="/ordonnances" element={guarded(["prescriptions.view"], <PrescriptionsPage />, { feature: "PRESCRIPTIONS" })} />

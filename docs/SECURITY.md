@@ -70,6 +70,12 @@ si « accès à toutes les agences »).
   pharmacie suspendue ou résiliée est bloquée.
 - Console : permissions par rôle TECHNOTCHAD (propriétaire, administrateur,
   support, facturation).
+- Clés d'API (fonctionnalité `API`) : intégrations **en lecture seule** —
+  portées limitées à `view`, `export`, `print`, hors comptes, rôles, clés et
+  paramètres, jamais au-delà des droits du créateur ; les méthodes d'écriture
+  sont refusées. La clé n'est montrée qu'une fois et conservée hachée ; sa
+  dernière utilisation (date, adresse) est enregistrée ; révocable à tout
+  moment.
 
 ## Règles métier tenues par la base
 

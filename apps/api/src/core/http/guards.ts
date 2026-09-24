@@ -174,6 +174,10 @@ export class AuthGuard implements CanActivate {
       licenseAccess: entitlements.access,
       kind: "API_KEY",
     };
+    // Une clé d'API ne fait que lire : les écritures restent signées par une personne.
+    if (!READ_METHODS.has(req.method)) {
+      throw new ForbiddenError("Une clé d'API ne peut que consulter : les écritures exigent un compte utilisateur");
+    }
     this.enforceLicense(req, context);
     return true;
   }
