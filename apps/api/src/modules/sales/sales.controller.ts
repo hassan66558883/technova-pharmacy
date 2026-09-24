@@ -1,5 +1,13 @@
 import { Controller, Get, HttpCode, Patch, Post } from "@nestjs/common";
 import {
+  approveCustomerReturnSchema,
+  createCustomerReturnSchema,
+  customerReturnReasonSchema,
+  listCustomerReturnsSchema,
+  type ApproveCustomerReturnInput,
+  type CreateCustomerReturnInput,
+  type CustomerReturnReasonInput,
+  type ListCustomerReturnsQuery,
   cancelPrescriptionSchema,
   cancelSaleSchema,
   createPrescriptionSchema,
@@ -34,6 +42,7 @@ import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { Actor, AnyPermission, Auditor, Permissions, RequireFeature, ZBody, ZParams, ZQuery } from "../../core/http/decorators.js";
 import { paginated, withMessage } from "../../core/http/transform.interceptor.js";
+import { CustomerReturnsService } from "./customer-returns.service.js";
 import { PosService } from "./pos.service.js";
 import { PrescriptionsService } from "./prescriptions.service.js";
 import { SalesService } from "./sales.service.js";
@@ -202,5 +211,62 @@ export class PrescriptionsController {
   async cancel(@Actor() actor: RequestActor, @ZParams(idParamSchema) { id }: IdParam, @ZBody(cancelPrescriptionSchema) body: CancelPrescriptionInput, @Auditor() auditor: AuditActor) {
     const cancelled = await this.prescriptions.cancel(actor, id, body.reason, auditor);
     return withMessage(cancelled, `Ordonnance ${cancelled.number} annulée`);
+  }
+}
+
+/** Les retours clients : demande sur une vente, approbation qui rend stock et argent, rejet, annulation. */
+@Controller("retours")
+@RequireFeature("RETURNS")
+export class CustomerReturnsController {
+  constructor(private readonly returns: CustomerReturnsService) {}
+
+  @Get()
+  @Permissions("customer_returns.view")
+  async list(@Actor() actor: RequestActor, @ZQuery(listCustomerReturnsSchema) query: ListCustomerReturnsQuery) {
+    const { data, total } = await this.returns.list(actor, query);
+    return paginated(data, { page: query.page, pageSize: query.pageSize, total });
+  }
+
+  @Get("vente/:id")
+  @Permissions("customer_returns.create")
+  returnable(@Actor() actor: RequestActor, @ZParams(idParamSchema) { id }: IdParam) {
+    return this.returns.returnable(actor, id);
+  }
+
+  @Get(":id")
+  @Permissions("customer_returns.view")
+  get(@Actor() actor: RequestActor, @ZParams(idParamSchema) { id }: IdParam) {
+    return this.returns.get(actor, id);
+  }
+
+  @Post()
+  @Permissions("customer_returns.create")
+  async create(@Actor() actor: RequestActor, @ZBody(createCustomerReturnSchema) body: CreateCustomerReturnInput, @Auditor() auditor: AuditActor) {
+    const created = await this.returns.create(actor, body, auditor);
+    return withMessage(created, `Retour ${created.number} demandé`);
+  }
+
+  @HttpCode(200)
+  @Post(":id/approuver")
+  @Permissions("customer_returns.approve")
+  async approve(@Actor() actor: RequestActor, @ZParams(idParamSchema) { id }: IdParam, @ZBody(approveCustomerReturnSchema) body: ApproveCustomerReturnInput, @Auditor() auditor: AuditActor) {
+    const approved = await this.returns.approve(actor, id, body.refundMethodId, auditor);
+    return withMessage(approved, `Retour ${approved.number} approuvé`);
+  }
+
+  @HttpCode(200)
+  @Post(":id/rejeter")
+  @Permissions("customer_returns.reject")
+  async reject(@Actor() actor: RequestActor, @ZParams(idParamSchema) { id }: IdParam, @ZBody(customerReturnReasonSchema) body: CustomerReturnReasonInput, @Auditor() auditor: AuditActor) {
+    const rejected = await this.returns.reject(actor, id, body.reason, auditor);
+    return withMessage(rejected, `Retour ${rejected.number} rejeté`);
+  }
+
+  @HttpCode(200)
+  @Post(":id/annuler")
+  @Permissions("customer_returns.cancel")
+  async cancel(@Actor() actor: RequestActor, @ZParams(idParamSchema) { id }: IdParam, @ZBody(customerReturnReasonSchema) body: CustomerReturnReasonInput, @Auditor() auditor: AuditActor) {
+    const cancelled = await this.returns.cancel(actor, id, body.reason, auditor);
+    return withMessage(cancelled, `Retour ${cancelled.number} annulé`);
   }
 }

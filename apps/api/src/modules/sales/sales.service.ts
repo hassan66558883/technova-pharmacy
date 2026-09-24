@@ -148,10 +148,10 @@ export function priceLine(input: { unitPrice: string; quantity: string; discount
   return { gross, discountAmount, taxAmount, lineTotal };
 }
 
-type TreasuryTarget = { kind: "CASH" | "BANK"; accountId: string } | null;
+export type TreasuryTarget = { kind: "CASH" | "BANK"; accountId: string } | null;
 
 /** Où va l'argent d'un encaissement au comptoir : le tiroir de la caisse pour les espèces, sinon le compte du mode. */
-function treasuryTargetOf(method: { kind: string; cashAccountId: string | null; bankAccountId: string | null }, registerCashAccountId: string | null): TreasuryTarget {
+export function treasuryTargetOf(method: { kind: string; cashAccountId: string | null; bankAccountId: string | null }, registerCashAccountId: string | null): TreasuryTarget {
   if (method.kind === "CASH" && registerCashAccountId) return { kind: "CASH", accountId: registerCashAccountId };
   if (method.cashAccountId) return { kind: "CASH", accountId: method.cashAccountId };
   if (method.bankAccountId) return { kind: "BANK", accountId: method.bankAccountId };

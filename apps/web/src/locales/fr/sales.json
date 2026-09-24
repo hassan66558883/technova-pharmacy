@@ -31,7 +31,10 @@
     "saleHasPayments": "Des règlements sont imputés sur {{sale}} : annulez-les d'abord.",
     "saleCancelNeedsApproval": "L'annulation de {{sale}} demande une approbation (délai de {{hours}} h dépassé ou session close).",
     "prescriptionLocked": "L'ordonnance {{prescription}} a déjà été délivrée : elle ne se modifie plus.",
-    "prescriptionNotCancellable": "L'ordonnance {{prescription}} ne peut plus être annulée."
+    "prescriptionNotCancellable": "L'ordonnance {{prescription}} ne peut plus être annulée.",
+    "returnExceedsSold": "{{product}} : {{returnable}} au plus peut encore revenir de ce lot.",
+    "refundMethodRequired": "Remboursement de {{amount}} : choisissez le mode de remboursement.",
+    "returnNotRequested": "Le retour {{number}} n'est plus en attente."
   },
   "sales": {
     "common": {
@@ -157,7 +160,8 @@
       "invoiced": "Facture {{number}} attribuée",
       "makeInvoice": "Émettre la facture",
       "noPayment": "Aucun encaissement.",
-      "returned": "{{qty}} retourné(s)"
+      "returned": "{{qty}} retourné(s)",
+      "makeReturn": "Faire un retour"
     },
     "document": {
       "ticket": "Ticket de caisse",

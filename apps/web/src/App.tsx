@@ -30,6 +30,7 @@ const RolesPage = page(() => import("@/pages/RolesPage"), "RolesPage");
 const PosPage = page(() => import("@/pages/sales/PosPage"), "PosPage");
 const RegistersPage = page(() => import("@/pages/sales/RegistersPage"), "RegistersPage");
 const SalesPage = page(() => import("@/pages/sales/SalesPage"), "SalesPage");
+const ReturnsPage = page(() => import("@/pages/sales/ReturnsPage"), "ReturnsPage");
 const PrescriptionsPage = page(() => import("@/pages/sales/PrescriptionsPage"), "PrescriptionsPage");
 const SaleDocumentPage = page(() => import("@/pages/sales/SaleDocumentPage"), "SaleDocumentPage");
 const SettingsPage = page(() => import("@/pages/SettingsPage"), "SettingsPage");
@@ -152,6 +153,7 @@ export default function App() {
             <Route path="/caisse" element={guarded(["pos.sell"], <PosPage />, { feature: "POS" })} />
             <Route path="/caisse/postes" element={guarded(["pos.view"], <RegistersPage />, { feature: "POS" })} />
             <Route path="/ordonnances" element={guarded(["prescriptions.view"], <PrescriptionsPage />, { feature: "PRESCRIPTIONS" })} />
+            <Route path="/retours" element={guarded(["customer_returns.view"], <ReturnsPage />, { feature: "RETURNS" })} />
             <Route path="/ventes" element={guarded(["sales.view"], <SalesPage />, { feature: "POS" })} />
             <Route path="/ventes/:id/imprimer" element={guarded(["sales.view"], <SaleDocumentPage />, { feature: "POS" })} />
             <Route path="/finance/paiements" element={guarded(["payments.view"], <PaymentsPage />)} />

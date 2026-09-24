@@ -1,6 +1,6 @@
 import { SALE_PAYMENT_STATUSES, SALE_STATUSES, money } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, FileText, Printer } from "lucide-react";
+import { Ban, FileText, Printer, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -118,7 +118,7 @@ function SalesTab() {
 
 export function SaleDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
   const { t } = useTranslation();
-  const { can, user } = useAuth();
+  const { can, hasFeature, user } = useAuth();
   const currency = user?.tenantCurrency ?? "XAF";
   const navigate = useNavigate();
   const toast = useToast();
@@ -161,6 +161,9 @@ export function SaleDetailModal({ id, onClose }: { id: string; onClose: () => vo
           <>
             {can("sales.cancel") && data.status === "COMPLETED" ? (
               <Button variant="danger" icon={<Ban className="size-4" aria-hidden />} onClick={() => { setError(null); setCancelling(true); }}>{t("sales.detail.cancel")}</Button>
+            ) : null}
+            {can("customer_returns.create") && hasFeature("RETURNS") && data.status === "COMPLETED" ? (
+              <Button variant="secondary" icon={<Undo2 className="size-4" aria-hidden />} onClick={() => navigate(`/retours?vente=${id}`)}>{t("sales.detail.makeReturn")}</Button>
             ) : null}
             <span className="flex-1" />
             <Button variant="secondary" icon={<Printer className="size-4" aria-hidden />} onClick={() => navigate(`/ventes/${id}/imprimer`)}>{t("sales.document.printTicket")}</Button>

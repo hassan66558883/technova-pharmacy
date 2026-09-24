@@ -31,7 +31,10 @@
     "saleHasPayments": "Payments are applied to {{sale}}: cancel them first.",
     "saleCancelNeedsApproval": "Cancelling {{sale}} requires approval ({{hours}} h window passed or session closed).",
     "prescriptionLocked": "Prescription {{prescription}} has already been dispensed: it can no longer be edited.",
-    "prescriptionNotCancellable": "Prescription {{prescription}} can no longer be cancelled."
+    "prescriptionNotCancellable": "Prescription {{prescription}} can no longer be cancelled.",
+    "returnExceedsSold": "{{product}}: at most {{returnable}} can still come back from this batch.",
+    "refundMethodRequired": "Refund of {{amount}}: choose the refund method.",
+    "returnNotRequested": "Return {{number}} is no longer pending."
   },
   "sales": {
     "common": {
@@ -157,7 +160,8 @@
       "invoiced": "Invoice {{number}} issued",
       "makeInvoice": "Issue the invoice",
       "noPayment": "No payment.",
-      "returned": "{{qty}} returned"
+      "returned": "{{qty}} returned",
+      "makeReturn": "Record a return"
     },
     "document": {
       "ticket": "Till receipt",

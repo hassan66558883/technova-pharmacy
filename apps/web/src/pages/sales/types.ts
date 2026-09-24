@@ -188,3 +188,59 @@ export interface PrescriptionRow {
   items: PrescriptionItemRow[];
   sales: Array<{ id: string; number: string; soldAt: string; status: string; total: string }>;
 }
+
+export interface CustomerReturnRow {
+  id: string;
+  number: string;
+  status: "REQUESTED" | "APPROVED" | "REJECTED" | "CANCELLED";
+  reason: string;
+  notes: string | null;
+  totalValue: string;
+  refundAmount: string;
+  refundMethod: { id: string; code: string; name: string; kind: string } | null;
+  rejectedReason: string | null;
+  approvedAt: string | null;
+  createdAt: string;
+  branch: RefLite;
+  warehouse: RefLite;
+  customer: RefLite | null;
+  sale: { id: string; number: string; soldAt: string; status: string; total: string; balance: string; amountPaid: string; returnedAmount: string };
+  items: Array<{
+    id: string;
+    productName: string;
+    productCode: string;
+    batchNumber: string;
+    expiresAt: string;
+    quantity: string;
+    unitPrice: string;
+    lineTotal: string;
+    condition: "RESALABLE" | "DAMAGED" | "EXPIRED";
+    reason: string | null;
+  }>;
+}
+
+export interface ReturnableSale {
+  id: string;
+  number: string;
+  status: string;
+  soldAt: string;
+  customer: RefLite | null;
+  walkInName: string | null;
+  total: string;
+  balance: string;
+  amountPaid: string;
+  returnedAmount: string;
+  lines: Array<{
+    saleItemBatchId: string;
+    productId: string;
+    productCode: string;
+    productName: string;
+    batchNumber: string;
+    expiresAt: string;
+    sold: string;
+    returned: string;
+    pending: string;
+    returnable: string;
+    unitPrice: string;
+  }>;
+}

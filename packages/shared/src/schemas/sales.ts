@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PRESCRIPTION_STATUSES, SALE_PAYMENT_STATUSES, SALE_STATUSES } from "../constants/statuses.js";
+import { CUSTOMER_RETURN_STATUSES, PRESCRIPTION_STATUSES, RETURN_CONDITIONS, SALE_PAYMENT_STATUSES, SALE_STATUSES } from "../constants/statuses.js";
 import { booleanQuery, codeSchema, dateOnlySchema, dateRangeSchema, nonNegativeMoneySchema, paginationSchema, percentSchema, positiveMoneySchema, positiveQuantitySchema, uuidSchema } from "./common.js";
 
 /**
@@ -166,3 +166,41 @@ export type ListPrescriptionsQuery = z.infer<typeof listPrescriptionsSchema>;
 
 export const cancelPrescriptionSchema = z.object({ reason: z.string().trim().min(3).max(500) });
 export type CancelPrescriptionInput = z.infer<typeof cancelPrescriptionSchema>;
+
+// --- Retours clients ---------------------------------------------------------
+
+export const customerReturnLineSchema = z.object({
+  /** Le lot servi par la vente d'origine : c'est lui qui revient. */
+  saleItemBatchId: uuidSchema,
+  quantity: positiveQuantitySchema,
+  condition: z.enum(RETURN_CONDITIONS).default("RESALABLE"),
+  reason: z.string().trim().max(300).nullish(),
+});
+export type CustomerReturnLineInput = z.infer<typeof customerReturnLineSchema>;
+
+export const createCustomerReturnSchema = z
+  .object({
+    saleId: uuidSchema,
+    reason: z.string().trim().min(3).max(500),
+    notes: z.string().trim().max(1000).nullish(),
+    items: z.array(customerReturnLineSchema).min(1, "Au moins une ligne").max(200),
+  })
+  .refine((v) => new Set(v.items.map((i) => i.saleItemBatchId)).size === v.items.length, { message: "Un lot apparaît deux fois", path: ["items"] });
+export type CreateCustomerReturnInput = z.infer<typeof createCustomerReturnSchema>;
+
+export const approveCustomerReturnSchema = z.object({
+  /** Obligatoire quand le retour dépasse ce que le client doit encore : il faut rendre de l'argent. */
+  refundMethodId: uuidSchema.nullish(),
+});
+export type ApproveCustomerReturnInput = z.infer<typeof approveCustomerReturnSchema>;
+
+export const listCustomerReturnsSchema = paginationSchema.merge(dateRangeSchema).extend({
+  branchId: uuidSchema.optional(),
+  saleId: uuidSchema.optional(),
+  customerId: uuidSchema.optional(),
+  status: z.enum(CUSTOMER_RETURN_STATUSES).optional(),
+});
+export type ListCustomerReturnsQuery = z.infer<typeof listCustomerReturnsSchema>;
+
+export const customerReturnReasonSchema = z.object({ reason: z.string().trim().min(3).max(500) });
+export type CustomerReturnReasonInput = z.infer<typeof customerReturnReasonSchema>;

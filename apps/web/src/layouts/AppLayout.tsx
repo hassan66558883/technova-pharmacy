@@ -83,7 +83,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { to: "/caisse", labelKey: "nav.pos", icon: ShoppingBag, permissions: ["pos.sell"], feature: "POS", ready: true },
       { to: "/ventes", labelKey: "nav.sales", icon: Receipt, permissions: ["sales.view"], feature: "POS", ready: true },
       { to: "/ordonnances", labelKey: "nav.prescriptions", icon: ClipboardPlus, permissions: ["prescriptions.view"], feature: "PRESCRIPTIONS", ready: true },
-      { to: "/retours", labelKey: "nav.customerReturns", icon: Undo2, permissions: ["customer_returns.view"], feature: "RETURNS" },
+      { to: "/retours", labelKey: "nav.customerReturns", icon: Undo2, permissions: ["customer_returns.view"], feature: "RETURNS", ready: true },
       { to: "/clients", labelKey: "nav.customers", icon: Store, permissions: ["customers.view"], feature: "CUSTOMERS", ready: true },
       { to: "/scan", labelKey: "nav.scan", icon: ScanLine, permissions: ["products.view"], feature: "PRODUCTS", ready: true },
     ],
