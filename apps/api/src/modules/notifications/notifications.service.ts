@@ -1,6 +1,8 @@
 import { Injectable } from "@nestjs/common";
 import type { RequestActor } from "../../core/context.js";
 import { prisma, type DbClient } from "../../core/db.js";
+import { loadEntitlements } from "../../core/license.js";
+import { SettingsService } from "../settings/settings.service.js";
 import { MailService } from "./mail.service.js";
 import { SmsService } from "./sms.service.js";
 
@@ -34,9 +36,15 @@ export interface NotifyInput {
   entityId?: string;
   /** Une alerte par (type, entité, jour) : le même manque de stock n'est pas répété chaque heure. */
   dedupKey?: string;
-  /** Canaux externes en plus de la notification interne. */
+  /**
+   * Canaux externes en plus de la notification interne. Absent : les alertes
+   * « warning » et « critical » partent sur les canaux que la pharmacie a
+   * activés. Dans tous les cas il faut la fonctionnalité EXTERNAL_ALERTS.
+   */
   channels?: Array<"EMAIL" | "SMS">;
 }
+
+type ExternalChannel = "EMAIL" | "SMS";
 
 /**
  * Notifications. La notification interne est la source de vérité ; les
@@ -47,7 +55,26 @@ export class NotificationsService {
   constructor(
     private readonly mail: MailService,
     private readonly sms: SmsService,
+    private readonly settings: SettingsService,
   ) {}
+
+  /**
+   * Les canaux externes d'une alerte : ceux demandés (ou, à défaut, tous ceux
+   * que la pharmacie a activés pour une alerte non informative), seulement si
+   * son plan comprend les alertes externes (§19).
+   */
+  async externalChannels(db: DbClient, tenantId: string, input: Pick<NotifyInput, "channels" | "severity">): Promise<ExternalChannel[]> {
+    const wanted: ExternalChannel[] | null = input.channels ?? ((input.severity ?? "info") === "info" ? [] : null);
+    if (wanted && wanted.length === 0) return [];
+    const { features } = await loadEntitlements(tenantId);
+    if (!features.includes("EXTERNAL_ALERTS")) return [];
+    const [email, sms] = await Promise.all([
+      this.settings.getBoolean(db, tenantId, "notifications.emailEnabled"),
+      this.settings.getBoolean(db, tenantId, "notifications.smsEnabled"),
+    ]);
+    const enabled: ExternalChannel[] = [...(email ? (["EMAIL"] as const) : []), ...(sms ? (["SMS"] as const) : [])];
+    return wanted ? wanted.filter((c) => enabled.includes(c)) : enabled;
+  }
 
   async notify(db: DbClient, input: NotifyInput): Promise<number> {
     let userIds = input.userIds ?? [];
@@ -68,7 +95,7 @@ export class NotificationsService {
     }
     if (userIds.length === 0) return 0;
 
-    let created = 0;
+    const reached: string[] = [];
     for (const userId of userIds) {
       const dedupKey = input.dedupKey ? `${input.dedupKey}:${userId}` : null;
       if (dedupKey) {
@@ -90,11 +117,15 @@ export class NotificationsService {
           dedupKey,
         },
       });
-      created += 1;
+      reached.push(userId);
     }
 
-    if (input.channels?.length) void this.dispatchExternal(input, userIds);
-    return created;
+    // Seules les alertes réellement créées partent au-dehors : un doublon du jour ne renvoie pas de courriel.
+    if (reached.length) {
+      const channels = await this.externalChannels(db, input.tenantId, input);
+      if (channels.length) void this.dispatchExternal({ ...input, channels }, reached).catch(() => undefined);
+    }
+    return reached.length;
   }
 
   private async dispatchExternal(input: NotifyInput, userIds: string[]): Promise<void> {

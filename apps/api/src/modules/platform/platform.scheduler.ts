@@ -75,7 +75,7 @@ export class PlatformScheduler {
                   severity: days <= 3 ? "critical" : "warning",
                   title: license.status === "TRIAL" ? `Votre période d'essai se termine dans ${days} jour(s)` : `Votre abonnement expire dans ${days} jour(s)`,
                   body: "Contactez TECHNOTCHAD pour renouveler et éviter le passage en lecture seule.",
-                  link: "/compte/abonnement",
+                  link: "/abonnement",
                   dedupKey,
                 },
               });
