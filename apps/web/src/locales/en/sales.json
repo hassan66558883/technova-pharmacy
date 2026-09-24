@@ -29,7 +29,9 @@
     "saleCancelled": "Sale {{sale}} is cancelled.",
     "saleHasReturns": "Sale {{sale}} has returns: it can no longer be cancelled.",
     "saleHasPayments": "Payments are applied to {{sale}}: cancel them first.",
-    "saleCancelNeedsApproval": "Cancelling {{sale}} requires approval ({{hours}} h window passed or session closed)."
+    "saleCancelNeedsApproval": "Cancelling {{sale}} requires approval ({{hours}} h window passed or session closed).",
+    "prescriptionLocked": "Prescription {{prescription}} has already been dispensed: it can no longer be edited.",
+    "prescriptionNotCancellable": "Prescription {{prescription}} can no longer be cancelled."
   },
   "sales": {
     "common": {
@@ -97,7 +99,17 @@
       "clear": "Clear",
       "checkout": "Collect",
       "doneTitle": "Sale {{number}} recorded",
-      "nextSale": "Next sale"
+      "nextSale": "Next sale",
+      "rxPick": "Dispense a prescription",
+      "rxSearch": "Patient, doctor or number",
+      "rxNone": "No prescription to dispense.",
+      "rxLines_one": "{{count}} line to serve",
+      "rxLines_other": "{{count}} lines to serve",
+      "rxLinked": "Prescription {{number}}",
+      "rxUnlink": "Detach the prescription",
+      "rxRemaining": "{{qty}} left on the prescription",
+      "rxUnmatched": "Some lines are not linked to the catalogue or have no stock: add them by hand.",
+      "allergies": "Allergies: {{allergies}}"
     },
     "sessions": {
       "closedTitle": "No open session",

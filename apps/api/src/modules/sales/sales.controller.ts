@@ -1,6 +1,14 @@
 import { Controller, Get, HttpCode, Patch, Post } from "@nestjs/common";
 import {
+  cancelPrescriptionSchema,
   cancelSaleSchema,
+  createPrescriptionSchema,
+  listPrescriptionsSchema,
+  updatePrescriptionSchema,
+  type CancelPrescriptionInput,
+  type CreatePrescriptionInput,
+  type ListPrescriptionsQuery,
+  type UpdatePrescriptionInput,
   closePosSessionSchema,
   createCashRegisterSchema,
   createSaleSchema,
@@ -24,9 +32,10 @@ import {
 } from "@technova/shared";
 import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
-import { Actor, Auditor, Permissions, RequireFeature, ZBody, ZParams, ZQuery } from "../../core/http/decorators.js";
+import { Actor, AnyPermission, Auditor, Permissions, RequireFeature, ZBody, ZParams, ZQuery } from "../../core/http/decorators.js";
 import { paginated, withMessage } from "../../core/http/transform.interceptor.js";
 import { PosService } from "./pos.service.js";
+import { PrescriptionsService } from "./prescriptions.service.js";
 import { SalesService } from "./sales.service.js";
 
 type IdParam = { id: string };
@@ -151,5 +160,47 @@ export class SalesController {
   async cancel(@Actor() actor: RequestActor, @ZParams(idParamSchema) { id }: IdParam, @ZBody(cancelSaleSchema) body: CancelSaleInput, @Auditor() auditor: AuditActor) {
     const sale = await this.sales.cancel(actor, id, body.reason, auditor);
     return withMessage(sale, `Vente ${sale.number} annulée`);
+  }
+}
+
+/** Les ordonnances : enregistrement, consultation, modification avant délivrance, annulation. */
+@Controller("ordonnances")
+@RequireFeature("PRESCRIPTIONS")
+export class PrescriptionsController {
+  constructor(private readonly prescriptions: PrescriptionsService) {}
+
+  @Get()
+  @AnyPermission("prescriptions.view", "pos.sell")
+  async list(@Actor() actor: RequestActor, @ZQuery(listPrescriptionsSchema) query: ListPrescriptionsQuery) {
+    const { data, total } = await this.prescriptions.list(actor, query);
+    return paginated(data, { page: query.page, pageSize: query.pageSize, total });
+  }
+
+  @Get(":id")
+  @AnyPermission("prescriptions.view", "pos.sell")
+  get(@Actor() actor: RequestActor, @ZParams(idParamSchema) { id }: IdParam) {
+    return this.prescriptions.get(actor, id);
+  }
+
+  @Post()
+  @Permissions("prescriptions.create")
+  async create(@Actor() actor: RequestActor, @ZBody(createPrescriptionSchema) body: CreatePrescriptionInput, @Auditor() auditor: AuditActor) {
+    const created = await this.prescriptions.create(actor, body, auditor);
+    return withMessage(created, `Ordonnance ${created.number} enregistrée`);
+  }
+
+  @Patch(":id")
+  @Permissions("prescriptions.update")
+  async update(@Actor() actor: RequestActor, @ZParams(idParamSchema) { id }: IdParam, @ZBody(updatePrescriptionSchema) body: UpdatePrescriptionInput, @Auditor() auditor: AuditActor) {
+    const updated = await this.prescriptions.update(actor, id, body, auditor);
+    return withMessage(updated, `Ordonnance ${updated.number} modifiée`);
+  }
+
+  @HttpCode(200)
+  @Post(":id/annuler")
+  @Permissions("prescriptions.cancel")
+  async cancel(@Actor() actor: RequestActor, @ZParams(idParamSchema) { id }: IdParam, @ZBody(cancelPrescriptionSchema) body: CancelPrescriptionInput, @Auditor() auditor: AuditActor) {
+    const cancelled = await this.prescriptions.cancel(actor, id, body.reason, auditor);
+    return withMessage(cancelled, `Ordonnance ${cancelled.number} annulée`);
   }
 }

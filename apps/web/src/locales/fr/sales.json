@@ -29,7 +29,9 @@
     "saleCancelled": "La vente {{sale}} est annulée.",
     "saleHasReturns": "La vente {{sale}} a des retours : elle ne s'annule plus.",
     "saleHasPayments": "Des règlements sont imputés sur {{sale}} : annulez-les d'abord.",
-    "saleCancelNeedsApproval": "L'annulation de {{sale}} demande une approbation (délai de {{hours}} h dépassé ou session close)."
+    "saleCancelNeedsApproval": "L'annulation de {{sale}} demande une approbation (délai de {{hours}} h dépassé ou session close).",
+    "prescriptionLocked": "L'ordonnance {{prescription}} a déjà été délivrée : elle ne se modifie plus.",
+    "prescriptionNotCancellable": "L'ordonnance {{prescription}} ne peut plus être annulée."
   },
   "sales": {
     "common": {
@@ -97,7 +99,17 @@
       "clear": "Vider",
       "checkout": "Encaisser",
       "doneTitle": "Vente {{number}} enregistrée",
-      "nextSale": "Vente suivante"
+      "nextSale": "Vente suivante",
+      "rxPick": "Délivrer une ordonnance",
+      "rxSearch": "Patient, médecin ou numéro",
+      "rxNone": "Aucune ordonnance à délivrer.",
+      "rxLines_one": "{{count}} ligne à servir",
+      "rxLines_other": "{{count}} lignes à servir",
+      "rxLinked": "Ordonnance {{number}}",
+      "rxUnlink": "Détacher l'ordonnance",
+      "rxRemaining": "reste {{qty}} sur l'ordonnance",
+      "rxUnmatched": "Certaines lignes ne sont pas liées au catalogue ou n'ont pas de stock : ajoutez-les à la main.",
+      "allergies": "Allergies : {{allergies}}"
     },
     "sessions": {
       "closedTitle": "Aucune session ouverte",

@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { SALE_PAYMENT_STATUSES, SALE_STATUSES } from "../constants/statuses.js";
-import { booleanQuery, codeSchema, dateRangeSchema, nonNegativeMoneySchema, paginationSchema, percentSchema, positiveMoneySchema, positiveQuantitySchema, uuidSchema } from "./common.js";
+import { PRESCRIPTION_STATUSES, SALE_PAYMENT_STATUSES, SALE_STATUSES } from "../constants/statuses.js";
+import { booleanQuery, codeSchema, dateOnlySchema, dateRangeSchema, nonNegativeMoneySchema, paginationSchema, percentSchema, positiveMoneySchema, positiveQuantitySchema, uuidSchema } from "./common.js";
 
 /**
  * Comptoir (§13) : postes de caisse, sessions, ventes. Les montants d'une vente
@@ -113,3 +113,56 @@ export type ListSalesQuery = z.infer<typeof listSalesSchema>;
 
 export const cancelSaleSchema = z.object({ reason: z.string().trim().min(3).max(500) });
 export type CancelSaleInput = z.infer<typeof cancelSaleSchema>;
+
+// --- Ordonnances ---------------------------------------------------------------
+
+export const prescriptionItemSchema = z.object({
+  /** Le produit du catalogue quand il est connu ; sinon le libellé prescrit seul. */
+  productId: uuidSchema.nullish(),
+  medicationName: z.string().trim().min(2).max(160).optional(),
+  dosage: z.string().trim().max(80).nullish(),
+  frequency: z.string().trim().max(160).nullish(),
+  durationDays: z.coerce.number().int().min(1).max(3650).nullish(),
+  quantityPrescribed: positiveQuantitySchema,
+  instructions: z.string().trim().max(500).nullish(),
+});
+export type PrescriptionItemInput = z.infer<typeof prescriptionItemSchema>;
+
+const prescriptionFields = {
+  customerId: uuidSchema.nullish(),
+  patientName: z.string().trim().min(2).max(120).optional(),
+  patientPhone: z.string().trim().max(40).nullish(),
+  patientBirthDate: dateOnlySchema.nullish(),
+  doctorName: z.string().trim().min(2).max(120),
+  doctorLicenseNumber: z.string().trim().max(60).nullish(),
+  doctorPhone: z.string().trim().max(40).nullish(),
+  facility: z.string().trim().max(160).nullish(),
+  prescribedAt: dateOnlySchema,
+  validUntil: dateOnlySchema.nullish(),
+  notes: z.string().trim().max(1000).nullish(),
+  items: z.array(prescriptionItemSchema).min(1, "Au moins une ligne").max(50),
+};
+
+const prescriptionRefinements = <T extends { customerId?: string | null; patientName?: string; prescribedAt: string; validUntil?: string | null; items: PrescriptionItemInput[] }>(schema: z.ZodType<T>) =>
+  schema
+    .refine((v) => Boolean(v.customerId) || Boolean(v.patientName), { message: "Indiquez le patient ou un client", path: ["patientName"] })
+    .refine((v) => !v.validUntil || v.validUntil >= v.prescribedAt, { message: "La validité précède la prescription", path: ["validUntil"] })
+    .refine((v) => v.items.every((i) => Boolean(i.productId) || Boolean(i.medicationName)), { message: "Chaque ligne nomme un médicament", path: ["items"] });
+
+export const createPrescriptionSchema = prescriptionRefinements(z.object({ branchId: uuidSchema.optional(), ...prescriptionFields }));
+export type CreatePrescriptionInput = z.infer<typeof createPrescriptionSchema>;
+
+export const updatePrescriptionSchema = prescriptionRefinements(z.object(prescriptionFields));
+export type UpdatePrescriptionInput = z.infer<typeof updatePrescriptionSchema>;
+
+export const listPrescriptionsSchema = paginationSchema.merge(dateRangeSchema).extend({
+  branchId: uuidSchema.optional(),
+  customerId: uuidSchema.optional(),
+  status: z.enum(PRESCRIPTION_STATUSES).optional(),
+  /** Seulement ce qui peut encore se délivrer aujourd'hui (ouverte ou partielle, non expirée). */
+  dispensable: booleanQuery(false),
+});
+export type ListPrescriptionsQuery = z.infer<typeof listPrescriptionsSchema>;
+
+export const cancelPrescriptionSchema = z.object({ reason: z.string().trim().min(3).max(500) });
+export type CancelPrescriptionInput = z.infer<typeof cancelPrescriptionSchema>;

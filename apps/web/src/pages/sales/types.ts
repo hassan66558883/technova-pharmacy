@@ -149,3 +149,42 @@ export interface SaleDocument {
   settings: { taxLabel: string; pricesIncludeTax: boolean };
   sale: Sale;
 }
+
+export interface PrescriptionItemRow {
+  id: string;
+  productId: string | null;
+  productCode: string | null;
+  productName: string | null;
+  salePrice: string | null;
+  medicationName: string;
+  dosage: string | null;
+  frequency: string | null;
+  durationDays: number | null;
+  quantityPrescribed: string;
+  quantityDispensed: string;
+  quantityRemaining: string;
+  instructions: string | null;
+}
+
+export interface PrescriptionRow {
+  id: string;
+  number: string;
+  status: "OPEN" | "PARTIALLY_DISPENSED" | "DISPENSED" | "CANCELLED";
+  expired: boolean;
+  dispensable: boolean;
+  branch: RefLite;
+  customer: (RefLite & { phone: string | null; allergies: string | null }) | null;
+  patientName: string;
+  patientPhone: string | null;
+  patientBirthDate: string | null;
+  doctorName: string;
+  doctorLicenseNumber: string | null;
+  doctorPhone: string | null;
+  facility: string | null;
+  prescribedAt: string;
+  validUntil: string | null;
+  notes: string | null;
+  createdAt: string;
+  items: PrescriptionItemRow[];
+  sales: Array<{ id: string; number: string; soldAt: string; status: string; total: string }>;
+}

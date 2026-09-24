@@ -1,6 +1,6 @@
 import { money, quantity } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Banknote, Lock, Minus, Plus, Printer, Search, ShoppingBag, Trash2, Unlock, X } from "lucide-react";
+import { Banknote, ClipboardPlus, Lock, Minus, Plus, Printer, Search, ShoppingBag, Trash2, Unlock, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -18,7 +18,7 @@ import { useToast } from "@/contexts/ToastContext";
 import { api, apiList } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
 import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/utils/format";
-import type { CashRegisterRow, PaymentMethodLite, PosProduct, PosSessionRow, Sale } from "./types";
+import type { CashRegisterRow, PaymentMethodLite, PosProduct, PosSessionRow, PrescriptionRow, Sale } from "./types";
 
 const REGISTER_KEY = "technova.pos.register";
 
@@ -39,9 +39,14 @@ function saveRegister(id: string) {
 }
 
 interface CartLine {
+  /** Produit, ou produit + ligne d'ordonnance : une même molécule peut venir des deux. */
+  key: string;
   product: PosProduct;
   quantity: string;
   discountPercent: string;
+  prescriptionItemId?: string;
+  /** Quantité restant à délivrer sur la ligne d'ordonnance. */
+  prescriptionRemaining?: string;
 }
 
 interface PaymentLine {
@@ -136,7 +141,7 @@ export function PosPage() {
       {session.isLoading ? (
         <PageLoader />
       ) : session.data ? (
-        <Counter registerId={registerId} session={session.data} currency={currency} customersEnabled={hasFeature("CUSTOMERS")} />
+        <Counter registerId={registerId} session={session.data} currency={currency} customersEnabled={hasFeature("CUSTOMERS")} prescriptionsEnabled={hasFeature("PRESCRIPTIONS")} />
       ) : (
         <OpenSessionCard registerId={registerId} currency={currency} />
       )}
@@ -174,7 +179,7 @@ function OpenSessionCard({ registerId, currency }: { registerId: string; currenc
   );
 }
 
-function Counter({ registerId, session, currency, customersEnabled }: { registerId: string; session: PosSessionRow; currency: string; customersEnabled: boolean }) {
+function Counter({ registerId, session, currency, customersEnabled, prescriptionsEnabled }: { registerId: string; session: PosSessionRow; currency: string; customersEnabled: boolean; prescriptionsEnabled: boolean }) {
   const { t } = useTranslation();
   const { can } = useAuth();
   const toast = useToast();
@@ -193,6 +198,8 @@ function Counter({ registerId, session, currency, customersEnabled }: { register
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Sale | null>(null);
   const [closing, setClosing] = useState(false);
+  const [prescription, setPrescription] = useState<PrescriptionRow | null>(null);
+  const [pickingRx, setPickingRx] = useState(false);
 
   useEffect(() => {
     const handle = setTimeout(() => setDebounced(term.trim()), 200);
@@ -238,9 +245,9 @@ function Counter({ registerId, session, currency, customersEnabled }: { register
       return;
     }
     setCart((current) => {
-      const existing = current.find((l) => l.product.id === product.id);
-      if (existing) return current.map((l) => (l.product.id === product.id ? { ...l, quantity: String(Number(l.quantity) + 1) } : l));
-      return [...current, { product, quantity: "1", discountPercent: customer ? String(Number(customer.discountPercent)) : "0" }];
+      const existing = current.find((l) => l.key === product.id);
+      if (existing) return current.map((l) => (l.key === product.id ? { ...l, quantity: String(Number(l.quantity) + 1) } : l));
+      return [...current, { key: product.id, product, quantity: "1", discountPercent: customer ? String(Number(customer.discountPercent)) : "0" }];
     });
     setTerm("");
     setDebounced("");
@@ -256,7 +263,7 @@ function Counter({ registerId, session, currency, customersEnabled }: { register
     else if (list.length === 1) addProduct(list[0]!);
   };
 
-  const updateLine = (productId: string, patch: Partial<CartLine>) => setCart((c) => c.map((l) => (l.product.id === productId ? { ...l, ...patch } : l)));
+  const updateLine = (key: string, patch: Partial<CartLine>) => setCart((c) => c.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const reset = () => {
     setCart([]);
     setCustomer(null);
@@ -265,8 +272,26 @@ function Counter({ registerId, session, currency, customersEnabled }: { register
     setPayments([]);
     setTendered("");
     setWithInvoice(false);
+    setPrescription(null);
     setError(null);
     searchRef.current?.focus();
+  };
+
+  /** Ajoute au panier, au prix du comptoir, ce qui reste à délivrer sur chaque ligne liée au catalogue. */
+  const loadPrescription = async (rx: PrescriptionRow) => {
+    setPickingRx(false);
+    setPrescription(rx);
+    const lines: CartLine[] = [];
+    for (const item of rx.items) {
+      if (!item.productId || !item.productCode || !(Number(item.quantityRemaining) > 0)) continue;
+      const found = await api<PosProduct[]>("/caisse/produits", { query: { registerId, q: item.productCode } }).catch(() => []);
+      const product = found.find((p) => p.id === item.productId);
+      if (!product) continue;
+      const qty = Math.min(Number(item.quantityRemaining), Math.max(Number(product.available), 0));
+      lines.push({ key: `${product.id}:${item.id}`, product, quantity: String(qty > 0 ? qty : item.quantityRemaining), discountPercent: "0", prescriptionItemId: item.id, prescriptionRemaining: item.quantityRemaining });
+    }
+    setCart((current) => [...current.filter((l) => !l.prescriptionItemId), ...lines]);
+    if (lines.length < rx.items.filter((i) => Number(i.quantityRemaining) > 0).length) toast.info(t("sales.pos.rxUnmatched"));
   };
 
   const submit = useMutation({
@@ -277,7 +302,13 @@ function Counter({ registerId, session, currency, customersEnabled }: { register
           registerId,
           customerId: customer?.id ?? null,
           walkInName: customer ? null : walkInName.trim() || null,
-          items: cart.map((l) => ({ productId: l.product.id, quantity: quantity.normalize(l.quantity), ...(Number(l.discountPercent) > 0 ? { discountPercent: Number(l.discountPercent).toFixed(2) } : { discountPercent: "0.00" }) })),
+          prescriptionId: prescription?.id ?? null,
+          items: cart.map((l) => ({
+            productId: l.product.id,
+            quantity: quantity.normalize(l.quantity),
+            discountPercent: Number(l.discountPercent) > 0 ? Number(l.discountPercent).toFixed(2) : "0.00",
+            ...(l.prescriptionItemId ? { prescriptionItemId: l.prescriptionItemId } : {}),
+          })),
           payments: payments.filter((p) => Number(p.amount) > 0).map((p) => ({ paymentMethodId: p.methodId, amount: Number(p.amount).toFixed(2), reference: p.reference.trim() || null })),
           ...(tendered && money.isPositive(cashPaid) ? { amountTendered: Number(tendered).toFixed(2) } : {}),
           withInvoice,
@@ -364,16 +395,16 @@ function Counter({ registerId, session, currency, customersEnabled }: { register
           ) : (
             <ul className="divide-ink-100 divide-y">
               {lines.map(({ line, estimate }) => (
-                <li key={line.product.id} className="grid items-center gap-3 p-3 sm:grid-cols-[minmax(0,1fr)_9rem_6rem_7rem_auto]">
+                <li key={line.key} className="grid items-center gap-3 p-3 sm:grid-cols-[minmax(0,1fr)_9rem_6rem_7rem_auto]">
                   <div className="min-w-0">
                     <p className="text-ink-900 truncate font-medium">{line.product.name}</p>
                     <p className="text-ink-500 text-xs">
                       {formatMoney(line.product.salePrice, currency)} · {t("sales.pos.available", { qty: formatQuantity(line.product.available) })}
-                      {line.product.requiresPrescription ? ` · ${t("sales.pos.rxHint")}` : ""}
+                      {line.prescriptionItemId ? ` · ${t("sales.pos.rxRemaining", { qty: formatQuantity(line.prescriptionRemaining) })}` : line.product.requiresPrescription ? ` · ${t("sales.pos.rxHint")}` : ""}
                     </p>
                   </div>
                   <div className="flex items-center gap-1">
-                    <IconButton label={t("sales.pos.less")} icon={<Minus className="size-4" aria-hidden />} onClick={() => updateLine(line.product.id, { quantity: String(Math.max(1, Number(line.quantity) - 1)) })} />
+                    <IconButton label={t("sales.pos.less")} icon={<Minus className="size-4" aria-hidden />} onClick={() => updateLine(line.key, { quantity: String(Math.max(1, Number(line.quantity) - 1)) })} />
                     <input
                       type="number"
                       inputMode="decimal"
@@ -381,10 +412,10 @@ function Counter({ registerId, session, currency, customersEnabled }: { register
                       step="1"
                       aria-label={t("sales.common.quantity")}
                       value={line.quantity}
-                      onChange={(e) => updateLine(line.product.id, { quantity: e.target.value })}
+                      onChange={(e) => updateLine(line.key, { quantity: e.target.value })}
                       className={`tabular border-ink-200 w-16 rounded-lg border bg-transparent px-2 py-1.5 text-center ${Number(line.quantity) > Number(line.product.available) ? "border-bad-500 text-bad-700" : ""}`}
                     />
-                    <IconButton label={t("sales.pos.more")} icon={<Plus className="size-4" aria-hidden />} onClick={() => updateLine(line.product.id, { quantity: String(Number(line.quantity) + 1) })} />
+                    <IconButton label={t("sales.pos.more")} icon={<Plus className="size-4" aria-hidden />} onClick={() => updateLine(line.key, { quantity: String(Number(line.quantity) + 1) })} />
                   </div>
                   <label className="flex items-center gap-1 text-xs">
                     <input
@@ -395,13 +426,13 @@ function Counter({ registerId, session, currency, customersEnabled }: { register
                       step="0.5"
                       aria-label={t("sales.common.discountPercent")}
                       value={line.discountPercent}
-                      onChange={(e) => updateLine(line.product.id, { discountPercent: e.target.value })}
+                      onChange={(e) => updateLine(line.key, { discountPercent: e.target.value })}
                       className="tabular border-ink-200 w-14 rounded-lg border bg-transparent px-2 py-1.5 text-end"
                     />
                     %
                   </label>
                   <p className="tabular text-ink-900 text-end font-semibold">{formatMoney(estimate.total, currency)}</p>
-                  <IconButton label={t("common.delete")} icon={<Trash2 className="size-4" aria-hidden />} onClick={() => setCart((c) => c.filter((l) => l.product.id !== line.product.id))} />
+                  <IconButton label={t("common.delete")} icon={<Trash2 className="size-4" aria-hidden />} onClick={() => setCart((c) => c.filter((l) => l.key !== line.key))} />
                 </li>
               ))}
             </ul>
@@ -410,6 +441,23 @@ function Counter({ registerId, session, currency, customersEnabled }: { register
       </div>
 
       <aside className="flex flex-col gap-4">
+        {prescriptionsEnabled ? (
+          <div className="card flex flex-col gap-2 p-4">
+            {prescription ? (
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 text-sm">
+                  <p className="text-ink-900 font-semibold">{t("sales.pos.rxLinked", { number: prescription.number })}</p>
+                  <p className="text-ink-600 truncate">{prescription.patientName} · {prescription.doctorName}</p>
+                  {prescription.customer?.allergies ? <p className="text-bad-700 text-xs">{t("sales.pos.allergies", { allergies: prescription.customer.allergies })}</p> : null}
+                </div>
+                <IconButton label={t("sales.pos.rxUnlink")} icon={<X className="size-4" aria-hidden />} onClick={() => { setPrescription(null); setCart((c) => c.filter((l) => !l.prescriptionItemId)); }} />
+              </div>
+            ) : (
+              <Button variant="secondary" icon={<ClipboardPlus className="size-4" aria-hidden />} onClick={() => setPickingRx(true)}>{t("sales.pos.rxPick")}</Button>
+            )}
+          </div>
+        ) : null}
+
         <div className="card flex flex-col gap-3 p-4">
           {customersEnabled ? (
             <CustomerPicker label={t("sales.common.customer")} value={customer} onChange={setCustomer} />
@@ -500,6 +548,7 @@ function Counter({ registerId, session, currency, customersEnabled }: { register
         </Modal>
       ) : null}
 
+      {pickingRx ? <PrescriptionPickerModal onPick={(rx) => void loadPrescription(rx)} onClose={() => setPickingRx(false)} /> : null}
       {closing ? <CloseSessionModal session={session} currency={currency} onClose={() => setClosing(false)} /> : null}
     </div>
   );
@@ -570,6 +619,47 @@ export function CloseSessionModal({ session, currency, onClose }: { session: Pos
         ) : null}
         <Textarea label={t("sales.sessions.closingNotes")} value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
         {error ? <p className="text-bad-700 text-sm" role="alert">{error}</p> : null}
+      </div>
+    </Modal>
+  );
+}
+
+/** Les ordonnances encore délivrables (ouvertes ou partielles, non expirées), recherchées par patient, médecin ou numéro. */
+function PrescriptionPickerModal({ onPick, onClose }: { onPick: (rx: PrescriptionRow) => void; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [term, setTerm] = useState("");
+  const [debounced, setDebounced] = useState("");
+  useEffect(() => {
+    const handle = setTimeout(() => setDebounced(term.trim()), 250);
+    return () => clearTimeout(handle);
+  }, [term]);
+  const list = useQuery({
+    queryKey: ["pos", "prescriptions", debounced],
+    queryFn: () => apiList<PrescriptionRow>("/ordonnances", { query: { dispensable: true, q: debounced || undefined, pageSize: 20 } }),
+  });
+  return (
+    <Modal open size="lg" title={t("sales.pos.rxPick")} onClose={onClose}>
+      <div className="flex flex-col gap-3">
+        <Input label={t("sales.pos.rxSearch")} value={term} onChange={(e) => setTerm(e.target.value)} autoFocus />
+        {list.isLoading ? (
+          <div className="flex justify-center p-4"><Spinner /></div>
+        ) : (list.data?.data ?? []).length === 0 ? (
+          <p className="text-ink-500 p-3 text-sm">{t("sales.pos.rxNone")}</p>
+        ) : (
+          <ul className="divide-ink-100 divide-y">
+            {(list.data?.data ?? []).map((rx) => (
+              <li key={rx.id}>
+                <button type="button" onClick={() => onPick(rx)} className="hover:bg-ink-50 dark:hover:bg-ink-800/50 flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-start">
+                  <span className="min-w-0">
+                    <span className="text-ink-900 block font-medium">{rx.patientName}</span>
+                    <span className="text-ink-500 block truncate text-xs">{rx.number} · {rx.doctorName} · {formatDate(rx.prescribedAt)}</span>
+                  </span>
+                  <span className="text-ink-600 shrink-0 text-xs">{t("sales.pos.rxLines", { count: rx.items.filter((i) => Number(i.quantityRemaining) > 0).length })}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </Modal>
   );
