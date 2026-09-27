@@ -1,0 +1,336 @@
+{
+  "reports": {
+    "title": "التقارير",
+    "subtitle": "المبيعات والمخزون والمالية والمشتريات — مُرشَّحة ومرسومة وقابلة للتصدير.",
+    "chooseReport": "اختيار تقرير",
+    "reportCount_zero": "لا توجد تقارير",
+    "reportCount_one": "تقرير واحد",
+    "reportCount_other": "{{count}} تقرير",
+    "groups": {
+      "ventes": {
+        "title": "المبيعات",
+        "description": "رقم الأعمال والهامش والترتيب حسب المنتج والعميل والصرّاف والفئة والفرع وطريقة الدفع."
+      },
+      "stocks": {
+        "title": "المخزون",
+        "description": "الحالة والتقييم والدفعات وانتهاء الصلاحية والنفاد ودوران الأصناف."
+      },
+      "finance": {
+        "title": "المالية",
+        "description": "الذمم المدينة والدائنة والتحصيلات والمصروفات والخزينة والنتيجة."
+      },
+      "achats": {
+        "title": "المشتريات",
+        "description": "الطلبيات والمنتجات المشتراة وأداء المورّدين."
+      }
+    },
+    "list": {
+      "salesDaily": {
+        "title": "المبيعات اليومية",
+        "description": "المبيعات يوماً بيوم، بعد خصم المرتجعات."
+      },
+      "salesMonthly": {
+        "title": "المبيعات الشهرية",
+        "description": "القراءة نفسها، شهراً بشهر."
+      },
+      "salesByProduct": {
+        "title": "المبيعات حسب المنتج",
+        "description": "الكميات المباعة، رقم الأعمال، تكلفة الدفعات المباعة والهامش."
+      },
+      "salesByCustomer": {
+        "title": "المبيعات حسب العميل",
+        "description": "ما اشتراه كل عميل وما سدّده وما لا يزال مستحقاً عليه."
+      },
+      "salesByCategory": {
+        "title": "المبيعات حسب الفئة",
+        "description": "توزيع رقم الأعمال بين عائلات المنتجات."
+      },
+      "stockStatus": {
+        "title": "حالة المخزون",
+        "description": "المتوفر والمحجوز والمتاح والقيمة، حسب المنتج والمستودع."
+      },
+      "stockValuation": {
+        "title": "تقييم المخزون",
+        "description": "القيمة المجمّدة، حسب المستودع والفئة."
+      },
+      "stockMovements": {
+        "title": "حركات المخزون",
+        "description": "سجل الدخول والخروج خلال الفترة."
+      },
+      "stockBatches": {
+        "title": "الدفعات في المخزون",
+        "description": "كل دفعة بحالتها وتاريخ انتهائها وكميتها."
+      },
+      "stockExpiry": {
+        "title": "انتهاء صلاحية الدفعات",
+        "description": "الدفعات المنتهية وتلك التي تنتهي خلال 30 أو 60 أو 90 يوماً."
+      },
+      "stockLow": {
+        "title": "المخزون المنخفض والنفاد",
+        "description": "ما هو دون الحد الأدنى أو نفد بالفعل."
+      },
+      "stockSlowMoving": {
+        "title": "الدوران البطيء",
+        "description": "مخزون متوفر لكن دون أي خروج منذ المهلة المحددة."
+      },
+      "stockDormant": {
+        "title": "المخزون الراكد",
+        "description": "لا حركة، لا دخول ولا خروج، منذ الأفق المختار."
+      },
+      "stockTurnover": {
+        "title": "معدل الدوران",
+        "description": "مخرجات الفترة منسوبة إلى متوسط المخزون."
+      },
+      "receivables": {
+        "title": "ذمم العملاء",
+        "description": "ما على العملاء من مبيعاتهم الآجلة، حسب الأقدمية."
+      },
+      "payables": {
+        "title": "ذمم المورّدين",
+        "description": "ما على الصيدلية، مرتباً حسب الأقدمية."
+      },
+      "collections": {
+        "title": "التحصيلات",
+        "description": "تسديدات الديون والتسبيقات المستلمة، حسب الفترة والطريقة."
+      },
+      "expenses": {
+        "title": "المصروفات",
+        "description": "المصروفات المعتمدة أو المدفوعة، حسب الفئة والشهر."
+      },
+      "profitAndLoss": {
+        "title": "حساب النتيجة",
+        "description": "رقم الأعمال الصافي وتكلفة المبيعات والمصروفات والنتيجة."
+      },
+      "treasury": {
+        "title": "الخزينة",
+        "description": "حركات الصندوق والبنك والرصيد الناتج عنها."
+      },
+      "margin": {
+        "title": "الهامش الإجمالي",
+        "description": "ما تدرّه فعلياً كل عائلة من المنتجات."
+      },
+      "purchaseOrders": {
+        "title": "طلبيات المورّدين",
+        "description": "طلبيات الفترة ومدى تقدمها."
+      },
+      "purchasesBySupplier": {
+        "title": "المشتريات حسب المورّد",
+        "description": "حجم الشراء وعدد الطلبيات ومتوسط المهلة."
+      },
+      "purchasedProducts": {
+        "title": "المنتجات المشتراة",
+        "description": "الكميات والتكلفة المتوسطة المرجّحة وآخر سعر مدفوع."
+      },
+      "supplierPerformance": {
+        "title": "أداء المورّدين",
+        "description": "الالتزام بالمواعيد واكتمال التسليم ونسبة الرفض والتقييم."
+      },
+      "salesByCashier": {
+        "title": "المبيعات حسب الصرّاف",
+        "description": "الإيصالات، متوسط السلة، الخصومات الممنوحة وحصة الآجل لكل صرّاف."
+      },
+      "salesByBranch": {
+        "title": "المبيعات حسب الفرع",
+        "description": "رقم أعمال كل صيدلية في الشبكة، بعد خصم المرتجعات."
+      },
+      "salesByPaymentMethod": {
+        "title": "المبيعات حسب طريقة الدفع",
+        "description": "نقداً، الدفع عبر الهاتف، البطاقة، التأمين… وما بيع بالآجل."
+      },
+      "customerReturns": {
+        "title": "مرتجعات العملاء",
+        "description": "كل سطر مُرجع: الدفعة، الحالة، القيمة والسبب."
+      }
+    },
+    "filters": {
+      "legend": "عوامل التصفية",
+      "from": "من",
+      "to": "إلى",
+      "shortcuts": "اختصارات",
+      "today": "اليوم",
+      "week": "هذا الأسبوع",
+      "month": "هذا الشهر",
+      "year": "هذه السنة",
+      "warehouse": "المستودع",
+      "customer": "العميل",
+      "supplier": "المورّد",
+      "product": "المنتج",
+      "category": "الفئة",
+      "groupBy": "التجميع",
+      "days": "أيام بلا حركة",
+      "day": "يومياً",
+      "weekly": "أسبوعياً",
+      "monthly": "شهرياً",
+      "reset": "إعادة التعيين",
+      "all": "الكل",
+      "applied": "عوامل التصفية المطبّقة",
+      "branch": "الفرع",
+      "allBranches": "كل الفروع",
+      "myBranches": "فروعي",
+      "cashier": "الصرّاف"
+    },
+    "actions": {
+      "exportCsv": "تصدير CSV",
+      "exportExcel": "تصدير Excel",
+      "print": "طباعة"
+    },
+    "table": {
+      "total": "الإجمالي",
+      "empty": "لا توجد بيانات لهذه المعايير",
+      "emptyHint": "وسّع الفترة أو أزل أحد عوامل التصفية.",
+      "rows_zero": "لا توجد أسطر",
+      "rows_one": "سطر واحد",
+      "rows_other": "{{count}} سطر",
+      "truncated": "تُعرض أول {{count}} سطر فقط ؛ الملف المصدَّر يحتويها كلها.",
+      "generatedAt": "أُنشئ في {{date}}",
+      "rows_two": "{{count}} سطر",
+      "rows_few": "{{count}} سطر",
+      "rows_many": "{{count}} سطر"
+    },
+    "chart": {
+      "empty": "البيانات غير كافية لرسم منحنى"
+    },
+    "cells": {
+      "OK": "عادي",
+      "LOW": "منخفض",
+      "OUT": "نفاد",
+      "EXPIRED": "منتهي",
+      "D30": "خلال 30 يوماً",
+      "D60": "من 31 إلى 60 يوماً",
+      "D90": "من 61 إلى 90 يوماً",
+      "CREDIT": "دائن",
+      "RESALABLE": "قابل لإعادة البيع",
+      "DAMAGED": "تالف",
+      "INDIVIDUAL": "فرد",
+      "CORPORATE": "شركة",
+      "INSTITUTION": "مؤسسة"
+    },
+    "print": {
+      "period": "الفترة",
+      "filters": "عوامل التصفية",
+      "printedAt": "طُبع في {{date}}",
+      "currency": "العملة"
+    },
+    "columns": {
+      "a0_30": "من 0 إلى 30 يوماً",
+      "a31_60": "من 31 إلى 60 يوماً",
+      "a61_90": "من 61 إلى 90 يوماً",
+      "a90_plus": "أكثر من 90 يوماً",
+      "amount": "المبلغ",
+      "available": "المتاح",
+      "average": "متوسط المخزون",
+      "averageCost": "التكلفة المتوسطة",
+      "averageLeadTimeDays": "متوسط المهلة (أيام)",
+      "averageOrder": "متوسط الطلبية",
+      "balance": "الرصيد المستحق",
+      "balanceAfter": "الرصيد بعد الحركة",
+      "bankIn": "البنك — مقبوضات",
+      "bankOut": "البنك — مدفوعات",
+      "batchCount": "عدد الدفعات",
+      "batchNumber": "الدفعة",
+      "bucket": "الأفق",
+      "cashIn": "الصندوق — مقبوضات",
+      "cashOut": "الصندوق — مدفوعات",
+      "categoryName": "الفئة",
+      "city": "المدينة",
+      "closing": "مخزون الإقفال",
+      "collected": "المحصّل",
+      "completeRate": "نسبة الاكتمال %",
+      "cost": "تكلفة المبيعات",
+      "createdAt": "التاريخ",
+      "credits": "المرتجعات",
+      "currency": "العملة",
+      "customerCode": "رمز العميل",
+      "customerName": "العميل",
+      "daysLeft": "الأيام المتبقية",
+      "discounts": "الخصومات",
+      "expectedAt": "متوقعة في",
+      "expenseCount": "عدد المصروفات",
+      "expenses": "المصروفات",
+      "expiresAt": "انتهاء الصلاحية",
+      "grossMargin": "الهامش الإجمالي",
+      "idleDays": "أيام بلا حركة",
+      "invoiceCount": "عدد المستندات",
+      "lastDate": "آخر شراء",
+      "lastMovementAt": "آخر حركة",
+      "lastPrice": "آخر سعر",
+      "leadTimeDays": "المهلة (أيام)",
+      "level": "المستوى",
+      "lineCount": "عدد الأسطر",
+      "margin": "الهامش",
+      "marginPercent": "نسبة الهامش %",
+      "method": "طريقة الدفع",
+      "minStock": "الحد الأدنى للمخزون",
+      "movementCount": "عدد الحركات",
+      "net": "الصافي",
+      "netRevenue": "رقم الأعمال الصافي",
+      "number": "الرقم",
+      "onHand": "المتوفر",
+      "onTimeRate": "الالتزام بالمواعيد %",
+      "opening": "مخزون الافتتاح",
+      "orderCount": "عدد الطلبيات",
+      "orderDate": "تاريخ الطلبية",
+      "ordered": "الكمية المطلوبة",
+      "outflow": "المخرجات",
+      "overdue": "منها متأخر",
+      "paid": "المسدّد",
+      "paymentCount": "عدد التحصيلات",
+      "period": "الفترة",
+      "productCode": "رمز المنتج",
+      "productCount": "عدد المنتجات",
+      "productName": "المنتج",
+      "purchased": "مبلغ المشتريات",
+      "quantity": "الكمية",
+      "rating": "تقييم البطاقة",
+      "received": "الكمية المستلمة",
+      "receivedOrders": "الطلبيات المستلمة",
+      "reference": "المرجع",
+      "rejectRate": "نسبة الرفض %",
+      "rejectedQuantity": "الكمية المرفوضة",
+      "reorderPoint": "حد إعادة الطلب",
+      "reserved": "المحجوز",
+      "result": "النتيجة",
+      "revenue": "رقم الأعمال",
+      "runningBalance": "الرصيد التراكمي",
+      "score": "التقييم المحتسب",
+      "status": "الحالة",
+      "subtotal": "الإجمالي قبل الخصم",
+      "supplierCode": "رمز المورّد",
+      "supplierName": "المورّد",
+      "tax": "الضريبة",
+      "taxable": "الإجمالي دون ضريبة",
+      "toOrder": "المطلوب طلبه",
+      "total": "الإجمالي مع الضريبة",
+      "totalBase": "المجموع (الصيدلية)",
+      "totalCost": "قيمة الحركة",
+      "totalCurrency": "الإجمالي (بعملة الوثيقة)",
+      "totalDue": "إجمالي المستحق",
+      "transactionType": "النوع",
+      "turnover": "معدل الدوران",
+      "unallocated": "غير مخصّص",
+      "unitCost": "تكلفة الوحدة",
+      "unitSymbol": "الوحدة",
+      "userName": "المستخدم",
+      "value": "القيمة",
+      "warehouseCode": "رمز المستودع",
+      "warehouseName": "المستودع",
+      "averageBasket": "متوسط السلة",
+      "branchCode": "رمز الفرع",
+      "branchName": "الفرع",
+      "cashierName": "الصرّاف",
+      "condition": "الحالة",
+      "credit": "منها بالآجل",
+      "customerType": "النوع",
+      "date": "التاريخ",
+      "genericName": "الاسم العلمي",
+      "kind": "الطبيعة",
+      "reason": "السبب",
+      "returned": "المرتجعات",
+      "saleCount": "عدد المبيعات",
+      "saleNumber": "بيع"
+    },
+    "reportCount_two": "{{count}} تقرير",
+    "reportCount_few": "{{count}} تقرير",
+    "reportCount_many": "{{count}} تقرير"
+  }
+}

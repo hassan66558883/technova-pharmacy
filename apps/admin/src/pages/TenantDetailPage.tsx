@@ -76,7 +76,7 @@ export function TenantDetailPage() {
         subtitle={[d.slug, d.city, d.country].filter(Boolean).join(" · ")}
         actions={
           <>
-            <Button variant="secondary" icon={<ArrowLeft className="size-4" aria-hidden />} onClick={() => navigate("/pharmacies")}>{t("common.back")}</Button>
+            <Button variant="secondary" icon={<ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />} onClick={() => navigate("/pharmacies")}>{t("common.back")}</Button>
             {can("tenants.manage") ? <Button variant="secondary" icon={<Pencil className="size-4" aria-hidden />} onClick={() => setDialog("edit")}>{t("common.edit")}</Button> : null}
             {can("tenants.manage") ? <Button variant="secondary" icon={<RefreshCw className="size-4" aria-hidden />} onClick={() => setDialog("status")}>{t("tenant.changeStatus")}</Button> : null}
           </>

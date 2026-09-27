@@ -647,7 +647,7 @@ export class PaymentsService {
   // Reçu et export
   // ---------------------------------------------------------------------------
 
-  /** Les données du reçu imprimable : le client le rend en français ou en anglais. */
+  /** Les données du reçu imprimable : le client le rend en français ou en arabe. */
   async receipt(actor: RequestActor, id: string, auditor: AuditActor) {
     const payment = shapePayment(await this.load(prisma, actor.tenantId, id));
     const company = await companyHeader(prisma, actor.tenantId);

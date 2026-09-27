@@ -8,7 +8,7 @@ export const updateCompanySchema = z.object({
   legalName: z.string().trim().max(160).nullable().optional(),
   currency: z.enum(CURRENCIES).optional(),
   timezone: z.string().trim().max(60).optional(),
-  locale: z.enum(["fr", "en"]).optional(),
+  locale: z.enum(["fr", "ar"]).optional(),
   address: z.string().trim().max(400).nullable().optional(),
   city: z.string().trim().max(80).nullable().optional(),
   country: z.string().trim().max(80).nullable().optional(),

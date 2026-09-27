@@ -641,7 +641,7 @@ model Role {
 
   code        String
   name        String
-  nameEn      String? @map("name_en")
+  nameAr      String? @map("name_ar")
   description String?
   /// Les rôles système ne peuvent être supprimés ; TENANT_ADMIN ne peut pas non plus être modifié.
   isSystem    Boolean @default(false) @map("is_system")

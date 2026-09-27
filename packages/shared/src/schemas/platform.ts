@@ -49,7 +49,7 @@ export const createTenantSchema = z.object({
   email: emailSchema.nullable().optional(),
   currency: z.enum(CURRENCIES).default("XAF"),
   timezone: z.string().trim().max(60).default("Africa/Ndjamena"),
-  locale: z.enum(["fr", "en"]).default("fr"),
+  locale: z.enum(["fr", "ar"]).default("fr"),
   planId: uuidSchema,
   billingCycle: z.enum(BILLING_CYCLES).default("MONTHLY"),
   /** Commencer par la période d'essai du plan (sinon : abonnement actif immédiat, à régler). */
@@ -236,7 +236,7 @@ export const createPlatformUserSchema = z.object({
   phone: phoneSchema.nullable().optional(),
   role: z.enum(PLATFORM_ROLES),
   password: passwordSchema,
-  language: z.enum(["fr", "en"]).default("fr"),
+  language: z.enum(["fr", "ar"]).default("fr"),
 });
 export type CreatePlatformUserInput = z.infer<typeof createPlatformUserSchema>;
 
@@ -245,7 +245,7 @@ export const updatePlatformUserSchema = z.object({
   phone: phoneSchema.nullable().optional(),
   role: z.enum(PLATFORM_ROLES).optional(),
   status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
-  language: z.enum(["fr", "en"]).optional(),
+  language: z.enum(["fr", "ar"]).optional(),
 });
 export type UpdatePlatformUserInput = z.infer<typeof updatePlatformUserSchema>;
 
@@ -271,7 +271,7 @@ export const onboardingSchema = z.object({
     licenseNumber: optionalText(60),
     currency: z.enum(CURRENCIES),
     timezone: z.string().trim().min(3).max(60),
-    locale: z.enum(["fr", "en"]).default("fr"),
+    locale: z.enum(["fr", "ar"]).default("fr"),
   }),
   configuration: z.object({
     defaultTaxRate: z.string().trim().regex(/^\d{1,3}(\.\d{1,2})?$/, "Taux invalide").refine((v) => Number(v) <= 100, "100 % au plus"),

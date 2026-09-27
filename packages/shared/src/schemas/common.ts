@@ -89,7 +89,7 @@ export const booleanQuery = (fallback: boolean) =>
       typeof value === "boolean" ? value : ["true", "1", "yes", "on"].includes(value.toLowerCase()),
     );
 
-export const languageSchema = z.enum(["fr", "en"]);
+export const languageSchema = z.enum(["fr", "ar"]);
 
 /**
  * Le schéma de modification dérivé d'un schéma de création.

@@ -41,7 +41,7 @@ export interface PermissionDefinition {
   key: string;
   module: string;
   action: PermissionAction;
-  /** Libellé français ; le client traduit par clé (fr/en). */
+  /** Libellé français ; le client traduit par clé (fr/ar). */
   label: string;
 }
 

@@ -105,7 +105,7 @@ function UserModal({ user, isSelf, onClose }: { user: PlatformUserRow | null; is
           </Select>
           <Select label={t("users.language")} value={f.language} onChange={(e) => set({ language: e.target.value })}>
             <option value="fr">Français</option>
-            <option value="en">English</option>
+            <option value="ar">العربية</option>
           </Select>
         </div>
         {user ? (

@@ -33,7 +33,7 @@ deux clients web — celui des pharmacies et la console de TECHNOTCHAD.
   retours clients), `finance`, `reports`, `dashboard`, `notifications`,
   `data-import`, `audit`, `backups`, `system`.
 - **`apps/web`** — le client des pharmacies : React 19, TanStack Query,
-  i18next (fr/en), PWA installable avec page hors ligne.
+  i18next (fr/ar), PWA installable avec page hors ligne.
 - **`apps/admin`** — la console TECHNOTCHAD, application distincte avec sa
   propre session.
 

@@ -179,7 +179,7 @@ function CreateTenantModal({ onClose, onCreated }: { onClose: () => void; onCrea
             </Select>
             <Select label={t("tenants.language")} value={form.locale} onChange={(e) => set({ locale: e.target.value })}>
               <option value="fr">Français</option>
-              <option value="en">English</option>
+              <option value="ar">العربية</option>
             </Select>
           </div>
         </fieldset>

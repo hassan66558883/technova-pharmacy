@@ -101,7 +101,7 @@ export class AuthGuard implements CanActivate {
       branchId,
       branchIds,
       warehouseId: user.warehouseId,
-      language: user.language === "en" ? "en" : "fr",
+      language: user.language === "ar" ? "ar" : "fr",
       mustChangePassword: user.mustChangePassword,
       sessionId: claims.sid,
       security,

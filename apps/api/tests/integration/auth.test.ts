@@ -108,11 +108,11 @@ describeDb("authentification", () => {
 
   it("enregistre la langue dans le profil et la renvoie sur /me", async () => {
     const token = await tokenFor(app, fixture.pharmacist.email);
-    const set = await request(server()).post("/api/v1/auth/preferences").set("Authorization", `Bearer ${token}`).send({ language: "en" });
+    const set = await request(server()).post("/api/v1/auth/preferences").set("Authorization", `Bearer ${token}`).send({ language: "ar" });
     expect(set.status).toBe(200);
     const me = await request(server()).get("/api/v1/auth/me").set("Authorization", `Bearer ${token}`);
-    expect(me.body.data.language).toBe("en");
-    const bad = await request(server()).post("/api/v1/auth/preferences").set("Authorization", `Bearer ${token}`).send({ language: "ar" });
+    expect(me.body.data.language).toBe("ar");
+    const bad = await request(server()).post("/api/v1/auth/preferences").set("Authorization", `Bearer ${token}`).send({ language: "en" });
     expect(bad.status).toBe(400);
   });
 

@@ -19,7 +19,7 @@ export type FeatureCategory = (typeof FEATURE_CATEGORIES)[number];
 export interface FeatureDefinition {
   code: string;
   name: string;
-  nameEn: string;
+  nameAr: string;
   description: string;
   category: FeatureCategory;
   /** Plan le plus bas qui l'inclut dans l'offre de départ (modifiable ensuite). */
@@ -32,26 +32,26 @@ export interface FeatureDefinition {
  * l'administration TECHNOVA, jamais dans le code.
  */
 export const FEATURE_CATALOGUE: readonly FeatureDefinition[] = [
-  { code: "PRODUCTS", name: "Produits", nameEn: "Products", description: "Catalogue de produits, catégories, fabricants.", category: "CORE", minPlan: "BASIC" },
-  { code: "STOCK", name: "Stock", nameEn: "Stock", description: "Lots, FEFO, mouvements, ajustements, inventaires.", category: "STOCK", minPlan: "BASIC" },
-  { code: "POS", name: "Point de vente", nameEn: "Point of sale", description: "Caisse, sessions, tickets, factures.", category: "SALES", minPlan: "BASIC" },
-  { code: "RETURNS", name: "Retours", nameEn: "Returns", description: "Retours clients et retours fournisseurs.", category: "SALES", minPlan: "BASIC" },
-  { code: "PURCHASES", name: "Achats", nameEn: "Purchases", description: "Fournisseurs, bons de commande, réceptions, factures fournisseurs.", category: "PURCHASING", minPlan: "BASIC" },
-  { code: "BASIC_REPORTS", name: "Rapports de base", nameEn: "Basic reports", description: "Ventes, stock, expiration.", category: "REPORTING", minPlan: "BASIC" },
-  { code: "CUSTOMERS", name: "Clients", nameEn: "Customers", description: "Clients enregistrés, entreprises, institutions.", category: "SALES", minPlan: "PROFESSIONAL" },
-  { code: "CUSTOMER_CREDIT", name: "Ventes à crédit", nameEn: "Customer credit", description: "Crédit client, créances, encaissements différés.", category: "FINANCE", minPlan: "PROFESSIONAL" },
-  { code: "PRESCRIPTIONS", name: "Ordonnances", nameEn: "Prescriptions", description: "Enregistrement des ordonnances et suivi des délivrances.", category: "SALES", minPlan: "PROFESSIONAL" },
-  { code: "EXPIRY_MANAGEMENT", name: "Gestion de l'expiration", nameEn: "Expiry management", description: "Tableau des expirations et alertes.", category: "STOCK", minPlan: "PROFESSIONAL" },
-  { code: "ADVANCED_STOCK", name: "Stock avancé", nameEn: "Advanced stock", description: "Plusieurs entrepôts, emplacements, transferts.", category: "STOCK", minPlan: "PROFESSIONAL" },
-  { code: "EXPENSES", name: "Dépenses", nameEn: "Expenses", description: "Dépenses, caisses et banques.", category: "FINANCE", minPlan: "PROFESSIONAL" },
-  { code: "ADVANCED_REPORTS", name: "Rapports avancés", nameEn: "Advanced reports", description: "Marges, fournisseurs, clients, paiements, exports.", category: "REPORTING", minPlan: "PROFESSIONAL" },
-  { code: "MULTI_BRANCH", name: "Multi-agences", nameEn: "Multi-branch", description: "Plusieurs agences et transferts entre agences.", category: "ADVANCED", minPlan: "PROFESSIONAL" },
-  { code: "AUDIT_LOG", name: "Journal d'audit", nameEn: "Audit log", description: "Consultation du journal d'audit.", category: "ADVANCED", minPlan: "PROFESSIONAL" },
-  { code: "DATA_IMPORT", name: "Importation de données", nameEn: "Data import", description: "Import Excel du catalogue, des clients et des fournisseurs.", category: "ADVANCED", minPlan: "PROFESSIONAL" },
-  { code: "CONSOLIDATED_REPORTS", name: "Rapports consolidés", nameEn: "Consolidated reports", description: "Vue et rapports toutes agences confondues.", category: "REPORTING", minPlan: "ENTERPRISE" },
-  { code: "ADVANCED_PERMISSIONS", name: "Permissions avancées", nameEn: "Advanced permissions", description: "Rôles personnalisés et permissions fines.", category: "ADVANCED", minPlan: "ENTERPRISE" },
-  { code: "API", name: "API et intégrations", nameEn: "API & integrations", description: "Clés d'API pour les intégrations externes.", category: "ADVANCED", minPlan: "ENTERPRISE" },
-  { code: "EXTERNAL_ALERTS", name: "Alertes courriel et SMS", nameEn: "Email & SMS alerts", description: "Envoi des alertes par courriel et SMS.", category: "ADVANCED", minPlan: "ENTERPRISE" },
+  { code: "PRODUCTS", name: "Produits", nameAr: "المنتجات", description: "Catalogue de produits, catégories, fabricants.", category: "CORE", minPlan: "BASIC" },
+  { code: "STOCK", name: "Stock", nameAr: "المخزون", description: "Lots, FEFO, mouvements, ajustements, inventaires.", category: "STOCK", minPlan: "BASIC" },
+  { code: "POS", name: "Point de vente", nameAr: "نقطة البيع", description: "Caisse, sessions, tickets, factures.", category: "SALES", minPlan: "BASIC" },
+  { code: "RETURNS", name: "Retours", nameAr: "المرتجعات", description: "Retours clients et retours fournisseurs.", category: "SALES", minPlan: "BASIC" },
+  { code: "PURCHASES", name: "Achats", nameAr: "المشتريات", description: "Fournisseurs, bons de commande, réceptions, factures fournisseurs.", category: "PURCHASING", minPlan: "BASIC" },
+  { code: "BASIC_REPORTS", name: "Rapports de base", nameAr: "التقارير الأساسية", description: "Ventes, stock, expiration.", category: "REPORTING", minPlan: "BASIC" },
+  { code: "CUSTOMERS", name: "Clients", nameAr: "العملاء", description: "Clients enregistrés, entreprises, institutions.", category: "SALES", minPlan: "PROFESSIONAL" },
+  { code: "CUSTOMER_CREDIT", name: "Ventes à crédit", nameAr: "البيع بالآجل", description: "Crédit client, créances, encaissements différés.", category: "FINANCE", minPlan: "PROFESSIONAL" },
+  { code: "PRESCRIPTIONS", name: "Ordonnances", nameAr: "الوصفات الطبية", description: "Enregistrement des ordonnances et suivi des délivrances.", category: "SALES", minPlan: "PROFESSIONAL" },
+  { code: "EXPIRY_MANAGEMENT", name: "Gestion de l'expiration", nameAr: "إدارة انتهاء الصلاحية", description: "Tableau des expirations et alertes.", category: "STOCK", minPlan: "PROFESSIONAL" },
+  { code: "ADVANCED_STOCK", name: "Stock avancé", nameAr: "المخزون المتقدم", description: "Plusieurs entrepôts, emplacements, transferts.", category: "STOCK", minPlan: "PROFESSIONAL" },
+  { code: "EXPENSES", name: "Dépenses", nameAr: "المصاريف", description: "Dépenses, caisses et banques.", category: "FINANCE", minPlan: "PROFESSIONAL" },
+  { code: "ADVANCED_REPORTS", name: "Rapports avancés", nameAr: "التقارير المتقدمة", description: "Marges, fournisseurs, clients, paiements, exports.", category: "REPORTING", minPlan: "PROFESSIONAL" },
+  { code: "MULTI_BRANCH", name: "Multi-agences", nameAr: "الفروع المتعددة", description: "Plusieurs agences et transferts entre agences.", category: "ADVANCED", minPlan: "PROFESSIONAL" },
+  { code: "AUDIT_LOG", name: "Journal d'audit", nameAr: "سجل التدقيق", description: "Consultation du journal d'audit.", category: "ADVANCED", minPlan: "PROFESSIONAL" },
+  { code: "DATA_IMPORT", name: "Importation de données", nameAr: "استيراد البيانات", description: "Import Excel du catalogue, des clients et des fournisseurs.", category: "ADVANCED", minPlan: "PROFESSIONAL" },
+  { code: "CONSOLIDATED_REPORTS", name: "Rapports consolidés", nameAr: "التقارير الموحدة", description: "Vue et rapports toutes agences confondues.", category: "REPORTING", minPlan: "ENTERPRISE" },
+  { code: "ADVANCED_PERMISSIONS", name: "Permissions avancées", nameAr: "الصلاحيات المتقدمة", description: "Rôles personnalisés et permissions fines.", category: "ADVANCED", minPlan: "ENTERPRISE" },
+  { code: "API", name: "API et intégrations", nameAr: "الواجهة البرمجية والتكاملات", description: "Clés d'API pour les intégrations externes.", category: "ADVANCED", minPlan: "ENTERPRISE" },
+  { code: "EXTERNAL_ALERTS", name: "Alertes courriel et SMS", nameAr: "تنبيهات البريد والرسائل القصيرة", description: "Envoi des alertes par courriel et SMS.", category: "ADVANCED", minPlan: "ENTERPRISE" },
 ];
 
 export const FEATURE_CODES = FEATURE_CATALOGUE.map((f) => f.code);

@@ -9,7 +9,7 @@ const roleSelect = {
   id: true,
   code: true,
   name: true,
-  nameEn: true,
+  nameAr: true,
   description: true,
   isSystem: true,
   createdAt: true,
@@ -63,7 +63,7 @@ export class RolesService {
           tenantId: actor.tenantId,
           code: input.code,
           name: input.name,
-          nameEn: input.nameEn ?? null,
+          nameAr: input.nameAr ?? null,
           description: input.description ?? null,
           isSystem: false,
           permissions: { create: permissionIds.map((permissionId) => ({ permissionId })) },
@@ -94,13 +94,13 @@ export class RolesService {
         where: { id },
         data: {
           ...(input.name !== undefined ? { name: input.name } : {}),
-          ...(input.nameEn !== undefined ? { nameEn: input.nameEn } : {}),
+          ...(input.nameAr !== undefined ? { nameAr: input.nameAr } : {}),
           ...(input.description !== undefined ? { description: input.description } : {}),
           ...(permissionIds ? { permissions: { deleteMany: {}, create: permissionIds.map((permissionId) => ({ permissionId })) } } : {}),
         },
         select: roleSelect,
       });
-      const flat = (r: typeof before) => ({ name: r.name, nameEn: r.nameEn, description: r.description, permissionKeys: r.permissions.map((p) => p.permission.key).sort() });
+      const flat = (r: typeof before) => ({ name: r.name, nameAr: r.nameAr, description: r.description, permissionKeys: r.permissions.map((p) => p.permission.key).sort() });
       await recordAudit(tx, auditor, {
         action: "UPDATE",
         module: "roles",

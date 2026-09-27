@@ -110,7 +110,7 @@ export function CustomerFormPage() {
       <PageHeader
         title={title}
         subtitle={customer.data ? `${customer.data.code} — ${customer.data.name}` : t("customers.newHint")}
-        actions={<Button variant="secondary" icon={<ArrowLeft className="size-4" aria-hidden />} onClick={() => navigate(isEdit ? `/clients/${id}` : "/clients")}>{t("common.back")}</Button>}
+        actions={<Button variant="secondary" icon={<ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />} onClick={() => navigate(isEdit ? `/clients/${id}` : "/clients")}>{t("common.back")}</Button>}
       />
       <form onSubmit={onSubmit} className="flex flex-col gap-5" noValidate>
         <FormAlert message={formError} />

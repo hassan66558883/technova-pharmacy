@@ -184,7 +184,7 @@
   "rules": {
     "unknown": "Une règle de la base de données a refusé cette modification.",
     "users_status_check": "Statut de compte inconnu.",
-    "users_language_check": "Langue non prise en charge (fr ou en).",
+    "users_language_check": "Langue non prise en charge (fr ou ar).",
     "branches_status_check": "Statut d'agence inconnu.",
     "companies_currency_check": "Devise non prise en charge.",
     "document_sequences_last_value_check": "Une séquence de numérotation ne peut pas reculer.",
@@ -444,7 +444,7 @@
     "deleted": "Rôle supprimé.",
     "deleteTitle": "Supprimer le rôle",
     "deleteConfirm": "Supprimer le rôle « {{name}} » ? Cette action est irréversible.",
-    "nameEn": "Nom (anglais)",
+    "nameAr": "Nom (arabe)",
     "advancedPermissionsRequired": "Les rôles personnalisés exigent la fonctionnalité « Permissions avancées »."
   },
   "company": {

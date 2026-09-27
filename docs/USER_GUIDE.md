@@ -9,7 +9,7 @@ qu'elle voit dépend de son rôle et de son agence.
 Adresse courriel et mot de passe ; si la vérification en deux étapes est
 activée, le code de l'application d'authentification. Après une période
 d'inactivité fixée par la pharmacie, le poste se déconnecte tout seul.
-**Profil** : langue (français ou anglais), mot de passe, 2FA, sessions
+**Profil** : langue (français ou arabe), mot de passe, 2FA, sessions
 ouvertes. Le sélecteur en haut de l'écran change l'agence de travail quand on
 en a plusieurs.
 

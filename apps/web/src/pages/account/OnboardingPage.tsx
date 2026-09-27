@@ -149,7 +149,7 @@ export function OnboardingPage() {
             </Select>
             <Select label={t("common.language")} {...register("company.locale")}>
               <option value="fr">Français</option>
-              <option value="en">English</option>
+              <option value="ar">العربية</option>
             </Select>
           </FormSection>
         ) : null}

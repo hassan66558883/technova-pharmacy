@@ -10,7 +10,7 @@ import { currentLanguage } from "@/i18n";
 export function FeatureLockedPage({ feature }: { feature: string }) {
   const { t } = useTranslation();
   const definition = FEATURE_CATALOGUE.find((f) => f.code === feature);
-  const name = definition ? (currentLanguage() === "en" ? definition.nameEn : definition.name) : feature;
+  const name = definition ? (currentLanguage() === "ar" ? definition.nameAr : definition.name) : feature;
   return (
     <div className="card">
       <EmptyState

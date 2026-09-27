@@ -28,7 +28,7 @@ export interface ApiFailure {
     code: ErrorCode;
     /** Texte lisible, toujours présent. Le client préfère `messageKey` quand il sait le traduire. */
     message: string;
-    /** Identifiant stable de la règle, ex. "rules.expiredBatch". Traduit côté client (fr/en). */
+    /** Identifiant stable de la règle, ex. "rules.expiredBatch". Traduit côté client (fr/ar). */
     messageKey?: string;
     details?: ApiFieldError[];
   };
@@ -89,7 +89,7 @@ export interface AuthenticatedUser {
   fullName: string;
   phone: string | null;
   status: string;
-  language: "fr" | "en";
+  language: "fr" | "ar";
   tenantId: string;
   tenantName: string | null;
   tenantLogoUrl: string | null;
@@ -123,7 +123,7 @@ export interface PlatformIdentity {
   email: string;
   fullName: string;
   role: string;
-  language: "fr" | "en";
+  language: "fr" | "ar";
   permissions: string[];
   mfaEnabled: boolean;
   mustChangePassword: boolean;

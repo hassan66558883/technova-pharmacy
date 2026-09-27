@@ -16,7 +16,7 @@ support) depuis une console séparée.
 | `packages/shared` | Schémas zod, permissions, statuts, arithmétique monétaire exacte | — |
 | `scripts/dev-db.ts` | PostgreSQL embarqué de développement | 5450 |
 
-Langues de l'interface : **français** (par défaut) et **anglais**.
+Langues officielles : **français** (par défaut) et **arabe**, affiché de droite à gauche. Pas d'anglais.
 
 ## Démarrer en développement
 

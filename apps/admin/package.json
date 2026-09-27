@@ -12,9 +12,10 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/noto-sans-arabic": "^5.3.0",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
-    "@technova/shared": "*",
     "@tanstack/react-query": "^5.103.1",
+    "@technova/shared": "*",
     "i18next": "^26.4.2",
     "lucide-react": "^1.46.0",
     "react": "^19.3.0",

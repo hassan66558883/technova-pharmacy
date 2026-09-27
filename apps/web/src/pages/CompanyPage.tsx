@@ -23,7 +23,7 @@ interface Company {
   legalName: string | null;
   currency: string;
   timezone: string;
-  locale: "fr" | "en";
+  locale: "fr" | "ar";
   logoUrl: string | null;
   address: string | null;
   city: string | null;
@@ -123,7 +123,7 @@ export function CompanyPage() {
               <Input label={t("company.timezone")} disabled={readOnly} {...form.register("timezone")} />
               <Select label={t("common.language")} disabled={readOnly} {...form.register("locale")}>
                 <option value="fr">Français</option>
-                <option value="en">English</option>
+                <option value="ar">العربية</option>
               </Select>
             </FormSection>
             <FormSection title={t("company.contact")}>

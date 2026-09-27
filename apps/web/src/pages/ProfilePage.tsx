@@ -89,9 +89,9 @@ export function ProfilePage() {
             <Detail label={t("common.branch")}>{user.branchName ?? "—"}</Detail>
             <Detail label={t("users.lastLogin")}>{user.lastLoginAt ? formatDateTime(user.lastLoginAt) : "—"}</Detail>
             <Detail label={t("common.language")}>
-              <Select label="" aria-label={t("common.language")} value={user.language} onChange={(e) => void setLanguage(e.target.value as "fr" | "en")} wrapperClassName="-mt-5 max-w-48">
+              <Select label="" aria-label={t("common.language")} value={user.language} onChange={(e) => void setLanguage(e.target.value as "fr" | "ar")} wrapperClassName="-mt-5 max-w-48">
                 <option value="fr">Français</option>
-                <option value="en">English</option>
+                <option value="ar">العربية</option>
               </Select>
             </Detail>
           </dl>

@@ -8,7 +8,7 @@ export interface PlatformUser {
   email: string;
   fullName: string;
   role: string;
-  language: "fr" | "en";
+  language: "fr" | "ar";
   permissions: string[];
   mfaEnabled: boolean;
   mustChangePassword: boolean;

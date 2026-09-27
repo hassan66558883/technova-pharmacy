@@ -64,7 +64,7 @@ export class PlatformAuthService {
       email: user.email,
       fullName: user.fullName,
       role: user.role,
-      language: user.language === "en" ? "en" : "fr",
+      language: user.language === "ar" ? "ar" : "fr",
       permissions: [...(PLATFORM_ROLE_PERMISSIONS[user.role as PlatformRole] ?? [])],
       mfaEnabled: Boolean(user.mfaEnabledAt),
       mustChangePassword: user.mustChangePassword,

@@ -1,8 +1,8 @@
 # TECHNOVA PHARMACY — conventions du dépôt
 
 Plateforme SaaS multi-pharmacies de TECHNOTCHAD (« Smart Solutions. Real
-Transformation. »). PostgreSQL, NestJS, React. Interface **français (défaut) et
-anglais** — aucune autre langue. Chaque pharmacie est un locataire isolé par la
+Transformation. »). PostgreSQL, NestJS, React. Langues officielles : **français (défaut) et
+arabe** (de droite à gauche) — aucune autre langue, pas d'anglais. Chaque pharmacie est un locataire isolé par la
 RLS ; TECHNOTCHAD administre le parc depuis `apps/admin`.
 
 ## Arborescence
@@ -42,7 +42,7 @@ RLS ; TECHNOTCHAD administre le parc depuis `apps/admin`.
 - Pages dans `src/pages/`, routes dans `src/App.tsx` (chemins en français : `/caisse`, `/ventes`, `/ordonnances`…), navigation dans `src/layouts/AppLayout.tsx` (`ready: true`, `feature`), gardes `guarded(perms, el, { feature })`.
 - Composants existants seulement (`Button`, `Input`, `Select`, `Modal`, `TableShell`, `StatusBadge`, `SectionCard`, `Detail`…) ; pas de second système.
 - Données : `useQuery` + `api<T>()` / `apiList<T>()` ; erreurs `apiErrorMessage(error, t)` ; toasts `useToast()`.
-- **Traductions** : `src/locales/fr/<module>.json` et `src/locales/en/<module>.json` avec les mêmes clés (un test le vérifie). Aucun texte en dur.
+- **Traductions** : `src/locales/fr/<module>.json` et `src/locales/ar/<module>.json` avec les mêmes clés, plus en arabe les pluriels `_zero`/`_two`/`_few`/`_many` de chaque clé `_other` (un test le vérifie, paramètres `{{…}}` compris). Aucun texte en dur. En arabe, `dir="rtl"`, police Noto Sans Arabic, chiffres latins (`ar-TD-u-nu-latn`) ; les icônes directionnelles portent `rtl:rotate-180`.
 - Couleurs : jetons `brand-*`, `ink-*`, `good-*`, `warn-*`, `bad-*` (nuances 50, 100, 500, 700). Marque : `public/brand/mark.svg`, `public/brand/logo-full.svg`.
 
 ## Vérifier avant de livrer

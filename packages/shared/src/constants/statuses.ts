@@ -4,7 +4,7 @@
  * badges à partir d'eux.
  */
 
-export const LANGUAGES = ["fr", "en"] as const;
+export const LANGUAGES = ["fr", "ar"] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 export const USER_STATUSES = ["ACTIVE", "INACTIVE", "LOCKED"] as const;

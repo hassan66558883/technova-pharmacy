@@ -87,7 +87,7 @@ export class AuthService {
       fullName: user.fullName,
       phone: user.phone,
       status: user.status,
-      language: user.language === "en" ? "en" : "fr",
+      language: user.language === "ar" ? "ar" : "fr",
       tenantId: user.tenantId,
       tenantName: tenant?.name ?? null,
       tenantLogoUrl: tenant?.logoUrl ?? null,
@@ -429,7 +429,7 @@ export class AuthService {
     });
   }
 
-  async updatePreferences(userId: string, language: "fr" | "en", actor: AuditActor): Promise<void> {
+  async updatePreferences(userId: string, language: "fr" | "ar", actor: AuditActor): Promise<void> {
     await transaction(async (tx) => {
       const before = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { language: true } });
       await tx.user.update({ where: { id: userId }, data: { language } });
@@ -470,10 +470,10 @@ export class AuthService {
     const link = `${env.FRONTEND_URL}/reinitialiser-mot-de-passe?token=${reset.token}`;
     await this.mail.send({
       to: user.email,
-      subject: user.language === "en" ? "Reset your TECHNOVA PHARMACY password" : "Réinitialisation de votre mot de passe TECHNOVA PHARMACY",
+      subject: user.language === "ar" ? "إعادة تعيين كلمة مرور TECHNOVA PHARMACY" : "Réinitialisation de votre mot de passe TECHNOVA PHARMACY",
       text:
-        user.language === "en"
-          ? `Hello ${user.fullName},\n\nTo reset your password, open this link (valid for 30 minutes):\n${link}\n\nIf you did not ask for this, ignore this message.`
+        user.language === "ar"
+          ? `مرحباً ${user.fullName}،\n\nلإعادة تعيين كلمة المرور، افتح هذا الرابط (صالح لمدة 30 دقيقة):\n${link}\n\nإذا لم تطلب ذلك، فتجاهل هذه الرسالة.`
           : `Bonjour ${user.fullName},\n\nPour réinitialiser votre mot de passe, ouvrez ce lien (valable 30 minutes) :\n${link}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message.`,
     });
 

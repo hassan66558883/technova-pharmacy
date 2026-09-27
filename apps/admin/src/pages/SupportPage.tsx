@@ -103,7 +103,7 @@ export function TicketPage() {
   const manage = can("support.manage");
   return (
     <>
-      <PageHeader title={`${d.number} · ${d.subject}`} subtitle={`${d.tenant.name}${d.openedBy ? ` · ${d.openedBy.fullName} <${d.openedBy.email}>` : ""}`} actions={<Button variant="secondary" icon={<ArrowLeft className="size-4" aria-hidden />} onClick={() => navigate("/support")}>{t("common.back")}</Button>} />
+      <PageHeader title={`${d.number} · ${d.subject}`} subtitle={`${d.tenant.name}${d.openedBy ? ` · ${d.openedBy.fullName} <${d.openedBy.email}>` : ""}`} actions={<Button variant="secondary" icon={<ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />} onClick={() => navigate("/support")}>{t("common.back")}</Button>} />
       <div className="grid gap-5 lg:grid-cols-[1fr_18rem]">
         <div className="flex flex-col gap-3">
           {d.messages.length === 0 ? <EmptyState title={t("support.noMessages")} /> : null}

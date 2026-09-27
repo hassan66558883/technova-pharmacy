@@ -33,7 +33,7 @@ export interface ProvisionTenantInput {
   email?: string | null;
   currency: string;
   timezone: string;
-  locale: "fr" | "en";
+  locale: "fr" | "ar";
   planId: string;
   billingCycle: BillingCycle;
   startWithTrial: boolean;
@@ -121,8 +121,8 @@ export async function seedTenantRoles(tx: TxClient, tenantId: string): Promise<M
   for (const seed of ROLE_SEEDS) {
     const role = await tx.role.upsert({
       where: { tenantId_code: { tenantId, code: seed.code } },
-      update: { name: seed.name, nameEn: seed.nameEn, description: seed.description, isSystem: seed.isSystem },
-      create: { tenantId, code: seed.code, name: seed.name, nameEn: seed.nameEn, description: seed.description, isSystem: seed.isSystem },
+      update: { name: seed.name, nameAr: seed.nameAr, description: seed.description, isSystem: seed.isSystem },
+      create: { tenantId, code: seed.code, name: seed.name, nameAr: seed.nameAr, description: seed.description, isSystem: seed.isSystem },
     });
     roleIds.set(seed.code, role.id);
     const wanted = seed.permissions.map((key) => idOf.get(key)).filter((id): id is string => Boolean(id));

@@ -36,7 +36,7 @@ interface AuthContextValue {
   verifyMfa: (challengeToken: string, code: string) => Promise<AuthenticatedUser>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
-  setLanguage: (language: "fr" | "en") => Promise<void>;
+  setLanguage: (language: "fr" | "ar") => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -134,7 +134,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setLanguage = useCallback(
-    async (language: "fr" | "en") => {
+    async (language: "fr" | "ar") => {
       await changeLanguage(language);
       if (user) {
         await api("/auth/preferences", { method: "POST", body: { language } });

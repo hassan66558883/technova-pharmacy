@@ -202,7 +202,7 @@ export function DashboardPage() {
                     <a.icon className={`size-4 ${a.count > 0 ? "text-warn-500" : "text-ink-400"}`} aria-hidden />
                     <span className="text-ink-700 text-sm">{a.label}</span>
                     <span className={`tabular ms-auto font-semibold ${a.count > 0 ? "text-ink-900" : "text-ink-400"}`}>{a.count}</span>
-                    <ChevronRight className="text-ink-300 size-4" aria-hidden />
+                    <ChevronRight className="text-ink-300 size-4 rtl:rotate-180" aria-hidden />
                   </Link>
                 </li>
               ))}

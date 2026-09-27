@@ -1,5 +1,5 @@
 import { CURRENCY_DECIMALS } from "@technova/shared";
-import { intlLocale } from "@/i18n";
+import { currentLanguage, intlLocale } from "@/i18n";
 
 /** Formats d'affichage dans la langue courante. Jamais réinjectés dans un calcul. */
 
@@ -35,7 +35,9 @@ export function formatMoney(value: string | number | null | undefined, currency 
   const decimals = CURRENCY_DECIMALS[currency] ?? 2;
   const formatted = new Intl.NumberFormat(intlLocale(), { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(n);
   const symbol = currency === "XAF" ? "FCFA" : currency;
-  return `${formatted} ${symbol}`;
+  // En arabe, un isolat bidi (FSI…PDI) garde « 53,825 FCFA » d'un seul tenant
+  // au milieu d'une phrase lue de droite à gauche.
+  return currentLanguage() === "ar" ? `\u2068${formatted} ${symbol}\u2069` : `${formatted} ${symbol}`;
 }
 
 export function formatPercent(value: string | number | null | undefined): string {

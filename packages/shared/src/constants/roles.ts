@@ -19,7 +19,7 @@ export const TENANT_ADMIN_ROLE: RoleCode = "TENANT_ADMIN";
 export interface RoleSeed {
   code: RoleCode;
   name: string;
-  nameEn: string;
+  nameAr: string;
   description: string;
   permissions: string[];
   isSystem: boolean;
@@ -88,10 +88,10 @@ const accountant = [
 ];
 
 export const ROLE_SEEDS: RoleSeed[] = [
-  { code: "TENANT_ADMIN", name: "Administrateur de la pharmacie", nameEn: "Pharmacy administrator", description: "Propriétaire ou administrateur : accès complet à sa pharmacie, y compris la sécurité.", permissions: [WILDCARD_PERMISSION], isSystem: true },
-  { code: "MANAGER", name: "Gérant", nameEn: "Manager", description: "Pilotage de l'activité et approbations, sans la gestion des accès.", permissions: manager, isSystem: true },
-  { code: "PHARMACIST", name: "Pharmacien", nameEn: "Pharmacist", description: "Comptoir, ordonnances, retours, lots et expiration.", permissions: pharmacist, isSystem: true },
-  { code: "CASHIER", name: "Caissier", nameEn: "Cashier", description: "Ventes au comptoir, encaissements et sessions de caisse.", permissions: cashier, isSystem: true },
-  { code: "STOREKEEPER", name: "Magasinier", nameEn: "Storekeeper", description: "Réceptions, mouvements, transferts et inventaires.", permissions: storekeeper, isSystem: true },
-  { code: "ACCOUNTANT", name: "Comptable", nameEn: "Accountant", description: "Paiements, dépenses, créances, dettes et rapports financiers.", permissions: accountant, isSystem: true },
+  { code: "TENANT_ADMIN", name: "Administrateur de la pharmacie", nameAr: "مسؤول الصيدلية", description: "Propriétaire ou administrateur : accès complet à sa pharmacie, y compris la sécurité.", permissions: [WILDCARD_PERMISSION], isSystem: true },
+  { code: "MANAGER", name: "Gérant", nameAr: "المدير", description: "Pilotage de l'activité et approbations, sans la gestion des accès.", permissions: manager, isSystem: true },
+  { code: "PHARMACIST", name: "Pharmacien", nameAr: "صيدلي", description: "Comptoir, ordonnances, retours, lots et expiration.", permissions: pharmacist, isSystem: true },
+  { code: "CASHIER", name: "Caissier", nameAr: "أمين الصندوق", description: "Ventes au comptoir, encaissements et sessions de caisse.", permissions: cashier, isSystem: true },
+  { code: "STOREKEEPER", name: "Magasinier", nameAr: "أمين المخزن", description: "Réceptions, mouvements, transferts et inventaires.", permissions: storekeeper, isSystem: true },
+  { code: "ACCOUNTANT", name: "Comptable", nameAr: "محاسب", description: "Paiements, dépenses, créances, dettes et rapports financiers.", permissions: accountant, isSystem: true },
 ];

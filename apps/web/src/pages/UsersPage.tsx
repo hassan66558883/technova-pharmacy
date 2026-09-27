@@ -249,7 +249,7 @@ function UserFormModal({ mode, user, roles, branches, onClose, onSaved }: { mode
     resolver: zodResolver(mode === "create" ? createForm : editForm),
     defaultValues:
       mode === "edit" && user
-        ? { fullName: user.fullName, email: user.email, phone: user.phone ?? undefined, language: user.language as "fr" | "en", branchId: user.branchId, allBranches: user.allBranches, branchIds: user.branches.map((b) => b.id), roleIds: user.roles.map((r) => r.id) }
+        ? { fullName: user.fullName, email: user.email, phone: user.phone ?? undefined, language: user.language as "fr" | "ar", branchId: user.branchId, allBranches: user.allBranches, branchIds: user.branches.map((b) => b.id), roleIds: user.roles.map((r) => r.id) }
         : { language: "fr", mustChangePassword: true, allBranches: false, branchIds: [], roleIds: [] },
   });
 
@@ -311,7 +311,7 @@ function UserFormModal({ mode, user, roles, branches, onClose, onSaved }: { mode
         <Input label={t("common.phone")} error={errors.phone ? t("common.invalidPhone") : undefined} {...form.register("phone")} />
         <Select label={t("common.language")} {...form.register("language")}>
           <option value="fr">Français</option>
-          <option value="en">English</option>
+          <option value="ar">العربية</option>
         </Select>
         <Select label={t("users.defaultBranch")} hint={t("users.defaultBranchHint")} {...form.register("branchId")}>
           <option value="">—</option>

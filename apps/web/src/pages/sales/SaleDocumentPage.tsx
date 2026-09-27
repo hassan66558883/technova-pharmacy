@@ -37,7 +37,7 @@ export function SaleDocumentPage() {
           subtitle={isInvoice ? (sale.invoiceNumber ?? sale.number) : sale.number}
           actions={
             <>
-              <Button variant="secondary" icon={<ArrowLeft className="size-4" aria-hidden />} onClick={() => navigate(-1)}>{t("common.back")}</Button>
+              <Button variant="secondary" icon={<ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />} onClick={() => navigate(-1)}>{t("common.back")}</Button>
               <Button icon={<Printer className="size-4" aria-hidden />} onClick={() => window.print()}>{t("sales.document.print")}</Button>
             </>
           }

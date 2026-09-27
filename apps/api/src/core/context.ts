@@ -18,7 +18,7 @@ export interface RequestActor {
   /** Agences accessibles. `null` = toutes (accès pharmacie entière). */
   branchIds: string[] | null;
   warehouseId: string | null;
-  language: "fr" | "en";
+  language: "fr" | "ar";
   mustChangePassword: boolean;
   sessionId: string;
   security: UserSecurity;
