@@ -1,7 +1,7 @@
 {
   "warehouses": {
     "title": "Entrepôts",
-    "subtitle": "Dépôts des agences, zones de stockage et emplacements de rangement",
+    "subtitle": "Entrepôts des agences, zones de stockage et emplacements de rangement",
     "new": "Nouvel entrepôt",
     "noWarehouses": "Aucun entrepôt",
     "noWarehousesHint": "Créez votre premier entrepôt : ses zones de réception, de stockage, de froid et de quarantaine seront préparées automatiquement.",
@@ -18,7 +18,7 @@
     "isMain": "Entrepôt principal de l'agence",
     "isMainHint": "Un seul entrepôt principal par agence ; il ne peut être ni désactivé ni archivé.",
     "negativeStock": "Stock négatif toléré",
-    "negativeStockHint": "Exception de configuration : les sorties peuvent dépasser la quantité disponible dans ce dépôt.",
+    "negativeStockHint": "Exception de configuration : les sorties peuvent dépasser la quantité disponible dans cet entrepôt.",
     "negativeStockWarning": "Attention : tolérer un stock négatif fausse la valorisation et la traçabilité des lots. À réserver aux cas documentés.",
     "negativeStockNeedsSetting": "Seul un détenteur de la permission « Modifier — Paramètres » peut activer cette option.",
     "created": "Entrepôt créé avec ses zones par défaut",

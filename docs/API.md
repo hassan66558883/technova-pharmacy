@@ -165,6 +165,7 @@ code de plan exigé en plus. Table générée depuis les contrôleurs.
 | finance | POST | `/finance/depenses/categories` | expenses.create |  |
 | finance | PATCH | `/finance/depenses/categories/:id` | expenses.update |  |
 | finance | GET | `/finance/depenses` | expenses.view |  |
+| finance | GET | `/finance/depenses/:id/justificatif` | expenses.view |  |
 | finance | POST | `/finance/depenses` | expenses.create |  |
 | finance | GET | `/finance/depenses/:id` | expenses.view |  |
 | finance | PATCH | `/finance/depenses/:id` | expenses.update |  |
@@ -382,11 +383,12 @@ code de plan exigé en plus. Table générée depuis les contrôleurs.
 | suppliers | PATCH | `/fournisseurs/:id/contacts/:contactId` | suppliers.update |  |
 | suppliers | DELETE | `/fournisseurs/:id/contacts/:contactId` | suppliers.update |  |
 | suppliers | GET | `/fournisseurs/:id/documents` | suppliers.view |  |
+| suppliers | GET | `/fournisseurs/:id/documents/:documentId/fichier` | suppliers.view |  |
 | suppliers | POST | `/fournisseurs/:id/documents` | suppliers.update |  |
 | suppliers | DELETE | `/fournisseurs/:id/documents/:documentId` | suppliers.update |  |
 | system | GET | `/health` | publique |  |
 | system | GET | `/ready` | publique |  |
-| system | GET | `/files/:folder/:name` | publique |  |
+| system | GET | `/files/:folder/:name` | publique (logos et photos de produits uniquement) |  |
 | users | GET | `/users` | users.view |  |
 | users | GET | `/users/:id` | users.view |  |
 | users | POST | `/users` | users.create |  |

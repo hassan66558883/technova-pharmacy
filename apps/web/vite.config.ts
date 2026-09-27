@@ -14,7 +14,7 @@ export default defineConfig({
       manifest: {
         name: "TECHNOVA PHARMACY",
         short_name: "TECHNOVA",
-        description: "Gestion de pharmacie et point de vente — Smart Solutions. Real Transformation.",
+        description: "Gestion de pharmacie et point de vente — TECHNOTCHAD",
         lang: "fr",
         dir: "ltr",
         theme_color: "#0f1d4a",
@@ -56,5 +56,20 @@ export default defineConfig({
     host: true,
     proxy: { "/api": { target: "http://localhost:4300", changeOrigin: true } },
   },
-  build: { outDir: "dist", sourcemap: true },
+  build: {
+    outDir: "dist",
+    sourcemap: true,
+    // Les bibliothèques changent moins souvent que l'application : dans leurs
+    // propres fichiers, elles restent en cache d'un déploiement à l'autre.
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "react", test: /node_modules[\/](react|react-dom|scheduler)[\/]/, priority: 2 },
+            { name: "vendor", test: /node_modules/, priority: 1 },
+          ],
+        },
+      },
+    },
+  },
 });

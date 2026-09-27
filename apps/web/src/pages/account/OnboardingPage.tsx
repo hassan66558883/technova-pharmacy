@@ -14,6 +14,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { api } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
+import { currencyLabel } from "@/utils/format";
 
 interface OnboardingState {
   status: string;
@@ -142,7 +143,7 @@ export function OnboardingPage() {
             <Input label={t("company.registrationNumber")} {...register("company.registrationNumber")} />
             <Input label={t("company.licenseNumber")} hint={t("onboarding.licenseNumberHint")} {...register("company.licenseNumber")} />
             <Select label={t("company.currency")} required {...register("company.currency")}>
-              {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              {CURRENCIES.map((c) => <option key={c} value={c}>{currencyLabel(c)}</option>)}
             </Select>
             <Select label={t("company.timezone")} required {...register("company.timezone")}>
               {["Africa/Ndjamena", "Africa/Douala", "Africa/Lagos", "Africa/Abidjan", "Africa/Dakar", "Africa/Kinshasa", "Africa/Niamey", "Europe/Paris", "UTC"].map((z) => <option key={z} value={z}>{z}</option>)}

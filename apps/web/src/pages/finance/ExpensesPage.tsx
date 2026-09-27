@@ -12,13 +12,14 @@ import { PageHeader, TabPanel } from "@/components/ui/PageHeader";
 import { ErrorNotice, Spinner } from "@/components/ui/Spinner";
 import { EmptyState, Pagination, TableShell, Td, Th, Toolbar, Tr } from "@/components/ui/Table";
 import { useAuth } from "@/contexts/AuthContext";
+import { ProtectedFileLink } from "@/components/common/ProtectedFileLink";
 import { useToast } from "@/contexts/ToastContext";
 import { useListQuery } from "@/hooks/useListQuery";
 import { SupplierPicker } from "@/pages/procurement/shared";
 import { ReasonDialog, SearchBox, useDetailParam } from "@/components/common/ListHelpers";
 import { api, apiList, apiUpload } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
-import { formatDate, formatMoney } from "@/utils/format";
+import { currencyLabel, formatDate, formatMoney } from "@/utils/format";
 import { PaymentMethodPicker, treasuryPayload, useExpenseCategories } from "./shared";
 import type { ExpenseCategoryRow, ExpenseRow, PaymentMethodRow } from "./types";
 
@@ -174,7 +175,7 @@ function ExpenseForm({ onClose, onSaved }: { onClose: () => void; onSaved: (id: 
         <Input type="number" inputMode="decimal" min="0" step="0.01" label={t("finance.common.amount")} value={amount} onChange={(e) => setAmount(e.target.value)} required />
         <Select label={t("finance.common.currency")} value={currency} onChange={(e) => setCurrency(e.target.value)}>
           {["XAF", "USD", "EUR", "CNY"].map((code) => (
-            <option key={code} value={code}>{code}</option>
+            <option key={code} value={code}>{currencyLabel(code)}</option>
           ))}
         </Select>
         <Input type="date" label={t("finance.common.date")} value={expenseDate} onChange={(e) => setExpenseDate(e.target.value)} />
@@ -287,7 +288,7 @@ function ExpenseDetail({ id, onClose }: { id: string; onClose: () => void }) {
             <Detail label={t("finance.common.account")}>{data.cashAccount?.name ?? data.bankAccount?.name ?? "—"}</Detail>
             {data.receiptUrl ? (
               <Detail label={t("finance.expenses.receipt")}>
-                <a href={data.receiptUrl} target="_blank" rel="noreferrer" className="text-brand-700 underline">{t("finance.expenses.openReceipt")}</a>
+                <ProtectedFileLink path={`/finance/depenses/${data.id}/justificatif`} fileName={`justificatif-${data.number}`} storedUrl={data.receiptUrl}>{t("finance.expenses.openReceipt")}</ProtectedFileLink>
               </Detail>
             ) : null}
             {data.rejectedReason ? <Detail label={t("finance.expenses.rejectReason")} className="sm:col-span-3">{data.rejectedReason}</Detail> : null}

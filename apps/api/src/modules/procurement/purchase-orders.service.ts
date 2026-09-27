@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { money, quantity, type CreatePurchaseOrderInput, type ListPurchaseOrdersQuery, type PurchaseOrderItemInput, type UpdatePurchaseOrderInput } from "@technova/shared";
+import { money, quantity, type CreatePurchaseOrderInput, type ListPurchaseOrdersQuery, type PurchaseOrderItemInput, type UpdatePurchaseOrderInput, formatMoney } from "@technova/shared";
 import { recordAudit, type AuditActor } from "../../core/audit.js";
 import { assertBranchAccess, assertWarehouseAccess, warehouseBranchWhere } from "../../core/branches.js";
 import type { RequestActor } from "../../core/context.js";
@@ -267,9 +267,10 @@ export class PurchaseOrdersService {
         before: { status: "DRAFT" }, after: { status: autoApprove ? "APPROVED" : "PENDING_APPROVAL", totalBase: m(row.totalBase), threshold },
       });
       if (!autoApprove && (await this.settings.getBoolean(tx, actor.tenantId, "notifications.purchasePendingEnabled"))) {
+        const base = await companyCurrency(tx, actor.tenantId);
         await this.notifications.notify(tx, {
           tenantId: actor.tenantId, permission: "purchase_orders.approve", type: "PURCHASE_PENDING", severity: "warning",
-          title: `Bon de commande ${row.number} à approuver`, body: `${row.supplier.name} — ${m(row.total)} ${row.currency} (${m(row.totalBase)} en devise société)${underThreshold ? "" : " — validation finance requise"}`,
+          title: `Bon de commande ${row.number} à approuver`, body: `${row.supplier.name} — ${formatMoney(m(row.total), { currency: row.currency })} (${formatMoney(m(row.totalBase), { currency: base })} en devise de la pharmacie)${underThreshold ? "" : " — validation finance requise"}`,
           link: `/achats/commandes?id=${id}`, entityType: "purchase_order", entityId: id, dedupKey: `APPROVAL_PENDING:purchase_order:${id}`,
         });
       }

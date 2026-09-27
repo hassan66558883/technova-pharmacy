@@ -5,7 +5,7 @@ import { prisma } from "../../core/db.js";
 import { NotFoundError } from "../../core/errors.js";
 import { Public } from "../../core/http/decorators.js";
 import { raw } from "../../core/http/transform.interceptor.js";
-import { uploadPath } from "../../core/storage.js";
+import { PUBLIC_UPLOAD_FOLDERS, sendStoredFile } from "../../core/storage.js";
 
 @Controller()
 export class SystemController {
@@ -36,15 +36,16 @@ export class SystemController {
     return raw(undefined);
   }
 
-  /** Fichiers téléversés (logos, documents). Servis sans session : ils sont adressés par un nom aléatoire. */
+  /**
+   * Logos et photos de produits, servis sans session pour les balises <img>.
+   * Les autres dossiers (justificatifs, documents fournisseurs) passent par
+   * leur route authentifiée : ici, ils n'existent pas.
+   */
   @Public()
   @Get("files/:folder/:name")
   file(@Param("folder") folder: string, @Param("name") name: string, @Res() res: Response) {
-    const full = uploadPath(folder, name);
-    if (!full) throw new NotFoundError("Fichier");
-    res.sendFile(full, (error) => {
-      if (error && !res.headersSent) res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Fichier introuvable" } });
-    });
+    if (!PUBLIC_UPLOAD_FOLDERS.has(folder)) throw new NotFoundError("Fichier");
+    sendStoredFile(res, `/api/v1/files/${folder}/${name}`);
     return raw(undefined);
   }
 }

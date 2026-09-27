@@ -15,6 +15,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { api, apiUpload } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
+import { currencyLabel } from "@/utils/format";
 
 interface Company {
   id: string;
@@ -116,7 +117,7 @@ export function CompanyPage() {
               <Select label={t("company.currency")} disabled={readOnly} {...form.register("currency")}>
                 {CURRENCIES.map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {currencyLabel(c)}
                   </option>
                 ))}
               </Select>

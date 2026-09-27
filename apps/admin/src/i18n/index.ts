@@ -61,11 +61,12 @@ function initialLanguage(): LanguageCode {
   } catch {
     /* stockage indisponible */
   }
-  const browser = navigator.language.slice(0, 2);
+  const browser = typeof navigator === "undefined" ? "fr" : (navigator.language ?? "fr").slice(0, 2);
   return isLanguage(browser) ? browser : "fr";
 }
 
 export function applyDocumentLanguage(code: LanguageCode): void {
+  if (typeof document === "undefined") return; // hors navigateur (tests)
   const language = SUPPORTED_LANGUAGES.find((l) => l.code === code) ?? SUPPORTED_LANGUAGES[0];
   document.documentElement.lang = language.code;
   document.documentElement.dir = language.dir;

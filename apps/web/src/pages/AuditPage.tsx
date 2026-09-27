@@ -12,6 +12,8 @@ import { EmptyState, Pagination, TableShell, Td, Th, Toolbar, Tr } from "@/compo
 import { useListQuery } from "@/hooks/useListQuery";
 import { api, apiList } from "@/services/api";
 import { formatDateTime } from "@/utils/format";
+import { ErrorNotice } from "@/components/ui/Spinner";
+import { apiErrorMessage } from "@/services/errors";
 
 interface AuditRow {
   id: string;
@@ -111,6 +113,8 @@ export function AuditPage() {
 
       {logs.isLoading ? (
         <TableSkeleton columns={5} rows={8} />
+      ) : logs.error ? (
+        <ErrorNotice message={apiErrorMessage(logs.error, t)} />
       ) : rows.length === 0 ? (
         <div className="card">
           <EmptyState title={t("audit.empty")} />

@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import type { Response } from "express";
 import { env } from "../config/env.js";
-import { ValidationError } from "./errors.js";
+import { NotFoundError, ValidationError } from "./errors.js";
 
 /**
  * Stockage des fichiers téléversés (§31 : validation des fichiers).
@@ -62,4 +63,30 @@ export async function storeUpload(
 export function uploadPath(folder: string, name: string): string | null {
   if (!/^[a-z0-9_-]+$/i.test(folder) || !/^[a-f0-9-]{36}\.[a-z0-9]{2,5}$/i.test(name)) return null;
   return path.resolve(env.UPLOAD_DIR, folder, name);
+}
+
+/**
+ * Dossiers servis sans session : l'identité visuelle (logos) et les photos de
+ * produits, qui s'affichent dans des balises <img>. Les justificatifs de
+ * dépenses et les documents fournisseurs, eux, ne sortent que par une route
+ * authentifiée qui vérifie la permission et la pharmacie propriétaire.
+ */
+export const PUBLIC_UPLOAD_FOLDERS: ReadonlySet<string> = new Set(["logos", "products"]);
+
+/**
+ * Envoie un fichier téléversé avec des en-têtes défensifs : jamais interprété
+ * comme autre chose que son type (nosniff), et une CSP bac à sable — un SVG
+ * ouvert directement ne peut exécuter aucun script sur le domaine de l'application.
+ */
+export function sendStoredFile(res: Response, url: string | null | undefined, downloadName?: string): void {
+  const match = url ? /^\/api\/v1\/files\/([a-z0-9_-]+)\/([^/]+)$/i.exec(url) : null;
+  const full = match ? uploadPath(match[1]!, match[2]!) : null;
+  if (!full) throw new NotFoundError("Fichier");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox");
+  res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+  if (downloadName) res.attachment(downloadName);
+  res.sendFile(full, (error) => {
+    if (error && !res.headersSent) res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Fichier introuvable" } });
+  });
 }

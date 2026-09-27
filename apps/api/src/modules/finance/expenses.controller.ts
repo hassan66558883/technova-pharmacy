@@ -1,4 +1,4 @@
-import { Controller, Get, HttpCode, Patch, Post, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { Controller, Get, HttpCode, Patch, Post, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import {
   createExpenseCategorySchema,
@@ -17,11 +17,12 @@ import {
   type UpdateExpenseCategoryInput,
   type UpdateExpenseInput,
 } from "@technova/shared";
+import type { Response } from "express";
 import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { Actor, Auditor, Permissions, ZBody, ZParams, ZQuery } from "../../core/http/decorators.js";
-import { storeUpload } from "../../core/storage.js";
-import { paginated, withMessage } from "../../core/http/transform.interceptor.js";
+import { sendStoredFile, storeUpload } from "../../core/storage.js";
+import { paginated, raw, withMessage } from "../../core/http/transform.interceptor.js";
 import { ExpensesService } from "./expenses.service.js";
 
 type IdParam = { id: string };
@@ -58,6 +59,15 @@ export class ExpensesController {
   async list(@Actor() actor: RequestActor, @ZQuery(listExpensesSchema) query: ListExpensesQuery) {
     const { data, total } = await this.expenses.list(actor, query);
     return paginated(data, { page: query.page, pageSize: query.pageSize, total });
+  }
+
+  /** Le justificatif, réservé à qui peut voir la dépense (permission, pharmacie et agence vérifiées). */
+  @Get(":id/justificatif")
+  @Permissions("expenses.view")
+  async receipt(@Actor() actor: RequestActor, @ZParams(idParamSchema) { id }: IdParam, @Res() res: Response) {
+    const expense = await this.expenses.get(actor, id);
+    sendStoredFile(res, expense.receiptUrl);
+    return raw(undefined);
   }
 
   @Post()

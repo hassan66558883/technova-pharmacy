@@ -1,4 +1,4 @@
-import { CURRENCIES } from "@technova/shared";
+import { CURRENCIES, FEATURE_CATALOGUE } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
@@ -16,7 +16,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { api } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
-import { formatMoney } from "@/utils/format";
+import { currentLanguage } from "@/i18n";
+import { currencyLabel, formatMoney, formatNumber } from "@/utils/format";
 import type { Feature, Plan } from "@/types";
 
 /** Le catalogue commercial : plans (prix, limites, fonctionnalités) et fonctionnalités. */
@@ -27,7 +28,10 @@ export function PlansPage() {
   const [feature, setFeature] = useState<Feature | null>(null);
   const plans = useQuery({ queryKey: ["plans"], queryFn: () => api<Plan[]>("/platform/plans") });
   const features = useQuery({ queryKey: ["features"], queryFn: () => api<Feature[]>("/platform/features") });
-  const limit = (v: number | null) => (v === null ? "∞" : String(v));
+  const limit = (v: number | null) => (v === null ? "∞" : formatNumber(v));
+  // Le nom d'une fonctionnalité, jamais son code : celui de la table en français, celui du catalogue en arabe.
+  const featureName = (code: string) =>
+    currentLanguage() === "ar" ? (FEATURE_CATALOGUE.find((f) => f.code === code)?.nameAr ?? code) : (features.data?.find((f) => f.code === code)?.name ?? FEATURE_CATALOGUE.find((f) => f.code === code)?.name ?? code);
   return (
     <>
       <PageHeader title={t("plans.title")} subtitle={t("plans.subtitle")} actions={can("plans.manage") ? <Button icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing("new")}>{t("plans.new")}</Button> : null} />
@@ -53,7 +57,7 @@ export function PlansPage() {
                   <dt className="text-ink-500">{t("plans.trial")}</dt><dd className="text-end">{t("tenant.days", { count: plan.trialDays })}</dd>
                   <dt className="text-ink-500">{t("plans.limits")}</dt><dd className="text-end text-xs">{t("plans.limitsLine", { users: limit(plan.maxUsers), branches: limit(plan.maxBranches), warehouses: limit(plan.maxWarehouses), products: limit(plan.maxProducts) })}</dd>
                 </dl>
-                <div className="flex flex-wrap gap-1">{plan.featureCodes.map((c) => <Badge key={c}>{c}</Badge>)}</div>
+                <div className="flex flex-wrap gap-1">{plan.featureCodes.map((c) => <Badge key={c}>{featureName(c)}</Badge>)}</div>
               </div>
             </SectionCard>
           ))}
@@ -128,7 +132,7 @@ function PlanModal({ plan, features, onClose }: { plan: Plan | null; features: F
         <div className="grid gap-3 sm:grid-cols-4">
           <Input label={t("plans.code")} value={f.code} onChange={(e) => set({ code: e.target.value.toUpperCase() })} disabled={Boolean(plan)} required />
           <Input label={t("plans.name")} value={f.name} onChange={(e) => set({ name: e.target.value })} required wrapperClassName="sm:col-span-2" />
-          <Select label={t("tenants.currency")} value={f.currency} onChange={(e) => set({ currency: e.target.value })}>{CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}</Select>
+          <Select label={t("tenants.currency")} value={f.currency} onChange={(e) => set({ currency: e.target.value })}>{CURRENCIES.map((c) => <option key={c} value={c}>{currencyLabel(c)}</option>)}</Select>
           <Textarea label={t("plans.description")} value={f.description} onChange={(e) => set({ description: e.target.value })} rows={2} wrapperClassName="sm:col-span-4" />
           <Input type="number" min="0" step="0.01" label={t("cycle.MONTHLY")} value={f.priceMonthly} onChange={(e) => set({ priceMonthly: e.target.value })} />
           <Input type="number" min="0" step="0.01" label={t("cycle.QUARTERLY")} value={f.priceQuarterly} onChange={(e) => set({ priceQuarterly: e.target.value })} />

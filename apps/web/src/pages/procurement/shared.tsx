@@ -7,6 +7,7 @@ import { Input, Select, Textarea } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
 import { ErrorNotice } from "@/components/ui/Spinner";
 import { apiList } from "@/services/api";
+import { currencyLabel } from "@/utils/format";
 
 /** Ce que tous les écrans de l'approvisionnement partagent : sélecteurs, boîte de motif, petites mises en forme. */
 
@@ -36,7 +37,7 @@ export function SupplierPicker({ label, value, onChange, allowAll = false, requi
       <option value="">{allowAll ? t("common.all") : t("procurement.common.chooseSupplier")}</option>
       {rows.map((s) => (
         <option key={s.id} value={s.id}>
-          {s.code} — {s.name} ({s.currency})
+          {s.code} — {s.name} ({currencyLabel(s.currency)})
         </option>
       ))}
     </Select>
@@ -48,7 +49,7 @@ export function CurrencySelect({ label, value, onChange, disabled, wrapperClassN
     <Select label={label} value={value} disabled={disabled} wrapperClassName={wrapperClassName} onChange={(e) => onChange(e.target.value)}>
       {CURRENCIES.map((c) => (
         <option key={c} value={c}>
-          {c}
+          {currencyLabel(c)}
         </option>
       ))}
     </Select>

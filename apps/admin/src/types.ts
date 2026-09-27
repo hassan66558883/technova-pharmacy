@@ -137,14 +137,17 @@ export interface Monitoring {
   generatedAt: string;
   tenants: Record<string, number>;
   tenantsCreatedLast30Days: number;
-  licenses: Record<string, number>;
+  /** Selon l'accès réellement appliqué : en service (dont essai), en délai de grâce, bloquées. */
+  licenses: { inService: number; trial: number; grace: number; blocked: number };
   expiringSoon: Array<{ tenantId: string; tenantName: string; plan: string; status: string; expiresAt: string; daysLeft: number }>;
   openTickets: number;
   failedLoginsLast24h: number;
   lastVerifiedBackup: { startedAt: string; sizeBytes: string } | null;
-  database: { sizeBytes: string; connections: number };
+  lastBackupAttempt: { startedAt: string; status: string } | null;
+  database: { sizeBytes: string; openConnections: number; activeConnections: number; maxConnections: number };
+  service: { status: "OPERATIONAL"; startedAt: string };
   uptimeSeconds: number;
-  memoryMb: number;
+  memory: { rssBytes: string; heapUsedBytes: string };
   nodeVersion: string;
 }
 

@@ -28,13 +28,19 @@ export function formatQuantity(value: string | number | null | undefined): strin
   return new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 3 }).format(n);
 }
 
+/** Le libellé d'une devise : le franc CFA d'Afrique centrale s'affiche « FCFA », jamais « XAF ». */
+export function currencyLabel(code: string | null | undefined): string {
+  if (!code) return "—";
+  return code === "XAF" ? "FCFA" : code;
+}
+
 export function formatMoney(value: string | number | null | undefined, currency = "XAF"): string {
   if (value === null || value === undefined || value === "") return "—";
   const n = Number(value);
   if (!Number.isFinite(n)) return "—";
   const decimals = CURRENCY_DECIMALS[currency] ?? 2;
   const formatted = new Intl.NumberFormat(intlLocale(), { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(n);
-  const symbol = currency === "XAF" ? "FCFA" : currency;
+  const symbol = currencyLabel(currency);
   // En arabe, un isolat bidi (FSI…PDI) garde « 53,825 FCFA » d'un seul tenant
   // au milieu d'une phrase lue de droite à gauche.
   return currentLanguage() === "ar" ? `\u2068${formatted} ${symbol}\u2069` : `${formatted} ${symbol}`;
@@ -45,13 +51,19 @@ export function formatPercent(value: string | number | null | undefined): string
   return `${formatNumber(value, 2)} %`;
 }
 
+/** Une taille en octets, dans l'unité et la langue d'affichage : « 16,6 Mo », « 16.6 ميغابايت ». */
 export function formatBytes(bytes: number | string | null | undefined): string {
-  if (bytes === null || bytes === undefined) return "—";
+  if (bytes === null || bytes === undefined || bytes === "") return "—";
   const n = Number(bytes);
-  if (n < 1024) return `${n} o`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} Ko`;
-  if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} Mo`;
-  return `${(n / 1024 / 1024 / 1024).toFixed(2)} Go`;
+  if (!Number.isFinite(n)) return "—";
+  const units = ["byte", "kilobyte", "megabyte", "gigabyte"] as const;
+  let value = n;
+  let index = 0;
+  while (value >= 1024 && index < units.length - 1) {
+    value /= 1024;
+    index += 1;
+  }
+  return new Intl.NumberFormat(intlLocale(), { style: "unit", unit: units[index], unitDisplay: "short", maximumFractionDigits: index === 0 ? 0 : 1 }).format(value);
 }
 
 /** "il y a 3 h", dans la langue courante. */

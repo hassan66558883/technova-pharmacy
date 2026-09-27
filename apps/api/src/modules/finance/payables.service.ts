@@ -7,6 +7,7 @@ import {
   type ListPayablesQuery,
   type ListSupplierInvoicesQuery,
   type UpdateSupplierInvoiceInput,
+  formatMoney,
 } from "@technova/shared";
 import { recordAudit, type AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
@@ -337,7 +338,7 @@ export class PayablesService {
         notified += await this.notifications.notify(tx, {
           tenantId, permission: "payables.view", type: "PAYMENT_PENDING", severity: "warning",
           title: `Facture fournisseur ${invoice.number} échue`,
-          body: `${invoice.supplier.name} — solde ${m(invoice.balance)} ${invoice.currency}, échéance ${isoDate(invoice.dueDate)}`,
+          body: `${invoice.supplier.name} — solde ${formatMoney(m(invoice.balance), { currency: invoice.currency })}, échéance ${isoDate(invoice.dueDate)}`,
           link: `/finance/dettes?id=${invoice.id}`, entityType: "supplier_invoice", entityId: invoice.id, dedupKey: `PAYMENT_PENDING:supplier_invoice:${invoice.id}`,
         });
       }

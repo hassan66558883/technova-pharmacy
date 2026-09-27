@@ -11,7 +11,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { api, apiDownload } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
-import { formatDate, formatDateTime, formatMoney, formatNumber, formatPercent, formatQuantity } from "@/utils/format";
+import { currencyLabel, formatDate, formatDateTime, formatMoney, formatNumber, formatPercent, formatQuantity } from "@/utils/format";
 import { queryFor, reportFileName, type ReportDefinition, type ReportFilters, type ReportPayload } from "./shared";
 
 /**
@@ -202,7 +202,7 @@ function ReportPaper({
           <div>
             <h1 className="text-base font-bold">{company.name}</h1>
             <p className="text-ink-600">
-              {t("reports.print.currency")} : {currency}
+              {t("reports.print.currency")} : {currencyLabel(currency)}
             </p>
           </div>
         </div>

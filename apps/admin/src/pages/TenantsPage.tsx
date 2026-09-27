@@ -17,7 +17,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { api, apiList } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
-import { formatDate } from "@/utils/format";
+import { currencyLabel, formatDate, formatNumber } from "@/utils/format";
 import type { Plan, TenantRow } from "@/types";
 
 /** Les pharmacies clientes : statut, plan, licence et utilisation. */
@@ -94,7 +94,7 @@ export function TenantsPage() {
                   {row.license ? formatDate(row.license.expiresAt) : "—"}
                   {row.license?.daysLeft !== undefined ? <span className={`block ${row.license.daysLeft <= 15 ? "text-warn-700 font-semibold" : "text-ink-500"}`}>{t("tenants.daysLeftShort", { count: row.license.daysLeft })}</span> : null}
                 </Td>
-                <Td align="end" className="tabular text-xs">{t("tenants.usageLine", { users: row.usage.users, branches: row.usage.branches, products: row.usage.products })}</Td>
+                <Td align="end" className="tabular text-xs">{t("tenants.usageLine", { users: formatNumber(row.usage.users), branches: formatNumber(row.usage.branches), products: formatNumber(row.usage.products) })}</Td>
                 <Td><StatusBadge status={row.status} label={t(`tenantStatus.${row.status}`)} /></Td>
                 <Td className="tabular text-xs">{formatDate(row.createdAt)}</Td>
               </Tr>
@@ -175,7 +175,7 @@ function CreateTenantModal({ onClose, onCreated }: { onClose: () => void; onCrea
           <Input type="email" label={t("tenants.email")} value={form.email} onChange={(e) => set({ email: e.target.value })} />
           <div className="grid grid-cols-2 gap-3">
             <Select label={t("tenants.currency")} value={form.currency} onChange={(e) => set({ currency: e.target.value })}>
-              {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              {CURRENCIES.map((c) => <option key={c} value={c}>{currencyLabel(c)}</option>)}
             </Select>
             <Select label={t("tenants.language")} value={form.locale} onChange={(e) => set({ locale: e.target.value })}>
               <option value="fr">Français</option>

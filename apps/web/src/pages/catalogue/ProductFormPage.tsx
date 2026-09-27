@@ -17,6 +17,7 @@ import { useToast } from "@/contexts/ToastContext";
 import { api, apiUpload } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
 import { FormAlert, localName, nullable, useCatalogueReferences, type ProductRow } from "./shared";
+import { currencyLabel } from "@/utils/format";
 
 /**
  * Le formulaire produit d'une officine : DCI et principe actif, ordonnance
@@ -273,7 +274,7 @@ export function ProductFormPage() {
           <Checkbox label={t("catalogue.products.isControlled")} description={t("catalogue.products.isControlledHint")} {...form.register("isControlled")} />
         </FormSection>
 
-        <FormSection title={t("catalogue.products.sections.pricing")} columns={3} description={t("catalogue.products.priceHint", { currency })}>
+        <FormSection title={t("catalogue.products.sections.pricing")} columns={3} description={t("catalogue.products.priceHint", { currency: currencyLabel(currency) })}>
           <Input label={t("catalogue.products.purchasePrice")} inputMode="decimal" error={numberError("purchasePrice")} {...form.register("purchasePrice")} />
           <Input label={t("catalogue.products.salePrice")} inputMode="decimal" error={numberError("salePrice")} {...form.register("salePrice")} />
           <Input label={t("catalogue.products.maxDiscount")} hint={t("catalogue.products.maxDiscountHint")} inputMode="decimal" error={numberError("maxDiscountPercent")} {...form.register("maxDiscountPercent")} />

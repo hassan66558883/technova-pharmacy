@@ -181,7 +181,7 @@
       "one": "Transfert",
       "new": "Nouveau transfert",
       "empty": "Aucun transfert",
-      "emptyHint": "Créez un transfert pour réapprovisionner un dépôt depuis un autre.",
+      "emptyHint": "Créez un transfert pour réapprovisionner un entrepôt depuis un autre.",
       "from": "Entrepôt d'origine",
       "to": "Entrepôt de destination",
       "sameWarehouse": "Choisissez un entrepôt différent de l'origine.",

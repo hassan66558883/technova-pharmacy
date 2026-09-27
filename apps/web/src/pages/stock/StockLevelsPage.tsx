@@ -12,6 +12,8 @@ import { useListQuery } from "@/hooks/useListQuery";
 import { api, apiList } from "@/services/api";
 import { formatMoney, formatNumber, formatQuantity } from "@/utils/format";
 import { LevelBadge, SearchBox, type StockLevelRow } from "./shared";
+import { ErrorNotice } from "@/components/ui/Spinner";
+import { apiErrorMessage } from "@/services/errors";
 
 interface DashboardStock {
   stock: { totalValue: string; productCount: number; lowStock: number; outOfStock: number; expired: number; expiring30: number; expiring90: number; slowMoving: number };
@@ -86,6 +88,8 @@ export function StockLevelsPage() {
 
       {levels.isLoading ? (
         <TableSkeleton columns={7} />
+      ) : levels.error ? (
+        <ErrorNotice message={apiErrorMessage(levels.error, t)} />
       ) : rows.length === 0 ? (
         <div className="card">
           <EmptyState title={t("stock.levels.empty")} description={t("stock.levels.emptyHint")} />

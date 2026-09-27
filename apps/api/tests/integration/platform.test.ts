@@ -169,6 +169,16 @@ describeDb("plateforme TECHNOVA : pharmacies, abonnements, licences, annonces, s
     expect(monitoring.status).toBe(200);
     expect(monitoring.body.data.tenants.ACTIVE).toBeGreaterThanOrEqual(1);
     expect(monitoring.body.data.tenants.ONBOARDING).toBeGreaterThanOrEqual(1);
+    // Les licences sont comptées selon l'accès réellement appliqué, pas leur seul statut.
+    const { licenses, database, service, memory } = monitoring.body.data;
+    const licenseRows = await owner.license.count();
+    expect(licenses.inService + licenses.grace + licenses.blocked).toBe(licenseRows);
+    expect(licenses.trial).toBeLessThanOrEqual(licenses.inService);
+    expect(service.status).toBe("OPERATIONAL");
+    expect(Number(memory.rssBytes)).toBeGreaterThan(0);
+    expect(Number(database.sizeBytes)).toBeGreaterThan(0);
+    expect(database.activeConnections).toBeGreaterThanOrEqual(1);
+    expect(database.openConnections).toBeGreaterThanOrEqual(database.activeConnections);
     const audit = await request(server()).get("/api/v1/platform/audit").set(as(ownerToken));
     expect(audit.status).toBe(200);
     expect(audit.body.data.items.length).toBeGreaterThan(0);

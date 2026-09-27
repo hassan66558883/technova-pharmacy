@@ -15,7 +15,7 @@ import { useToast } from "@/contexts/ToastContext";
 import { useListQuery } from "@/hooks/useListQuery";
 import { api, apiList } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
-import { formatDateTime, formatMoney } from "@/utils/format";
+import { currencyLabel, formatDateTime, formatMoney } from "@/utils/format";
 import { TreasuryAccountPicker, useBankAccounts, useCashAccounts } from "./shared";
 import type { CashAccountRow, TreasuryJournal } from "./types";
 
@@ -232,7 +232,7 @@ export function TreasuryEntryModal({ kind, accountId, accountName, currency, mov
       }
     >
       <div className="flex flex-col gap-4">
-        <Input type="number" inputMode="decimal" min="0" step="0.01" label={`${t("finance.common.amount")} (${currency})`} value={amount} onChange={(e) => setAmount(e.target.value)} required />
+        <Input type="number" inputMode="decimal" min="0" step="0.01" label={`${t("finance.common.amount")} (${currencyLabel(currency)})`} value={amount} onChange={(e) => setAmount(e.target.value)} required />
         <Input label={t("finance.common.reference")} value={reference} onChange={(e) => setReference(e.target.value)} />
         <Textarea label={t("common.description")} value={description} onChange={(e) => setDescription(e.target.value)} rows={2} />
         {error ? <ErrorNotice message={error} /> : null}

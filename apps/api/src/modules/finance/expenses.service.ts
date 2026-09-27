@@ -7,6 +7,7 @@ import {
   type PayExpenseInput,
   type UpdateExpenseCategoryInput,
   type UpdateExpenseInput,
+  formatMoney,
 } from "@technova/shared";
 import { recordAudit, type AuditActor } from "../../core/audit.js";
 import { assertBranchAccess, branchWhere } from "../../core/branches.js";
@@ -232,7 +233,7 @@ export class ExpensesService {
       await recordAudit(tx, auditor, { action: "STATUS_CHANGE", module: "finance", entityType: "expense", entityId: id, summary: `Dépense ${expense.number} soumise à approbation : ${m(expense.amount)} ${expense.currency}`, before: { status: expense.status }, after: { status: "SUBMITTED" } });
       await this.notifications.notify(tx, {
         tenantId: actor.tenantId, permission: "expenses.approve", type: "APPROVAL_PENDING", severity: "warning",
-        title: `Dépense ${expense.number} à approuver`, body: `${expense.description} — ${m(expense.amount)} ${expense.currency}`,
+        title: `Dépense ${expense.number} à approuver`, body: `${expense.description} — ${formatMoney(m(expense.amount), { currency: expense.currency })}`,
         link: `/finance/depenses?id=${id}`, entityType: "expense", entityId: id, dedupKey: `APPROVAL_PENDING:expense:${id}`,
       });
       return shapeExpense(updated);

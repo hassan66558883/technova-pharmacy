@@ -113,6 +113,18 @@ describeDb("fournisseurs (§13)", () => {
     expect(expired.body.data.fileUrl).toMatch(/^\/api\/v1\/files\/suppliers\/[a-f0-9-]{36}\.pdf$/);
     expect(expired.body.data.reference).toBeNull();
 
+    // Un document fournisseur n'a pas de lien public : seule la route authentifiée le sert.
+    const fileUrl: string = expired.body.data.fileUrl;
+    expect((await request(server()).get(fileUrl)).status).toBe(404);
+    const filePath = `/api/v1/fournisseurs/${supplierId}/documents/${expired.body.data.id}/fichier`;
+    expect((await request(server()).get(filePath)).status).toBe(401);
+    const served = await request(server()).get(filePath).set(as(procurement));
+    expect(served.status).toBe(200);
+    expect(served.headers["content-type"]).toContain("application/pdf");
+    expect(served.headers["x-content-type-options"]).toBe("nosniff");
+    expect(served.headers["content-security-policy"]).toContain("sandbox");
+    expect((await request(server()).get(`/api/v1/fournisseurs/${supplierId}/documents/00000000-0000-7000-8000-000000000000/fichier`).set(as(procurement))).status).toBe(404);
+
     const nextYear = new Date(Date.now() + 400 * 86_400_000).toISOString().slice(0, 10);
     const valid = await request(server()).post(`/api/v1/fournisseurs/${supplierId}/documents`).set(as(procurement)).send({ type: "CONTRACT", title: "Contrat cadre", expiresAt: nextYear });
     expect(valid.status).toBe(201);

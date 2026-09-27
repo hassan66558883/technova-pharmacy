@@ -193,6 +193,7 @@ model Subscription {
 
   @@index([tenantId, status])
   @@index([currentPeriodEnd])
+  @@index([tenantId, planId])
   @@map("subscriptions")
 }
 
@@ -220,6 +221,7 @@ model SubscriptionPayment {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@index([tenantId, paidAt])
+  @@index([tenantId, subscriptionId])
   @@map("subscription_payments")
 }
 
@@ -261,6 +263,8 @@ model License {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@index([status, expiresAt])
+  @@index([tenantId, planId])
+  @@index([tenantId, subscriptionId])
   @@map("licenses")
 }
 
@@ -298,14 +302,14 @@ model SupportTicket {
   assignedTo   PlatformUser? @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
 
   /// TKT-2026-000001
-  number   String  @unique
+  number   String @unique
   subject  String
   /// TECHNICAL | BILLING | TRAINING | FEATURE_REQUEST | OTHER
-  category String  @default("TECHNICAL")
+  category String @default("TECHNICAL")
   /// LOW | NORMAL | HIGH | URGENT
-  priority String  @default("NORMAL")
+  priority String @default("NORMAL")
   /// OPEN | IN_PROGRESS | WAITING_CUSTOMER | RESOLVED | CLOSED
-  status   String  @default("OPEN")
+  status   String @default("OPEN")
 
   resolvedAt DateTime? @map("resolved_at") @db.Timestamptz(6)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -315,6 +319,8 @@ model SupportTicket {
 
   @@index([tenantId, status])
   @@index([status, updatedAt])
+  @@index([tenantId, assignedToId])
+  @@index([tenantId, openedById])
   @@map("support_tickets")
 }
 
@@ -336,6 +342,8 @@ model SupportMessage {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@index([ticketId, createdAt])
+  @@index([tenantId, platformUserId])
+  @@index([tenantId, userId])
   @@map("support_messages")
 }
 
@@ -631,6 +639,7 @@ model User {
 
   @@index([tenantId, status])
   @@index([branchId])
+  @@index([tenantId, warehouseId])
   @@map("users")
 }
 
@@ -847,6 +856,8 @@ model AuditLog {
   @@index([userId, createdAt])
   @@index([entityType, entityId])
   @@index([module, action])
+  @@index([tenantId, branchId])
+  @@index([tenantId, platformUserId])
   @@map("audit_logs")
 }
 
@@ -1001,6 +1012,7 @@ model Brand {
   products Product[]
 
   @@unique([tenantId, code])
+  @@index([tenantId, manufacturerId])
   @@map("brands")
 }
 
@@ -1095,6 +1107,11 @@ model Product {
   @@index([tenantId, status])
   @@index([tenantId, barcode])
   @@index([tenantId, categoryId])
+  @@index([tenantId, brandId])
+  @@index([tenantId, manufacturerId])
+  @@index([tenantId, subcategoryId])
+  @@index([tenantId, taxRateId])
+  @@index([tenantId, unitId])
   @@map("products")
 }
 
@@ -1346,6 +1363,7 @@ model Warehouse {
   @@unique([tenantId, code])
   @@index([tenantId, status])
   @@index([branchId])
+  @@index([tenantId, managerId])
   @@map("warehouses")
 }
 
@@ -1455,6 +1473,8 @@ model InventoryBatch {
   @@unique([tenantId, productId, batchNumber])
   @@index([tenantId, expiresAt])
   @@index([tenantId, status])
+  @@index([tenantId, manufacturerId])
+  @@index([tenantId, supplierId])
   @@map("inventory_batches")
 }
 
@@ -1481,6 +1501,7 @@ model StockLevel {
   @@index([tenantId, productId])
   @@index([warehouseId, productId])
   @@index([batchId])
+  @@index([tenantId, locationId])
   @@map("stock_levels")
 }
 
@@ -1526,6 +1547,9 @@ model InventoryTransaction {
   @@index([warehouseId, createdAt])
   @@index([batchId])
   @@index([referenceType, referenceId])
+  @@index([tenantId, destinationLocationId])
+  @@index([tenantId, sourceLocationId])
+  @@index([tenantId, userId])
   @@map("inventory_transactions")
 }
 
@@ -1562,6 +1586,8 @@ model StockTransfer {
 
   @@unique([tenantId, number])
   @@index([tenantId, status])
+  @@index([tenantId, fromWarehouseId])
+  @@index([tenantId, toWarehouseId])
   @@map("stock_transfers")
 }
 
@@ -1580,6 +1606,8 @@ model StockTransferItem {
   unitCost         Decimal @default(0) @map("unit_cost") @db.Decimal(16, 2)
 
   @@index([transferId])
+  @@index([tenantId, batchId])
+  @@index([tenantId, productId])
   @@map("stock_transfer_items")
 }
 
@@ -1613,6 +1641,7 @@ model StockAdjustment {
 
   @@unique([tenantId, number])
   @@index([tenantId, status])
+  @@index([tenantId, warehouseId])
   @@map("stock_adjustments")
 }
 
@@ -1635,6 +1664,9 @@ model StockAdjustmentItem {
   unitCost       Decimal @default(0) @map("unit_cost") @db.Decimal(16, 2)
 
   @@index([adjustmentId])
+  @@index([tenantId, batchId])
+  @@index([tenantId, locationId])
+  @@index([tenantId, productId])
   @@map("stock_adjustment_items")
 }
 
@@ -1669,6 +1701,7 @@ model InventoryCount {
 
   @@unique([tenantId, number])
   @@index([tenantId, status])
+  @@index([tenantId, warehouseId])
   @@map("inventory_counts")
 }
 
@@ -1691,6 +1724,9 @@ model InventoryCountItem {
   notes            String?
 
   @@index([countId])
+  @@index([tenantId, batchId])
+  @@index([tenantId, locationId])
+  @@index([tenantId, productId])
   @@map("inventory_count_items")
 }
 
@@ -1746,6 +1782,7 @@ model PurchaseOrder {
   @@unique([tenantId, number])
   @@index([tenantId, status])
   @@index([supplierId])
+  @@index([tenantId, warehouseId])
   @@map("purchase_orders")
 }
 
@@ -1768,6 +1805,7 @@ model PurchaseOrderItem {
   receiptItems GoodsReceiptItem[]
 
   @@index([orderId])
+  @@index([tenantId, productId])
   @@map("purchase_order_items")
 }
 
@@ -1812,6 +1850,9 @@ model GoodsReceipt {
 
   @@unique([tenantId, number])
   @@index([tenantId, status])
+  @@index([tenantId, purchaseOrderId])
+  @@index([tenantId, supplierId])
+  @@index([tenantId, warehouseId])
   @@map("goods_receipts")
 }
 
@@ -1843,6 +1884,10 @@ model GoodsReceiptItem {
   notes            String?
 
   @@index([receiptId])
+  @@index([tenantId, batchId])
+  @@index([tenantId, locationId])
+  @@index([tenantId, productId])
+  @@index([tenantId, purchaseOrderItemId])
   @@map("goods_receipt_items")
 }
 
@@ -1880,6 +1925,9 @@ model PurchaseReturn {
 
   @@unique([tenantId, number])
   @@index([tenantId, status])
+  @@index([tenantId, goodsReceiptId])
+  @@index([tenantId, supplierId])
+  @@index([tenantId, warehouseId])
   @@map("purchase_returns")
 }
 
@@ -1898,6 +1946,8 @@ model PurchaseReturnItem {
   reason   String?
 
   @@index([returnId])
+  @@index([tenantId, batchId])
+  @@index([tenantId, productId])
   @@map("purchase_return_items")
 }
 
@@ -1942,6 +1992,8 @@ model SupplierInvoice {
   @@unique([tenantId, number])
   @@index([supplierId, status])
   @@index([dueDate])
+  @@index([tenantId, goodsReceiptId])
+  @@index([tenantId, purchaseOrderId])
   @@map("supplier_invoices")
 }
 
@@ -1975,6 +2027,8 @@ model CashRegister {
 
   @@unique([tenantId, code])
   @@index([branchId])
+  @@index([tenantId, cashAccountId])
+  @@index([tenantId, warehouseId])
   @@map("cash_registers")
 }
 
@@ -2012,6 +2066,8 @@ model PosSession {
 
   @@unique([tenantId, number])
   @@index([registerId, status])
+  @@index([tenantId, branchId])
+  @@index([tenantId, openedById])
   @@map("pos_sessions")
 }
 
@@ -2083,6 +2139,10 @@ model Sale {
   @@index([branchId, soldAt])
   @@index([customerId])
   @@index([sessionId])
+  @@index([tenantId, prescriptionId])
+  @@index([tenantId, registerId])
+  @@index([tenantId, soldById])
+  @@index([tenantId, warehouseId])
   @@map("sales")
 }
 
@@ -2112,6 +2172,7 @@ model SaleItem {
 
   @@index([saleId])
   @@index([productId])
+  @@index([tenantId, prescriptionItemId])
   @@map("sale_items")
 }
 
@@ -2147,6 +2208,7 @@ model SalePayment {
   receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
 
   @@index([saleId])
+  @@index([tenantId, paymentMethodId])
   @@map("sale_payments")
 }
 
@@ -2185,6 +2247,7 @@ model Prescription {
   @@unique([tenantId, number])
   @@index([tenantId, status])
   @@index([customerId])
+  @@index([tenantId, branchId])
   @@map("prescriptions")
 }
 
@@ -2209,6 +2272,7 @@ model PrescriptionItem {
   saleItems SaleItem[]
 
   @@index([prescriptionId])
+  @@index([tenantId, productId])
   @@map("prescription_items")
 }
 
@@ -2252,6 +2316,10 @@ model CustomerReturn {
   @@unique([tenantId, number])
   @@index([tenantId, status])
   @@index([saleId])
+  @@index([tenantId, branchId])
+  @@index([tenantId, customerId])
+  @@index([tenantId, refundMethodId])
+  @@index([tenantId, warehouseId])
   @@map("customer_returns")
 }
 
@@ -2275,6 +2343,9 @@ model CustomerReturnItem {
   reason    String?
 
   @@index([returnId])
+  @@index([tenantId, batchId])
+  @@index([tenantId, productId])
+  @@index([tenantId, saleItemId])
   @@map("customer_return_items")
 }
 
@@ -2305,6 +2376,7 @@ model CashAccount {
   registers      CashRegister[]
 
   @@unique([tenantId, code])
+  @@index([tenantId, branchId])
   @@map("cash_accounts")
 }
 
@@ -2367,6 +2439,8 @@ model PaymentMethod {
   customerRefunds CustomerReturn[]
 
   @@unique([tenantId, code])
+  @@index([tenantId, bankAccountId])
+  @@index([tenantId, cashAccountId])
   @@map("payment_methods")
 }
 
@@ -2422,6 +2496,9 @@ model Payment {
   @@index([tenantId, direction, paidAt])
   @@index([customerId])
   @@index([supplierId])
+  @@index([tenantId, bankAccountId])
+  @@index([tenantId, cashAccountId])
+  @@index([tenantId, paymentMethodId])
   @@map("payments")
 }
 
@@ -2503,6 +2580,12 @@ model Expense {
 
   @@unique([tenantId, number])
   @@index([tenantId, status, expenseDate])
+  @@index([tenantId, bankAccountId])
+  @@index([tenantId, branchId])
+  @@index([tenantId, cashAccountId])
+  @@index([tenantId, categoryId])
+  @@index([tenantId, paymentMethodId])
+  @@index([tenantId, supplierId])
   @@map("expenses")
 }
 

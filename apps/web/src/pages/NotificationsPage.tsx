@@ -10,6 +10,8 @@ import { EmptyState, Pagination } from "@/components/ui/Table";
 import { useListQuery } from "@/hooks/useListQuery";
 import { api, apiList } from "@/services/api";
 import { formatRelative } from "@/utils/format";
+import { ErrorNotice } from "@/components/ui/Spinner";
+import { apiErrorMessage } from "@/services/errors";
 
 interface NotificationRow {
   id: string;
@@ -54,6 +56,8 @@ export function NotificationsPage() {
       />
       {notifications.isLoading ? (
         <TableSkeleton columns={2} rows={6} />
+      ) : notifications.error ? (
+        <ErrorNotice message={apiErrorMessage(notifications.error, t)} />
       ) : rows.length === 0 ? (
         <div className="card">
           <EmptyState icon={<BellOff className="size-6" aria-hidden />} title={t("notifications.empty")} description={t("notifications.emptyHint")} />

@@ -15,7 +15,7 @@ import { useToast } from "@/contexts/ToastContext";
 import { useListQuery } from "@/hooks/useListQuery";
 import { apiDownload, apiList } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
-import { todayIso } from "@/utils/format";
+import { currencyLabel, todayIso } from "@/utils/format";
 import { RatingStars } from "./RatingStars";
 import type { SupplierRow } from "./types";
 
@@ -99,7 +99,7 @@ export function SuppliersListPage() {
           <option value="">{t("common.all")}</option>
           {CURRENCIES.map((c) => (
             <option key={c} value={c}>
-              {c}
+              {currencyLabel(c)}
             </option>
           ))}
         </Select>
@@ -138,7 +138,7 @@ export function SuppliersListPage() {
                 <Td>{row.contactName ?? "—"}</Td>
                 <Td className="tabular">{row.phone ?? "—"}</Td>
                 <Td>{t("suppliers.days", { count: row.paymentTermDays })}</Td>
-                <Td>{row.currency}</Td>
+                <Td>{currencyLabel(row.currency)}</Td>
                 <Td>
                   <RatingStars value={row.rating} />
                 </Td>

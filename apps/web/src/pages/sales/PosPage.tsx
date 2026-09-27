@@ -16,7 +16,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/contexts/ToastContext";
 import { api, apiList } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
-import { formatDate, formatDateTime, formatMoney, formatQuantity } from "@/utils/format";
+import { currencyLabel, formatDate, formatDateTime, formatMoney, formatQuantity } from "@/utils/format";
 import type { CashRegisterRow, PaymentMethodLite, PosProduct, PosSessionRow, PrescriptionRow, Sale } from "./types";
 
 const REGISTER_KEY = "technova.pos.register";
@@ -172,7 +172,7 @@ function OpenSessionCard({ registerId, currency }: { registerId: string; currenc
     <SectionCard title={t("sales.sessions.closedTitle")} subtitle={t("sales.sessions.closedHint")}>
       {can("pos.open") ? (
         <div className="flex max-w-md flex-col gap-3">
-          <Input type="number" inputMode="decimal" min="0" step="0.01" label={t("sales.sessions.openingFloat", { currency })} value={openingFloat} onChange={(e) => setOpeningFloat(e.target.value)} />
+          <Input type="number" inputMode="decimal" min="0" step="0.01" label={t("sales.sessions.openingFloat", { currency: currencyLabel(currency) })} value={openingFloat} onChange={(e) => setOpeningFloat(e.target.value)} />
           {error ? <p className="text-bad-700 text-sm" role="alert">{error}</p> : null}
           <Button icon={<Unlock className="size-4" aria-hidden />} loading={open.isPending} onClick={() => { setError(null); open.mutate(); }}>{t("sales.sessions.open")}</Button>
         </div>

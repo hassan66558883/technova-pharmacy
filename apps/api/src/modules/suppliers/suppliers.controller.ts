@@ -27,7 +27,7 @@ import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { Actor, Auditor, Permissions, ZBody, ZParams, ZQuery } from "../../core/http/decorators.js";
 import { paginated, raw, withMessage } from "../../core/http/transform.interceptor.js";
-import { storeUpload } from "../../core/storage.js";
+import { sendStoredFile, storeUpload } from "../../core/storage.js";
 import { SuppliersService } from "./suppliers.service.js";
 
 type ContactParams = { id: string; contactId: string };
@@ -146,6 +146,16 @@ export class SuppliersController {
   ) {
     const fileUrl = file ? await storeUpload(file, { folder: "suppliers", allowed: ["application/pdf", "image/png", "image/jpeg", "image/webp"] }) : null;
     return this.suppliers.createDocument(actor, id, body, fileUrl, auditor);
+  }
+
+  /** Le fichier d'un document, réservé à qui peut voir le fournisseur de sa pharmacie. */
+  @Get(":id/documents/:documentId/fichier")
+  @Permissions("suppliers.view")
+  async documentFile(@Actor() actor: RequestActor, @ZParams(supplierDocumentParamsSchema) params: DocumentParams, @Res() res: Response) {
+    const documents = await this.suppliers.listDocuments(actor, params.id);
+    const document = documents.find((d) => d.id === params.documentId);
+    sendStoredFile(res, document?.fileUrl);
+    return raw(undefined);
   }
 
   @Delete(":id/documents/:documentId")

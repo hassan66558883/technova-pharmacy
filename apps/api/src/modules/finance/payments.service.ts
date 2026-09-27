@@ -7,6 +7,7 @@ import {
   type CreateSupplierPaymentInput,
   type ExportPaymentsQuery,
   type ListPaymentsQuery,
+  formatMoney,
 } from "@technova/shared";
 import { recordAudit, type AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
@@ -444,6 +445,7 @@ export class PaymentsService {
       });
 
       if (needsApproval) {
+        const base = await companyCurrency(tx, actor.tenantId);
         await recordAudit(tx, auditor, {
           action: "STATUS_CHANGE", module: "finance", entityType: "payment", entityId: created.id,
           summary: `Décaissement ${number} de ${amount} ${input.currency} (${amountBase} en devise société) en attente d'autorisation : au-delà du seuil ${threshold}`,
@@ -452,7 +454,7 @@ export class PaymentsService {
         await this.notifications.notify(tx, {
           tenantId: actor.tenantId, permission: "payments.approve", type: "APPROVAL_PENDING", severity: "warning",
           title: `Décaissement ${number} à autoriser`,
-          body: `${supplier.name} — ${amount} ${input.currency} (${amountBase} en devise société, seuil ${threshold})`,
+          body: `${supplier.name} — ${formatMoney(amount, { currency: input.currency })} (${formatMoney(amountBase, { currency: base })} en devise de la pharmacie, seuil ${formatMoney(threshold, { currency: base })})`,
           link: `/finance/paiements?id=${created.id}`, entityType: "payment", entityId: created.id, dedupKey: `APPROVAL_PENDING:payment:${created.id}`,
         });
         return shapePayment(await this.load(tx, actor.tenantId, created.id));
@@ -521,7 +523,7 @@ export class PaymentsService {
       if (payment.createdById && payment.createdById !== actor.id) {
         await this.notifications.notify(tx, {
           tenantId: actor.tenantId, userIds: [payment.createdById], type: "PAYMENT_RECEIVED",
-          title: `Décaissement ${payment.number} autorisé`, body: `${payment.supplier?.name ?? ""} — ${m(payment.amount)} ${payment.currency}`,
+          title: `Décaissement ${payment.number} autorisé`, body: `${payment.supplier?.name ?? ""} — ${formatMoney(m(payment.amount), { currency: payment.currency })}`,
           link: `/finance/paiements?id=${id}`, entityType: "payment", entityId: id,
         });
       }

@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import {
   PLATFORM_SETTING_DEFAULTS,
+  licenseAccess,
   type CreatePlatformUserInput,
   type PlatformSettingKey,
   type UpdatePlatformSettingsInput,
@@ -107,39 +108,68 @@ export class PlatformAdministrationService {
 
   // --- Surveillance ---------------------------------------------------------------
 
+  /**
+   * La vue d'ensemble de la console. Chaque chiffre vient de la base ou du
+   * processus de l'API, jamais d'une valeur fixe :
+   *
+   * - les licences sont classées selon l'accès réellement appliqué par l'API
+   *   (`licenseAccess`, plus la suspension de la pharmacie) — une licence encore
+   *   « ACTIVE » mais échue compte en délai de grâce, pas en service ;
+   * - la disponibilité est la durée depuis le démarrage du processus de l'API ;
+   * - la mémoire est la mémoire résidente (RSS) de ce processus ;
+   * - les connexions sont celles ouvertes sur la base de l'application, dont
+   *   celles qui exécutent une requête à cet instant.
+   */
   async monitoring() {
     const now = new Date();
     const in15 = new Date(now.getTime() + 15 * 86_400_000);
     const since24h = new Date(now.getTime() - 86_400_000);
-    const [byStatus, licenses, expiring, openTickets, lastBackup, failedLogins, db, tenantsCreated30] = await Promise.all([
+    const [byStatus, licenses, expiring, openTickets, lastBackup, lastAttempt, failedLogins, db, tenantsCreated30] = await Promise.all([
       prisma.tenant.groupBy({ by: ["status"], _count: true }),
-      prisma.license.groupBy({ by: ["status"], _count: true }),
+      prisma.license.findMany({ select: { status: true, expiresAt: true, graceDays: true, tenant: { select: { status: true } } } }),
       prisma.license.findMany({
-        where: { status: { in: ["TRIAL", "ACTIVE"] }, expiresAt: { lte: in15 } },
+        where: { status: { in: ["TRIAL", "ACTIVE"] }, expiresAt: { lte: in15 }, tenant: { status: { notIn: ["SUSPENDED", "CANCELLED"] } } },
         orderBy: { expiresAt: "asc" },
         take: 20,
         select: { expiresAt: true, status: true, tenant: { select: { id: true, name: true } }, plan: { select: { name: true } } },
       }),
       prisma.supportTicket.count({ where: { status: { in: ["OPEN", "IN_PROGRESS"] } } }),
       prisma.backup.findFirst({ where: { status: "VERIFIED" }, orderBy: { startedAt: "desc" }, select: { startedAt: true, sizeBytes: true } }),
+      prisma.backup.findFirst({ orderBy: { startedAt: "desc" }, select: { startedAt: true, status: true } }),
       prisma.loginAttempt.count({ where: { success: false, createdAt: { gte: since24h } } }),
-      prisma.$queryRaw<Array<{ size: bigint; connections: number }>>`
-        SELECT pg_database_size(current_database()) AS size, (SELECT COUNT(*)::int FROM pg_stat_activity WHERE datname = current_database()) AS connections
+      prisma.$queryRaw<Array<{ size: bigint; open: number; active: number; max: number }>>`
+        SELECT pg_database_size(current_database()) AS size, c.open_connections AS open, c.active_connections AS active,
+               current_setting('max_connections')::int AS max
+        FROM database_connection_stats() c
       `,
       prisma.tenant.count({ where: { createdAt: { gte: new Date(now.getTime() - 30 * 86_400_000) } } }),
     ]);
+
+    const licenseCounts = { inService: 0, trial: 0, grace: 0, blocked: 0 };
+    for (const license of licenses) {
+      const access = license.tenant.status === "SUSPENDED" || license.tenant.status === "CANCELLED" ? "BLOCKED" : licenseAccess(license, now);
+      if (access === "FULL") {
+        licenseCounts.inService += 1;
+        if (license.status === "TRIAL") licenseCounts.trial += 1;
+      } else if (access === "READ_ONLY") licenseCounts.grace += 1;
+      else licenseCounts.blocked += 1;
+    }
+
+    const memory = process.memoryUsage();
     return {
       generatedAt: now.toISOString(),
       tenants: Object.fromEntries(byStatus.map((r) => [r.status, r._count])),
       tenantsCreatedLast30Days: tenantsCreated30,
-      licenses: Object.fromEntries(licenses.map((r) => [r.status, r._count])),
+      licenses: licenseCounts,
       expiringSoon: expiring.map((l) => ({ tenantId: l.tenant.id, tenantName: l.tenant.name, plan: l.plan.name, status: l.status, expiresAt: l.expiresAt.toISOString(), daysLeft: Math.ceil((l.expiresAt.getTime() - now.getTime()) / 86_400_000) })),
       openTickets,
       failedLoginsLast24h: failedLogins,
       lastVerifiedBackup: lastBackup ? { startedAt: lastBackup.startedAt.toISOString(), sizeBytes: String(lastBackup.sizeBytes ?? 0) } : null,
-      database: { sizeBytes: String(db[0]?.size ?? 0), connections: db[0]?.connections ?? 0 },
+      lastBackupAttempt: lastAttempt ? { startedAt: lastAttempt.startedAt.toISOString(), status: lastAttempt.status } : null,
+      database: { sizeBytes: String(db[0]?.size ?? 0), openConnections: db[0]?.open ?? 0, activeConnections: db[0]?.active ?? 0, maxConnections: db[0]?.max ?? 0 },
+      service: { status: "OPERATIONAL" as const, startedAt: new Date(now.getTime() - process.uptime() * 1000).toISOString() },
       uptimeSeconds: Math.round(process.uptime()),
-      memoryMb: Math.round(process.memoryUsage().rss / 1_048_576),
+      memory: { rssBytes: String(memory.rss), heapUsedBytes: String(memory.heapUsed) },
       nodeVersion: process.version,
     };
   }

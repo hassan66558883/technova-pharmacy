@@ -47,9 +47,9 @@ export function Layout() {
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="border-ink-200 bg-surface flex h-14 items-center justify-between gap-3 border-b px-4 lg:px-6">
-          <nav className="flex gap-1 overflow-x-auto lg:hidden" aria-label={t("app.navigation")}>
+          <nav className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden" aria-label={t("app.navigation")}>
             {items.map((item) => (
-              <NavLink key={item.to} to={item.to} end={item.to === "/"} className={({ isActive }) => `rounded-lg p-2 ${isActive ? "bg-brand-50 text-brand-700" : "text-ink-600"}`} title={t(item.labelKey)}>
+              <NavLink key={item.to} to={item.to} end={item.to === "/"} className={({ isActive }) => `shrink-0 rounded-lg p-2 ${isActive ? "bg-brand-50 text-brand-700" : "text-ink-600"}`} title={t(item.labelKey)} aria-label={t(item.labelKey)}>
                 <item.icon className="size-5" aria-hidden />
               </NavLink>
             ))}

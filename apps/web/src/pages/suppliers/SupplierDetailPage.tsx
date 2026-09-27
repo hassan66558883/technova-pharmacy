@@ -1,6 +1,6 @@
 import { SUPPLIER_DOCUMENT_TYPES, supplierContactSchema, supplierDocumentSchema } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArchiveX, Ban, CircleCheck, ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArchiveX, Ban, CircleCheck, Pencil, Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -13,10 +13,11 @@ import { ConfirmDialog, Modal } from "@/components/ui/Modal";
 import { PageHeader, PageTabs, TabPanel } from "@/components/ui/PageHeader";
 import { EmptyState, TableShell, Td, Th, Tr } from "@/components/ui/Table";
 import { useAuth } from "@/contexts/AuthContext";
+import { ProtectedFileLink } from "@/components/common/ProtectedFileLink";
 import { useToast } from "@/contexts/ToastContext";
 import { api, apiUpload } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
-import { formatDate, formatMoney, formatQuantity } from "@/utils/format";
+import { currencyLabel, formatDate, formatMoney, formatQuantity } from "@/utils/format";
 import { RatingStars } from "./RatingStars";
 import type { SupplierContact, SupplierDetail, SupplierDocument, SupplierHistory } from "./types";
 
@@ -235,10 +236,7 @@ export function SupplierDetailPage() {
                       </Td>
                       <Td>
                         {d.fileUrl ? (
-                          <a href={d.fileUrl} target="_blank" rel="noreferrer" className="text-brand-600 inline-flex items-center gap-1 text-sm font-semibold hover:underline">
-                            <ExternalLink className="size-3.5" aria-hidden />
-                            {t("common.open")}
-                          </a>
+                          <ProtectedFileLink path={`/fournisseurs/${s.id}/documents/${d.id}/fichier`} fileName={d.title} storedUrl={d.fileUrl} />
                         ) : (
                           "—"
                         )}
@@ -354,7 +352,7 @@ function ProfileTab({ supplier: s }: { supplier: SupplierDetail }) {
         t("suppliers.sections.terms"),
         <>
           <Detail label={t("suppliers.paymentTerm")}>{t("suppliers.days", { count: s.paymentTermDays })}</Detail>
-          <Detail label={t("suppliers.currency")}>{s.currency}</Detail>
+          <Detail label={t("suppliers.currency")}>{currencyLabel(s.currency)}</Detail>
         </>,
       )}
       {block(

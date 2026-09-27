@@ -18,7 +18,7 @@ import { SupplierPicker } from "@/pages/procurement/shared";
 import { ReasonDialog, SearchBox, useCurrency, useDetailParam } from "@/components/common/ListHelpers";
 import { api, apiList } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
-import { formatDate, formatMoney } from "@/utils/format";
+import { currencyLabel, formatDate, formatMoney } from "@/utils/format";
 import { AGING_ORDER } from "./shared";
 import type { AgingReport, DueScheduleReport, PayableRow, SupplierInvoiceRow } from "./types";
 
@@ -331,7 +331,7 @@ function SupplierInvoiceForm({ onClose, onSaved }: { onClose: () => void; onSave
         <Input label={t("finance.payables.supplierNumber")} value={supplierInvoiceNumber} onChange={(e) => setSupplierInvoiceNumber(e.target.value)} />
         <Select label={t("finance.common.currency")} value={currency} onChange={(e) => setCurrency(e.target.value)}>
           {["XAF", "USD", "EUR", "CNY"].map((code) => (
-            <option key={code} value={code}>{code}</option>
+            <option key={code} value={code}>{currencyLabel(code)}</option>
           ))}
         </Select>
         <Input type="date" label={t("finance.common.issueDate")} value={issueDate} onChange={(e) => setIssueDate(e.target.value)} required />

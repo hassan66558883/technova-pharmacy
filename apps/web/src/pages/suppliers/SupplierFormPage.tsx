@@ -12,6 +12,7 @@ import { useToast } from "@/contexts/ToastContext";
 import { api } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
 import type { SupplierDetail, SupplierRow } from "./types";
+import { currencyLabel } from "@/utils/format";
 
 /**
  * Le formulaire parle en chaînes (un champ vide vaut ""), l'API en valeurs
@@ -184,7 +185,7 @@ export function SupplierFormPage() {
           <Select label={t("suppliers.currency")} {...form.register("currency")}>
             {CURRENCIES.map((c) => (
               <option key={c} value={c}>
-                {c}
+                {currencyLabel(c)}
               </option>
             ))}
           </Select>

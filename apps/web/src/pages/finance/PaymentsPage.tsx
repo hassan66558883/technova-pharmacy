@@ -20,7 +20,7 @@ import { SupplierPicker } from "@/pages/procurement/shared";
 import { ReasonDialog, SearchBox, useCurrency, useDetailParam } from "@/components/common/ListHelpers";
 import { api, apiDownload, apiList } from "@/services/api";
 import { apiErrorMessage } from "@/services/errors";
-import { formatDate, formatDateTime, formatMoney } from "@/utils/format";
+import { currencyLabel, formatDate, formatDateTime, formatMoney } from "@/utils/format";
 import { PaymentMethodPicker, spreadAmount, treasuryPayload } from "./shared";
 import type { OpenDocumentRow, PaymentMethodRow, PaymentRow } from "./types";
 
@@ -271,7 +271,7 @@ function PaymentForm({ direction, onClose, onSaved }: { direction: "IN" | "OUT";
           <Input type="number" inputMode="decimal" min="0" step="0.01" label={t("finance.common.amount")} value={amount} onChange={(e) => setAmount(e.target.value)} required />
           <Select label={t("finance.common.currency")} value={currency} onChange={(e) => setCurrency(e.target.value)}>
             {["XAF", "USD", "EUR", "CNY"].map((code) => (
-              <option key={code} value={code}>{code}</option>
+              <option key={code} value={code}>{currencyLabel(code)}</option>
             ))}
           </Select>
           <Input type="date" label={t("finance.common.date")} value={paidAt} onChange={(e) => setPaidAt(e.target.value)} />
