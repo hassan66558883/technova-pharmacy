@@ -10,7 +10,6 @@ import { Button, IconButton } from "@/components/ui/Button";
 import { Detail, SectionCard } from "@/components/ui/Cards";
 import { Input, Select, Textarea } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
-import { PageHeader } from "@/components/ui/PageHeader";
 import { ErrorNotice, PageLoader, Spinner } from "@/components/ui/Spinner";
 import { EmptyState } from "@/components/ui/Table";
 import { useAuth } from "@/contexts/AuthContext";
@@ -108,35 +107,40 @@ export function PosPage() {
   if (registers.error) return <ErrorNotice message={apiErrorMessage(registers.error, t)} />;
 
   const header = (
-    <PageHeader
-      title={t("sales.pos.title")}
-      subtitle={register ? `${register.name} · ${register.warehouse.name}` : t("sales.pos.subtitle")}
-      actions={
-        <div className="flex flex-wrap items-end gap-2">
-          {registers.data && registers.data.length > 1 ? (
-            <Select label={t("sales.pos.register")} value={registerId} onChange={(e) => { setRegisterId(e.target.value); saveRegister(e.target.value); }} wrapperClassName="w-56">
-              {registers.data.map((r) => (
-                <option key={r.id} value={r.id}>{`${r.code} — ${r.name}`}</option>
-              ))}
-            </Select>
-          ) : null}
-          {can("pos.manage") ? <Button variant="secondary" onClick={() => navigate("/caisse/postes")}>{t("sales.registers.title")}</Button> : null}
-        </div>
-      }
-    />
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="min-w-0">
+        <h1 className="text-ink-900 text-xl font-extrabold">{t("sales.pos.title")}</h1>
+        <p className="text-ink-500 truncate text-xs">{register ? `${register.name} · ${register.warehouse.name}` : t("sales.pos.subtitle")}</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {registers.data && registers.data.length > 1 ? (
+          <select
+            value={registerId}
+            onChange={(e) => { setRegisterId(e.target.value); saveRegister(e.target.value); }}
+            aria-label={t("sales.pos.register")}
+            className="border-ink-200 bg-surface text-ink-700 h-9 max-w-56 rounded-full border px-3 text-sm font-medium"
+          >
+            {registers.data.map((r) => (
+              <option key={r.id} value={r.id}>{`${r.code} — ${r.name}`}</option>
+            ))}
+          </select>
+        ) : null}
+        {can("pos.manage") ? <Button size="sm" variant="secondary" onClick={() => navigate("/caisse/postes")}>{t("sales.registers.title")}</Button> : null}
+      </div>
+    </div>
   );
 
   if (!registers.data?.length) {
     return (
-      <>
+      <div className="flex flex-col gap-3">
         {header}
         <div className="card"><EmptyState icon={<ShoppingBag className="size-8" aria-hidden />} title={t("sales.pos.noRegister")} description={t("sales.pos.noRegisterHint")} /></div>
-      </>
+      </div>
     );
   }
 
   return (
-    <>
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       {header}
       {session.isLoading ? (
         <PageLoader />
@@ -145,7 +149,7 @@ export function PosPage() {
       ) : (
         <OpenSessionCard registerId={registerId} currency={currency} />
       )}
-    </>
+    </div>
   );
 }
 
@@ -328,12 +332,12 @@ function Counter({ registerId, session, currency, customersEnabled, prescription
   const canSubmit = cart.length > 0 && !invalidQty && !money.isNegative(remaining) && !submit.isPending;
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
-      <div className="flex min-w-0 flex-col gap-4">
-        <div className="from-navy-950 via-navy-900 to-brand-700 relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-2xl bg-gradient-to-r px-5 py-4 text-white shadow-[var(--shadow-lift)]">
+    <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_21rem] xl:grid-cols-[minmax(0,1fr)_25rem]">
+      <div className="flex min-h-0 min-w-0 flex-col gap-3">
+        <div className="from-navy-950 via-navy-900 to-brand-700 relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-2xl bg-gradient-to-r px-4 py-3 text-white shadow-[var(--shadow-lift)]">
           <span className="bg-accent-500/25 pointer-events-none absolute -end-16 -top-20 size-56 rounded-full blur-3xl" aria-hidden />
           <div className="relative flex items-center gap-3">
-            <span className="grid size-11 place-items-center rounded-xl bg-white/10 ring-1 ring-white/15">
+            <span className="hidden size-10 place-items-center rounded-xl bg-white/10 ring-1 ring-white/15 sm:grid">
               <ShoppingBag className="size-5" aria-hidden />
             </span>
             <div className="leading-tight">
@@ -356,7 +360,7 @@ function Counter({ registerId, session, currency, customersEnabled, prescription
           </div>
         </div>
 
-        <div className="card p-4">
+        <div className="card relative z-20 p-3">
           <div className="relative">
             <ScanLine className="text-brand-600 pointer-events-none absolute start-4 top-1/2 size-5 -translate-y-1/2" aria-hidden />
             <input
@@ -364,14 +368,21 @@ function Counter({ registerId, session, currency, customersEnabled, prescription
               autoFocus
               value={term}
               onChange={(e) => setTerm(e.target.value)}
-              onKeyDown={onSearchKey}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  setTerm("");
+                  setDebounced("");
+                  return;
+                }
+                onSearchKey(e);
+              }}
               placeholder={t("sales.pos.searchPlaceholder")}
               aria-label={t("sales.pos.searchPlaceholder")}
-              className="border-ink-200 bg-ink-50 focus:border-brand-500 focus:ring-brand-500/15 focus:bg-surface h-14 w-full rounded-2xl border ps-12 pe-4 text-base font-medium outline-none transition-all focus:ring-4"
+              className="border-ink-200 bg-ink-50 focus:border-brand-500 focus:ring-brand-500/15 focus:bg-surface h-12 w-full rounded-xl border ps-12 pe-4 text-base font-medium outline-none transition-all focus:ring-4 lg:h-13"
             />
           </div>
           {debounced ? (
-            <div className="mt-3 max-h-80 overflow-y-auto">
+            <div className="card absolute inset-x-3 top-full mt-1.5 max-h-[min(26rem,60dvh)] overflow-y-auto p-2 shadow-[var(--shadow-pop)]">
               {results.isLoading ? (
                 <div className="flex justify-center p-4"><Spinner /></div>
               ) : (results.data ?? []).length === 0 ? (
@@ -405,8 +416,8 @@ function Counter({ registerId, session, currency, customersEnabled, prescription
           ) : null}
         </div>
 
-        <div className="card overflow-hidden">
-          <div className="border-ink-100 flex items-center justify-between border-b px-4 py-3">
+        <div className="card @container flex min-h-[14rem] flex-col overflow-hidden lg:min-h-0 lg:flex-1">
+          <div className="border-ink-100 flex shrink-0 items-center justify-between border-b px-4 py-2.5">
             <p className="text-ink-900 flex items-center gap-2 text-sm font-bold">
               <ShoppingBag className="text-brand-600 size-4" aria-hidden />
               {t("sales.pos.cart")}
@@ -414,12 +425,14 @@ function Counter({ registerId, session, currency, customersEnabled, prescription
             {cart.length ? <span className="bg-brand-600 rounded-full px-2.5 py-0.5 text-xs font-bold text-white">{t("sales.pos.cartCount", { count: cart.length })}</span> : null}
           </div>
           {cart.length === 0 ? (
-            <EmptyState icon={<ShoppingBag className="size-8" aria-hidden />} title={t("sales.pos.emptyCart")} description={t("sales.pos.emptyCartHint")} />
+            <div className="flex flex-1 items-center justify-center">
+              <EmptyState icon={<ShoppingBag className="size-8" aria-hidden />} title={t("sales.pos.emptyCart")} description={t("sales.pos.emptyCartHint")} />
+            </div>
           ) : (
-            <ul className="divide-ink-100 divide-y">
+            <ul className="divide-ink-100 min-h-0 flex-1 divide-y overflow-y-auto overscroll-contain">
               {lines.map(({ line, estimate }) => (
-                <li key={line.key} className="grid items-center gap-3 p-3 sm:grid-cols-[minmax(0,1fr)_9rem_6rem_7rem_auto]">
-                  <div className="min-w-0">
+                <li key={line.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 @2xl:flex-nowrap">
+                  <div className="min-w-0 basis-full @2xl:basis-auto @2xl:flex-1">
                     <p className="text-ink-900 truncate font-medium">{line.product.name}</p>
                     <p className="text-ink-500 text-xs">
                       {formatMoney(line.product.salePrice, currency)} · {t("sales.pos.available", { qty: formatQuantity(line.product.available) })}
@@ -454,7 +467,7 @@ function Counter({ registerId, session, currency, customersEnabled, prescription
                     />
                     %
                   </label>
-                  <p className="tabular text-ink-900 text-end font-semibold">{formatMoney(estimate.total, currency)}</p>
+                  <p className="tabular text-ink-900 ms-auto min-w-[6.5rem] text-end font-bold">{formatMoney(estimate.total, currency)}</p>
                   <IconButton label={t("common.delete")} icon={<Trash2 className="size-4" aria-hidden />} onClick={() => setCart((c) => c.filter((l) => l.key !== line.key))} />
                 </li>
               ))}
@@ -463,7 +476,8 @@ function Counter({ registerId, session, currency, customersEnabled, prescription
         </div>
       </div>
 
-      <aside className="flex flex-col gap-4">
+      <aside className="flex min-h-0 flex-col gap-3">
+        <div className="flex min-h-0 flex-col gap-3 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:pe-1">
         {prescriptionsEnabled ? (
           <div className="card flex flex-col gap-2 p-4">
             {prescription ? (
@@ -489,17 +503,6 @@ function Counter({ registerId, session, currency, customersEnabled, prescription
           {customer?.allowCredit ? (
             <p className="text-ink-600 text-xs">{t("sales.pos.creditAllowed", { limit: formatMoney(customer.creditLimit, currency), days: customer.paymentTermDays })}</p>
           ) : null}
-        </div>
-
-        <div className="from-navy-950 to-navy-800 relative overflow-hidden rounded-2xl bg-gradient-to-br p-5 text-white shadow-[var(--shadow-lift)]">
-          <span className="bg-brand-500/30 pointer-events-none absolute -end-10 -bottom-16 size-44 rounded-full blur-2xl" aria-hidden />
-          <div className="relative flex flex-col gap-1.5 text-sm text-white/70">
-            <div className="flex justify-between"><span>{t("sales.common.discount")}</span><span className="tabular">{formatMoney(discountTotal, currency)}</span></div>
-            <div className="flex justify-between"><span>{t("sales.common.tax")}</span><span className="tabular">{formatMoney(taxTotal, currency)}</span></div>
-          </div>
-          <p className="relative mt-4 text-xs font-bold tracking-[0.14em] text-white/60 uppercase">{t("sales.pos.toPay")}</p>
-          <p className="tabular relative text-4xl leading-tight font-black">{formatMoney(total, currency)}</p>
-          {money.isPositive(change) ? <p className="tabular relative mt-1 text-sm font-semibold text-emerald-300">{t("sales.pos.changeDue", { amount: formatMoney(change, currency) })}</p> : null}
         </div>
 
         <div className="card flex flex-col gap-3 p-4">
@@ -559,6 +562,20 @@ function Counter({ registerId, session, currency, customersEnabled, prescription
           </label>
           <Textarea label={t("sales.common.notes")} value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
           {error ? <p className="text-bad-700 text-sm" role="alert">{error}</p> : null}
+        </div>
+        </div>
+
+        <div className="bg-ink-50/95 sticky bottom-0 z-10 -mx-3 flex flex-col gap-2.5 border-t border-ink-200/70 p-3 backdrop-blur sm:-mx-4 sm:p-4 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+        <div className="from-navy-950 to-navy-800 relative overflow-hidden rounded-2xl bg-gradient-to-br p-4 text-white shadow-[var(--shadow-lift)]">
+          <span className="bg-brand-500/30 pointer-events-none absolute -end-10 -bottom-16 size-44 rounded-full blur-2xl" aria-hidden />
+          <div className="relative flex flex-col gap-1.5 text-sm text-white/70">
+            <div className="flex justify-between"><span>{t("sales.common.discount")}</span><span className="tabular">{formatMoney(discountTotal, currency)}</span></div>
+            <div className="flex justify-between"><span>{t("sales.common.tax")}</span><span className="tabular">{formatMoney(taxTotal, currency)}</span></div>
+          </div>
+          <p className="relative mt-2.5 text-xs font-bold tracking-[0.14em] text-white/60 uppercase">{t("sales.pos.toPay")}</p>
+          <p className="tabular relative text-3xl leading-tight font-black xl:text-4xl">{formatMoney(total, currency)}</p>
+          {money.isPositive(change) ? <p className="tabular relative mt-1 text-sm font-semibold text-emerald-300">{t("sales.pos.changeDue", { amount: formatMoney(change, currency) })}</p> : null}
+        </div>
           <div className="flex gap-2">
             <Button variant="secondary" onClick={reset} disabled={submit.isPending || cart.length === 0}>{t("sales.pos.clear")}</Button>
             <Button className="bg-accent-500 hover:bg-accent-700 disabled:bg-accent-300 h-12 flex-1 rounded-xl text-base shadow-[0_8px_20px_rgb(243_112_33_/_0.35)]" icon={<Banknote className="size-5" aria-hidden />} loading={submit.isPending} disabled={!canSubmit} onClick={() => { setError(null); submit.mutate(); }}>

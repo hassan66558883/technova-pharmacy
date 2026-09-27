@@ -1,7 +1,7 @@
 import { ArrowLeftRight, Award, Banknote, Boxes, Building2, CalendarClock, ChartColumn, ChevronDown, ClipboardCheck, ClipboardPlus, Coins, CreditCard, Factory, FileUp, Handshake, KeyRound, Landmark, Layers, LayoutDashboard, LifeBuoy, LogOut, Menu, Package, PackageOpen, Receipt, RotateCcw, ScanLine, ScrollText, Search, ShieldCheck, ShoppingBag, ShoppingCart, SlidersHorizontal, Sparkles, Store, Tags, Truck, Undo2, Users, Wallet, Warehouse, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { OfflineBadge } from "@/components/pwa/OfflineBadge";
 import { Avatar } from "@/components/ui/Cards";
 import { LicenseBanner } from "@/components/license/LicenseBanner";
@@ -130,6 +130,9 @@ export function AppLayout() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [search, setSearch] = useState("");
+  // La caisse occupe exactement l'écran : pas de défilement de page, chaque zone défile chez elle.
+  const location = useLocation();
+  const fullHeight = location.pathname === "/caisse";
   const userMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -235,7 +238,7 @@ export function AppLayout() {
         </div>
       ) : null}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className={`flex min-w-0 flex-1 flex-col ${fullHeight ? "lg:h-dvh" : ""}`}>
         <header className="border-ink-200/70 bg-surface/90 sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b px-3 backdrop-blur-md sm:px-5 print:hidden">
           <button type="button" className="text-ink-600 hover:bg-ink-100 grid size-10 place-items-center rounded-full transition-colors" onClick={() => (window.innerWidth < 1024 ? setMobileOpen((o) => !o) : setCollapsed((v) => !v))} aria-label={t("common.menu")}>
             {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
@@ -316,11 +319,11 @@ export function AppLayout() {
           </div>
         </header>
 
-        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8 print:p-0">
+        <main className={`min-w-0 flex-1 print:p-0 ${fullHeight ? "flex min-h-0 flex-col p-3 sm:p-4 lg:overflow-hidden" : "p-4 sm:p-6 lg:p-8"}`}>
           <LicenseBanner />
           <Outlet />
         </main>
-        <footer className="border-ink-200/70 text-ink-400 flex items-center justify-between gap-3 border-t px-6 py-3 text-[11px] print:hidden">
+        <footer className={`border-ink-200/70 text-ink-400 items-center justify-between gap-3 border-t px-6 py-3 text-[11px] print:hidden ${fullHeight ? "hidden" : "flex"}`}>
           <span>
             <span className="text-navy-900 font-bold dark:text-white">TECHN<span className="text-accent-500">O</span>TCHAD</span> · {t("common.brandTagline")}
           </span>
