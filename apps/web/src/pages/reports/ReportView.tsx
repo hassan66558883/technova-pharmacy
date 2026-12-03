@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { useQuery } from "@tanstack/react-query";
 import { FileDown, FileSpreadsheet, FileText, Printer, TableProperties } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -261,7 +262,7 @@ function ReportPaper({
 }
 
 /** Le graphique qui va au rapport : courbe pour une série temporelle, barres pour un classement, anneau pour une répartition. */
-function renderChart(data: ReportPayload, currency: string, t: (key: string, options?: Record<string, unknown>) => string) {
+function renderChart(data: ReportPayload, currency: string, t: TFunction) {
   const chart = data.chart;
   if (!chart || chart.kind === "none" || data.rows.length === 0) return null;
   const valueColumn = data.columns.find((column) => column.key === chart.valueKey);
