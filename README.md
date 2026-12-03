@@ -1,6 +1,6 @@
 # TECHNOVA PHARMACY
 
-**Smart Solutions. Real Transformation.** — une plateforme SaaS de TECHNOTCHAD
+**Solutions intelligentes. Transformation réelle.** — une plateforme SaaS de TECHNOTCHAD
 pour les pharmacies : point de vente, ordonnances, stock par lots (FEFO),
 achats, clients et crédit, finances, rapports. Chaque pharmacie est un
 locataire isolé ; TECHNOTCHAD administre le parc (plans, abonnements, licences,

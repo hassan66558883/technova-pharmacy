@@ -1,7 +1,7 @@
 import { GOODS_RECEIPT_STATUSES } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import { ProductPicker, type ProductOption } from "@/components/pickers/ProductPicker";
@@ -130,12 +130,13 @@ function ReceiptFormModal({ orderId, onClose, onCreated }: { orderId: string | n
   const orders = useQuery({ queryKey: ["procurement", "orders", "receivable"], queryFn: () => apiList<PurchaseOrderRow>("/achats/commandes", { query: { receivable: true, pageSize: 100 } }), enabled: source === "order" });
   const order = useQuery({ queryKey: ["procurement", "order", purchaseOrderId], queryFn: () => api<PurchaseOrderRow>(`/achats/commandes/${purchaseOrderId}`), enabled: source === "order" && Boolean(purchaseOrderId) });
 
-  useEffect(() => {
-    if (source === "order" && order.data) {
-      setWarehouseId(order.data.warehouse.id);
-      setLines(order.data.items.filter((i) => Number(i.remainingQuantity) > 0).map((i) => ({ ...emptyLine(), product: { id: i.product.id, code: i.product.code, name: i.product.name }, purchaseOrderItemId: i.id, expected: i.remainingQuantity, quantityReceived: i.remainingQuantity, unitCost: i.unitCostBase })));
-    }
-  }, [source, order.data]);
+  // Une commande chargée préremplit les lignes : synchronisé pendant le rendu, pas dans un effet.
+  const [prefilledFrom, setPrefilledFrom] = useState<typeof order.data>(undefined);
+  if (source === "order" && order.data && order.data !== prefilledFrom) {
+    setPrefilledFrom(order.data);
+    setWarehouseId(order.data.warehouse.id);
+    setLines(order.data.items.filter((i) => Number(i.remainingQuantity) > 0).map((i) => ({ ...emptyLine(), product: { id: i.product.id, code: i.product.code, name: i.product.name }, purchaseOrderItemId: i.id, expected: i.remainingQuantity, quantityReceived: i.remainingQuantity, unitCost: i.unitCostBase })));
+  }
   const update = (key: number, patch: Partial<FormLine>) => setLines((c) => c.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
   const create = useMutation({
@@ -161,7 +162,7 @@ function ReceiptFormModal({ orderId, onClose, onCreated }: { orderId: string | n
     <Modal open title={t("procurement.receipts.new")} onClose={onClose} size="xl" footer={<><Button variant="secondary" onClick={onClose}>{t("common.cancel")}</Button><Button loading={create.isPending} disabled={!valid} onClick={submit}>{t("procurement.receipts.prepare")}</Button></>}>
       <div className="flex flex-col gap-4">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Select label={t("procurement.receipts.source")} value={source} onChange={(e) => { setSource(e.target.value as typeof source); setLines([emptyLine()]); }}>
+          <Select label={t("procurement.receipts.source")} value={source} onChange={(e) => { setSource(e.target.value as typeof source); setLines([emptyLine()]); setPrefilledFrom(undefined); }}>
             <option value="order">{t("procurement.receipts.fromOrder")}</option>
             <option value="free">{t("procurement.receipts.free")}</option>
           </Select>

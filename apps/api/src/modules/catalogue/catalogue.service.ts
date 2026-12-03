@@ -442,6 +442,6 @@ export class CatalogueService {
     // CSV avec BOM et point-virgule : ce qu'Excel en français ouvre correctement.
     const lines = [EXPORT_COLUMNS.map((c) => csvCell(c.header)).join(";")];
     for (const product of products) lines.push(EXPORT_COLUMNS.map((c) => csvCell(c.value(product))).join(";"));
-    return { fileName: `produits-${stamp}.csv`, contentType: "text/csv; charset=utf-8", buffer: Buffer.from(`﻿${lines.join("\r\n")}\r\n`, "utf8") };
+    return { fileName: `produits-${stamp}.csv`, contentType: "text/csv; charset=utf-8", buffer: Buffer.from(`\uFEFF${lines.join("\r\n")}\r\n`, "utf8") };
   }
 }

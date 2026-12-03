@@ -88,14 +88,11 @@ export function PosPage() {
   const registers = useQuery({ queryKey: ["pos", "registers"], queryFn: () => api<CashRegisterRow[]>("/caisse/postes") });
   const register = registers.data?.find((r) => r.id === registerId) ?? null;
 
+  // Caisse mémorisée disparue (ou jamais choisie) : on prend la première, dès le rendu.
+  if (registers.data?.length && !register) setRegisterId(registers.data[0]!.id);
   useEffect(() => {
-    if (!registers.data?.length) return;
-    if (!registers.data.some((r) => r.id === registerId)) {
-      const first = registers.data[0]!.id;
-      setRegisterId(first);
-      saveRegister(first);
-    }
-  }, [registers.data, registerId]);
+    if (registerId) saveRegister(registerId);
+  }, [registerId]);
 
   const session = useQuery({
     queryKey: ["pos", "session", registerId],
@@ -233,15 +230,19 @@ function Counter({ registerId, session, currency, customersEnabled, prescription
 
   // Un seul encaissement en espèces qui suit le total tant que le caissier n'a rien réparti.
   const autoCash = payments.length === 1 && payments[0]!.key === 0;
-  useEffect(() => {
-    if (!cashMethod) return;
-    setPayments((current) => {
-      if (current.length === 0 || (current.length === 1 && current[0]!.key === 0)) {
-        return money.isPositive(total) ? [{ key: 0, methodId: cashMethod.id, amount: total, reference: "" }] : [];
-      }
-      return current;
-    });
-  }, [total, cashMethod]);
+  const autoCashKey = cashMethod ? `${cashMethod.id}|${total}` : "";
+  const [syncedCashKey, setSyncedCashKey] = useState("");
+  if (autoCashKey !== syncedCashKey) {
+    setSyncedCashKey(autoCashKey);
+    if (cashMethod) {
+      setPayments((current) => {
+        if (current.length === 0 || (current.length === 1 && current[0]!.key === 0)) {
+          return money.isPositive(total) ? [{ key: 0, methodId: cashMethod.id, amount: total, reference: "" }] : [];
+        }
+        return current;
+      });
+    }
+  }
 
   const addProduct = (product: PosProduct) => {
     if (Number(product.available) <= 0) {

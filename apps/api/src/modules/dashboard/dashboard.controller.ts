@@ -5,6 +5,7 @@ import type { RequestActor } from "../../core/context.js";
 import { Actor, Permissions, ZQuery } from "../../core/http/decorators.js";
 import { DashboardService } from "./dashboard.service.js";
 
+// eslint-disable-next-line no-useless-assignment -- faux positif : le schéma sert dans le décorateur @ZQuery.
 const dashboardQuery = z.object({ branchId: uuidSchema.optional() });
 
 @Controller("dashboard")

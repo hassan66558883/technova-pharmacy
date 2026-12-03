@@ -18,7 +18,7 @@ import type { Response } from "express";
 import type { AuditActor } from "../../core/audit.js";
 import type { RequestActor } from "../../core/context.js";
 import { ValidationError } from "../../core/errors.js";
-import { Actor, Auditor, Permissions, Public, ZBody, ZParams, ZQuery } from "../../core/http/decorators.js";
+import { Actor, Auditor, Permissions, ZBody, ZParams, ZQuery } from "../../core/http/decorators.js";
 import { paginated, raw, withMessage } from "../../core/http/transform.interceptor.js";
 import { storeUpload } from "../../core/storage.js";
 import { CatalogueService } from "./catalogue.service.js";

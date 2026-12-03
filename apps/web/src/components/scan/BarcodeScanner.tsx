@@ -111,9 +111,11 @@ export function BarcodeScanner({ onDetected, once = true, autoStart = false, cla
     }
   };
 
+  // Un seul démarrage automatique, au montage : start() ouvre la caméra (système externe)
+  // et ne met à jour l'état qu'en réponse à ce que le navigateur accorde ou refuse.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (autoStart && supported) void start();
-    // Un seul démarrage automatique, au montage.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

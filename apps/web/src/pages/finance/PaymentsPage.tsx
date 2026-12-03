@@ -1,7 +1,7 @@
 import { PAYMENT_STATUSES } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownLeft, ArrowUpRight, Download, FileDown, Printer } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { CustomerPicker, type CustomerOption } from "@/components/pickers/CustomerPicker";
@@ -194,12 +194,11 @@ function PaymentForm({ direction, onClose, onSaved }: { direction: "IN" | "OUT";
   const rows = documents.data ?? [];
 
   // Le mode de paiement porte souvent son compte : inutile de le redemander.
-  useEffect(() => {
-    if (!method) return;
-    if (method.cashAccountId) setAccount(`CASH:${method.cashAccountId}`);
-    else if (method.bankAccountId) setAccount(`BANK:${method.bankAccountId}`);
-    else setAccount("");
-  }, [method]);
+  const chooseMethod = (id: string, next: PaymentMethodRow | null) => {
+    setMethodId(id);
+    setMethod(next);
+    if (next) setAccount(next.cashAccountId ? `CASH:${next.cashAccountId}` : next.bankAccountId ? `BANK:${next.bankAccountId}` : "");
+  };
 
   const drafts: AllocationDraft[] = rows.map((document) => ({ document, amount: allocations[document.id] ?? "" }));
   const allocatedTotal = drafts.reduce((sum, draft) => sum + Number(draft.amount || 0), 0);
@@ -262,7 +261,7 @@ function PaymentForm({ direction, onClose, onSaved }: { direction: "IN" | "OUT";
           ) : (
             <SupplierPicker label={t("finance.common.supplier")} value={supplierId} onChange={(id, supplier) => { setSupplierId(id); setAllocations({}); if (supplier) setCurrency(supplier.currency); }} required />
           )}
-          <PaymentMethodPicker label={t("finance.common.method")} value={methodId} onChange={(id, next) => { setMethodId(id); setMethod(next); }} required />
+          <PaymentMethodPicker label={t("finance.common.method")} value={methodId} onChange={chooseMethod} required />
           <Select label={t("finance.common.account")} value={account} onChange={(e) => setAccount(e.target.value)} hint={method?.cashAccount || method?.bankAccount ? t("finance.payments.accountFromMethod") : undefined}>
             <option value="">{t("finance.common.chooseAccount")}</option>
             {method?.cashAccount ? <option value={`CASH:${method.cashAccount.id}`}>{method.cashAccount.name}</option> : null}

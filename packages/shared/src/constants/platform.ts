@@ -9,7 +9,7 @@
 export const PRODUCT_NAME = "TECHNOVA PHARMACY";
 export const BRAND_NAME = "TECHNOVA";
 export const COMPANY_NAME = "TECHNOTCHAD";
-export const TAGLINE = "Smart Solutions. Real Transformation.";
+export const TAGLINE = "Solutions intelligentes. Transformation réelle.";
 
 // --- Fonctionnalités --------------------------------------------------------
 

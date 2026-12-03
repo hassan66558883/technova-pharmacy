@@ -162,7 +162,7 @@ export class ReportExportService {
       const totals = report.totals;
       lines.push(report.columns.map((c, index) => (index === 0 ? "TOTAL" : c.total ? csvCell(cellValue(c, totals)) : "")).join(";"));
     }
-    // ﻿ : sans cette marque, Excel lit l'UTF-8 comme du latin-1 et « Quantité » devient « QuantitÃ© ».
-    return { fileName: `${stem}.csv`, contentType: "text/csv; charset=utf-8", buffer: Buffer.from(`﻿${lines.join("\r\n")}\r\n`, "utf8") };
+    // U+FEFF : sans cette marque, Excel lit l'UTF-8 comme du latin-1 et « Quantité » devient « QuantitÃ© ».
+    return { fileName: `${stem}.csv`, contentType: "text/csv; charset=utf-8", buffer: Buffer.from(`\uFEFF${lines.join("\r\n")}\r\n`, "utf8") };
   }
 }

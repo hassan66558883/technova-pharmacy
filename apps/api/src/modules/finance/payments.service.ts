@@ -710,7 +710,7 @@ export class PaymentsService {
     } else if (query.format === "csv") {
       const escape = (v: string) => (/[";\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
       const lines = [columns.map(([, l]) => escape(l)).join(";"), ...records.map((r) => columns.map(([key]) => escape(String(r[key] ?? ""))).join(";"))];
-      body = Buffer.from(`﻿${lines.join("\r\n")}`, "utf8");
+      body = Buffer.from(`\uFEFF${lines.join("\r\n")}`, "utf8");
       contentType = "text/csv; charset=utf-8";
       fileName = `paiements-${stamp}.csv`;
     } else {

@@ -211,21 +211,22 @@ export function DonutChart({ slices, emptyMessage, formatValue = nf, centre }: {
   if (total <= 0) return <EmptyFrame message={emptyMessage} />;
   const r = 42;
   const c = 2 * Math.PI * r;
-  let offset = 0;
+  // Décalage de chaque part = somme des longueurs qui la précèdent, calculé avant le rendu.
+  const lengths = slices.map((s) => (s.value / total) * c);
+  const offsets = lengths.map((_, i) => lengths.slice(0, i).reduce((a, b) => a + b, 0));
   const description = slices.map((s) => `${s.label}: ${formatValue(s.value)}`).join(" · ");
   return (
     <div className="flex flex-wrap items-center gap-6">
       <svg viewBox="0 0 120 120" className="size-40 shrink-0" role="img" aria-label={description}>
         <circle cx="60" cy="60" r={r} fill="none" stroke="var(--color-ink-100)" strokeWidth="16" />
         {slices.map((s, i) => {
-          const len = (s.value / total) * c;
-          const el = (
+          const len = lengths[i]!;
+          const offset = offsets[i]!;
+          return (
             <circle key={s.label} cx="60" cy="60" r={r} fill="none" stroke={s.colour ?? SERIES_COLOURS[i % SERIES_COLOURS.length]} strokeWidth="16" strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-offset} transform="rotate(-90 60 60)">
               <title>{`${s.label} : ${formatValue(s.value)}`}</title>
             </circle>
           );
-          offset += len;
-          return el;
         })}
         {centre ? (
           <text x="60" y="64" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--color-ink-900)">

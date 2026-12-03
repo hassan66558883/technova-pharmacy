@@ -4,7 +4,9 @@
     "navigation": "Navigation",
     "tagline": "TECHNOTCHAD — Solutions intelligentes. Transformation réelle.",
     "language": "Langue",
-    "logout": "Se déconnecter"
+    "logout": "Se déconnecter",
+    "openMenu": "Ouvrir le menu",
+    "closeMenu": "Fermer le menu"
   },
   "nav": {
     "dashboard": "Vue d'ensemble",

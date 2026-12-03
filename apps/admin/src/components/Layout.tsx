@@ -1,7 +1,7 @@
-import { Building2, CreditCard, DatabaseBackup, FileClock, Gauge, Layers, LifeBuoy, LogOut, Megaphone, Settings, ShieldCheck, Users } from "lucide-react";
-import type { ReactNode } from "react";
+import { Building2, CreditCard, DatabaseBackup, FileClock, Gauge, Layers, LifeBuoy, LogOut, Megaphone, Menu, Settings, ShieldCheck, Users, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { changeLanguage, currentLanguage, SUPPORTED_LANGUAGES, type LanguageCode } from "@/i18n";
 
@@ -31,6 +31,22 @@ export function Layout() {
   const { t } = useTranslation();
   const { user, can, logout } = useAuth();
   const items = NAV.filter((item) => !item.permission || can(item.permission));
+  const location = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  // Le tiroir se referme dès qu'on change de page.
+  const [menuPath, setMenuPath] = useState(location.pathname);
+  if (menuPath !== location.pathname) {
+    setMenuPath(location.pathname);
+    setMenuOpen(false);
+  }
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
   return (
     <div className="flex min-h-dvh">
       <aside className="from-navy-950 to-navy-900 hidden w-64 shrink-0 flex-col bg-gradient-to-b text-white lg:flex">
@@ -45,15 +61,43 @@ export function Layout() {
         </nav>
         <p className="px-5 py-4 text-[11px] text-white/50">{t("app.tagline")}</p>
       </aside>
+      {menuOpen ? (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={t("app.navigation")}>
+          <button type="button" className="bg-navy-950/50 absolute inset-0" onClick={() => setMenuOpen(false)} aria-label={t("app.closeMenu")} tabIndex={-1} />
+          <aside id="admin-mobile-nav" className="from-navy-950 to-navy-900 absolute inset-y-0 start-0 flex w-72 max-w-[85vw] flex-col overflow-y-auto bg-gradient-to-b text-white shadow-2xl">
+            <div className="flex items-start justify-between gap-2 px-5 py-5">
+              <div className="flex flex-col gap-2">
+                <img src="/brand/logo-white.svg" alt="TECHNOVA PHARMACY — TECHNOTCHAD" className="h-10 w-auto self-start" />
+                <p className="bg-accent-500/15 text-accent-300 self-start rounded-full px-2.5 py-0.5 text-[11px] font-bold">{t("app.console")}</p>
+              </div>
+              <button type="button" onClick={() => setMenuOpen(false)} className="rounded-lg p-2 text-white/70 hover:bg-white/10 hover:text-white" aria-label={t("app.closeMenu")} autoFocus>
+                <X className="size-5" aria-hidden />
+              </button>
+            </div>
+            <nav className="flex flex-1 flex-col gap-0.5 px-3 pb-4" aria-label={t("app.navigation")}>
+              {items.map((item) => (
+                <NavItemLink key={item.to} item={item}>{t(item.labelKey)}</NavItemLink>
+              ))}
+            </nav>
+            <p className="px-5 py-4 text-[11px] text-white/50">{t("app.tagline")}</p>
+          </aside>
+        </div>
+      ) : null}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="border-ink-200 bg-surface flex h-14 items-center justify-between gap-3 border-b px-4 lg:px-6">
-          <nav className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden" aria-label={t("app.navigation")}>
-            {items.map((item) => (
-              <NavLink key={item.to} to={item.to} end={item.to === "/"} className={({ isActive }) => `shrink-0 rounded-lg p-2 ${isActive ? "bg-brand-50 text-brand-700" : "text-ink-600"}`} title={t(item.labelKey)} aria-label={t(item.labelKey)}>
-                <item.icon className="size-5" aria-hidden />
-              </NavLink>
-            ))}
-          </nav>
+          <div className="flex min-w-0 items-center gap-2 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              className="text-ink-700 hover:bg-ink-100 rounded-lg p-2"
+              aria-label={t("app.openMenu")}
+              aria-expanded={menuOpen}
+              aria-controls="admin-mobile-nav"
+            >
+              <Menu className="size-5" aria-hidden />
+            </button>
+            <img src="/brand/mark.svg" alt="" className="size-8" />
+          </div>
           <span className="hidden lg:block" />
           <div className="flex items-center gap-3">
             <select

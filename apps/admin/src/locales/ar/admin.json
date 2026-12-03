@@ -4,7 +4,9 @@
     "navigation": "التنقل",
     "tagline": "TECHNOTCHAD — حلول ذكية. تحوّل حقيقي.",
     "language": "اللغة",
-    "logout": "تسجيل الخروج"
+    "logout": "تسجيل الخروج",
+    "openMenu": "فتح القائمة",
+    "closeMenu": "إغلاق القائمة"
   },
   "nav": {
     "dashboard": "نظرة عامة",

@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { z } from "zod";
+import type { z } from "zod";
 import { Button } from "@/components/ui/Button";
 import { FormSection, TableSkeleton } from "@/components/ui/Cards";
 import { Input, Select, Textarea } from "@/components/ui/Field";

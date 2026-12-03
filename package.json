@@ -26,14 +26,22 @@
     "test": "npm run test --workspaces --if-present",
     "test:api": "npm run test -w @technova/api",
     "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
     "preflight": "npm run preflight -w @technova/api"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "concurrently": "^10.1.0",
     "dotenv": "^18.0.10",
     "embedded-postgres": "^18.4.0-beta.17",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.15.0",
     "tsx": "^4.23.13",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0"
   },
   "engines": {
     "node": ">=22.12.0"
@@ -45,5 +53,13 @@
     "@swc/core@1.16.2": true,
     "@embedded-postgres/windows-x64@18.4.0-beta.17": true,
     "unrs-resolver@1.12.2": true
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "^3.22.6"
+    },
+    "exceljs": {
+      "uuid": "^11.1.1"
+    }
   }
 }

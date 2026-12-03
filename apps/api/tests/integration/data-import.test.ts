@@ -11,7 +11,7 @@ const describeDb = hasDatabase ? describe : describe.skip;
 /** Un CSV français : point-virgule, BOM, guillemets là où il en faut. */
 function csv(rows: string[][]): Buffer {
   const cell = (value: string) => (/[";\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
-  return Buffer.from(`﻿${rows.map((row) => row.map(cell).join(";")).join("\r\n")}\r\n`, "utf8");
+  return Buffer.from(`\uFEFF${rows.map((row) => row.map(cell).join(";")).join("\r\n")}\r\n`, "utf8");
 }
 
 /** Le même tableau, en classeur XLSX — pour vérifier que les deux chemins de lecture concordent. */

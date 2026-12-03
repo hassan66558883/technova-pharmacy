@@ -289,7 +289,7 @@ export class PayablesService {
       const invoice = await this.load(tx, actor.tenantId, id);
       if (invoice.status !== "DRAFT") throw invalidStatus("La facture fournisseur", invoice.number, invoice.status, "errors.invalidSupplierInvoiceStatus");
       if (!money.isPositive(m(invoice.total))) throw new BusinessRuleError("Une facture fournisseur doit porter un montant positif", "BUSINESS_RULE", { messageKey: "errors.supplierInvoiceEmpty" });
-      const issued = await tx.supplierInvoice.update({ where: { id }, data: { status: "ISSUED", balance: money.subtract(m(invoice.total), m(invoice.amountPaid)) }, select: supplierInvoiceSelect });
+      await tx.supplierInvoice.update({ where: { id }, data: { status: "ISSUED", balance: money.subtract(m(invoice.total), m(invoice.amountPaid)) }, select: supplierInvoiceSelect });
       await recordAudit(tx, auditor, {
         action: "STATUS_CHANGE", module: "finance", entityType: "supplier_invoice", entityId: id,
         summary: `Facture fournisseur ${invoice.number} émise : ${m(invoice.total)} ${invoice.currency}, échéance ${isoDate(invoice.dueDate)}`,

@@ -148,12 +148,8 @@ export class BackupsService {
   /** Supprime les fichiers plus vieux que la rétention, sans toucher aux enregistrements : l'historique reste. */
   private async applyRetention(): Promise<void> {
     const cutoff = Date.now() - env.BACKUP_RETENTION_DAYS * 86_400_000;
-    let files: string[] = [];
-    try {
-      files = await readdir(BACKUP_DIR);
-    } catch {
-      return;
-    }
+    const files = await readdir(BACKUP_DIR).catch(() => null);
+    if (!files) return;
     for (const file of files) {
       if (!file.startsWith("technova-pharmacy-") || !file.endsWith(".sql.gz")) continue;
       const full = path.join(BACKUP_DIR, file);

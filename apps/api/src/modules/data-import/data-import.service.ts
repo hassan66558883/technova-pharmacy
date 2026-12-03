@@ -82,7 +82,7 @@ const text = (value: string | undefined): string | undefined => {
 function decimal(value: string | undefined): string | undefined {
   const raw = text(value);
   if (raw === undefined) return undefined;
-  return raw.replace(/[\s  ]/g, "").replace(",", ".");
+  return raw.replace(/[\s\u00A0\u202F]/g, "").replace(",", ".");
 }
 
 const TRUE_WORDS = new Set(["oui", "o", "yes", "y", "true", "vrai", "1", "x", "نعم"]);
@@ -197,7 +197,7 @@ export class DataImportService {
 
   /** Les codes réellement disponibles, joints au modèle pour que personne n'ait à les deviner. */
   private async referenceGroups(tenantId: string, type: ImportType): Promise<ReferenceGroup[]> {
-    const list = async <T>(rows: Promise<Array<{ code: string; name: string }>>, title: string): Promise<ReferenceGroup> => ({ title, entries: await rows });
+    const list = async (rows: Promise<Array<{ code: string; name: string }>>, title: string): Promise<ReferenceGroup> => ({ title, entries: await rows });
     const groups: Array<Promise<ReferenceGroup>> = [];
     const order = { orderBy: { code: "asc" as const }, take: 500 };
 

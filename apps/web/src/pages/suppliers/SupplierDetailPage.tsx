@@ -1,7 +1,7 @@
 import { SUPPLIER_DOCUMENT_TYPES, supplierContactSchema, supplierDocumentSchema } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArchiveX, Ban, CircleCheck, Pencil, Plus, Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
@@ -546,7 +546,7 @@ interface DocumentValues {
 function DocumentModal({ supplierId, onClose, onSaved }: { supplierId: string; onClose: () => void; onSaved: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<DocumentValues>({ defaultValues: { type: "CONTRACT", title: "", reference: "", issuedAt: "", expiresAt: "", notes: "" } });
   const onSubmit = form.handleSubmit(async (values) => {
@@ -566,7 +566,6 @@ function DocumentModal({ supplierId, onClose, onSaved }: { supplierId: string; o
     }
     const fd = new FormData();
     for (const [key, value] of Object.entries(parsed.data)) if (value !== null && value !== undefined) fd.append(key, String(value));
-    const file = fileRef.current?.files?.[0];
     if (file) fd.append("file", file);
     try {
       await apiUpload(`/fournisseurs/${supplierId}/documents`, fd);
@@ -609,7 +608,7 @@ function DocumentModal({ supplierId, onClose, onSaved }: { supplierId: string; o
         </Select>
         <Input label={t("suppliers.documentTitle")} required error={errors.title?.message} {...form.register("title")} />
         <Input label={t("suppliers.reference")} {...form.register("reference")} />
-        <Input label={t("suppliers.file")} type="file" accept="application/pdf,image/png,image/jpeg,image/webp" hint={t("suppliers.fileHint")} ref={fileRef} />
+        <Input label={t("suppliers.file")} type="file" accept="application/pdf,image/png,image/jpeg,image/webp" hint={t("suppliers.fileHint")} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         <Input label={t("suppliers.issuedAt")} type="date" {...form.register("issuedAt")} />
         <Input label={t("suppliers.expiresAt")} type="date" error={errors.expiresAt?.message} {...form.register("expiresAt")} />
         <Textarea label={t("suppliers.notes")} wrapperClassName="sm:col-span-2" rows={2} {...form.register("notes")} />

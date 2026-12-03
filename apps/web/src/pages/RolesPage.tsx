@@ -86,7 +86,10 @@ export function RolesPage() {
   };
   const toggleModule = (keys: string[], on: boolean) => {
     const next = new Set(current);
-    for (const k of keys) on ? next.add(k) : next.delete(k);
+    for (const k of keys) {
+      if (on) next.add(k);
+      else next.delete(k);
+    }
     setDraft(next);
   };
 

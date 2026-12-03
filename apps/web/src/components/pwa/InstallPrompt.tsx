@@ -29,6 +29,14 @@ function alreadyDecided(): boolean {
   return typeof window !== "undefined" && window.matchMedia?.("(display-mode: standalone)").matches === true;
 }
 
+function remember() {
+  try {
+    localStorage.setItem(DISMISSED_KEY, "1");
+  } catch {
+    /* un refus non mémorisé ne vaut pas une erreur */
+  }
+}
+
 export function InstallPrompt() {
   const { t } = useTranslation();
   const [event, setEvent] = useState<InstallPromptEvent | null>(null);
@@ -50,14 +58,6 @@ export function InstallPrompt() {
       window.removeEventListener("appinstalled", onInstalled);
     };
   }, []);
-
-  const remember = () => {
-    try {
-      localStorage.setItem(DISMISSED_KEY, "1");
-    } catch {
-      /* un refus non mémorisé ne vaut pas une erreur */
-    }
-  };
 
   if (!event) return null;
 

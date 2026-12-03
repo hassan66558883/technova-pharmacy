@@ -1,6 +1,6 @@
 import { SETTING_CATEGORIES, type SettingDefinition } from "@technova/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -28,9 +28,12 @@ export function SettingsPage() {
   const [draft, setDraft] = useState<Record<string, unknown>>({});
 
   const settings = useQuery({ queryKey: ["settings"], queryFn: () => api<SettingsPayload>("/settings") });
-  useEffect(() => {
+  // Recopie les valeurs du serveur à chaque nouvelle réponse, pendant le rendu plutôt que dans un effet.
+  const [loaded, setLoaded] = useState(settings.data);
+  if (settings.data !== loaded) {
+    setLoaded(settings.data);
     if (settings.data) setDraft(settings.data.values);
-  }, [settings.data]);
+  }
 
   const save = useMutation({
     mutationFn: (values: Record<string, unknown>) => api<SettingsPayload>("/settings", { method: "PATCH", body: { values } }),

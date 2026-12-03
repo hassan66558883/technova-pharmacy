@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ErrorLine } from "@/components/common";
 import { PageHeader } from "@/components/Layout";
@@ -25,9 +25,12 @@ export function SettingsPage() {
   const plans = useQuery({ queryKey: ["plans"], queryFn: () => api<Plan[]>("/platform/plans") });
   const [values, setValues] = useState<Values>({});
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
+  // Recopie les valeurs du serveur à chaque nouvelle réponse, pendant le rendu plutôt que dans un effet.
+  const [loaded, setLoaded] = useState(settings.data);
+  if (settings.data !== loaded) {
+    setLoaded(settings.data);
     if (settings.data) setValues(settings.data);
-  }, [settings.data]);
+  }
   const save = useMutation({
     mutationFn: () => api("/platform/settings", { method: "PATCH", body: { values } }),
     onSuccess: () => {
